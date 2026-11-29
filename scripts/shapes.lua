@@ -8260,20 +8260,21 @@ GROW_CAUSEWAY_CORNER =
 
   structure =
   {
-    "x........","x11111111",
+    "x........","x/1111111",
     "x........","x11111v11",
     "x........","x11/AAAAA",
     "x........","x11AAAAAA",
     "x........","x11AA11^1",
     "x........","x1>AA1111",
     "1........","111AA<111",
-    "1.......x","111AA111x",
+    "1.......x","111AA111x"
   },
 
   diagonals =
   {
-    "1A",
-  },
+    ".1",
+    "1A"
+  }
 },
 
 GROW_CAUSEWAY_CORNER_LIQUID_OUTER =
@@ -8283,21 +8284,22 @@ GROW_CAUSEWAY_CORNER_LIQUID_OUTER =
 
   structure =
   {
-    "x........","x11111111",
+    "x........","x/1111111",
     "x........","x11/~~v~~",
     "x........","x1//AAAAA",
     "x........","x1~AAAAAA",
     "x........","x1~AA~~^~",
     "x........","x1>AA~111",
     "1........","11~AA<111",
-    "1.......x","11~AA~11x",
+    "1.......x","11~AA~11x"
   },
 
   diagonals =
   {
+    ".1",
          "1~",
-    "1~","~A",
-  },
+    "1~","~A"
+  }
 },
 
 GROW_CAUSEWAY_CORNER_LIQUID_INNER =
@@ -8307,7 +8309,7 @@ GROW_CAUSEWAY_CORNER_LIQUID_INNER =
 
   structure =
   {
-    "x............","x111111111111",
+    "x............","x/11111111111",
     "x............","x111111111v11",
     "x............","x11/AAAAAAAAA",
     "x............","x11AAAAAAAAAA",
@@ -8318,11 +8320,12 @@ GROW_CAUSEWAY_CORNER_LIQUID_INNER =
     "x............","x11AA~~AA11^1",
     "x............","x1>AAAAAA1111",
     "1............","111AA~~AA<111",
-    "1...........x","111AA~~AA111x",
+    "1...........x","111AA~~AA111x"
   },
 
   diagonals =
   {
+    ".1",
     "1A",
     "A~",
     "~A"
@@ -8336,19 +8339,20 @@ GROW_CAUSEWAY_CORNER_SINGLE =
 
   structure =
   {
-    "x.......","x1111111",
+    "x.......","x/111111",
     "x.......","x1111v11",
     "x.......","x11/AAAA",
     "x.......","x11AAAAA",
     "x....xxx","x1>AAxxx",
     "1....xxx","111AAxxx",
-    "1....xxx","111AAxxx",
+    "1....xxx","111AAxxx"
   },
 
   diagonals =
   {
-    "1A",
-  },
+    ".1",
+    "1A"
+  }
 },
 
 GROW_CAUSEWAY_CORNER_DOUBLE =
@@ -8358,19 +8362,20 @@ GROW_CAUSEWAY_CORNER_DOUBLE =
 
   structure =
   {
-    "x.......","x1111111",
+    "x.......","x/111111",
     "x.......","x1111v11",
     "x.......","x11/AAAA",
     "x.......","x11AAAAv",
     "x.......","x1>AABBB",
     "1.......","111AABBB",
-    "1.......","111A>BBB",
+    "1.......","111A>BBB"
   },
 
   diagonals =
   {
-    "1A",
-  },
+    ".1",
+    "1A"
+  }
 },
 
 GROW_WRESTLE_CAGE =
@@ -8391,7 +8396,7 @@ GROW_WRESTLE_CAGE =
     "...x..x...","AAAxAAxAAA",
     "..........","%^AAAAAA^/",
     "x........x","x11111111x",
-    "x........x","x%111111/x",
+    "x........x","x%111111/x"
   },
 
   diagonals =
