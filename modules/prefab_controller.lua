@@ -187,11 +187,13 @@ function PREFAB_CONTROL.fine_tune_filters()
 
     tech_o_trapezoid_blue = 12,
 
-    gtd_ind_modwall_arched = 20]]
+    gtd_ind_modwall_arched = 20
 
-    gtd_wall_hell_engraving_1 = 8,
+    gtd_wall_hell_engraving_1 = 8,]]
 
-    tech_o_goth_arch_fan = 40
+    tech_o_goth_arch_fan = 24,
+
+    gtd_wall_caution_frame_set = 56
   }
 
   local new_themes_multipliers =
@@ -219,11 +221,11 @@ function PREFAB_CONTROL.fine_tune_filters()
     tech_cableSocketCatacombs = 16,
     hell_cableSocketCatacombs = 12,
 
-    tech_goth_tech = 8,]]
+    tech_goth_tech = 8,
 
     hell_gilded_bricks = 12,
 
-    hell_babylonian = 24,
+    hell_babylonian = 24,]]
 
     urban_bunker = 72,
     tech_bunker = 72

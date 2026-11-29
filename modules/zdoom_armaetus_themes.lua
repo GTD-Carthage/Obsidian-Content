@@ -7879,6 +7879,8 @@ OBS_RESOURCE_PACK_THEMES =
       gtd_tekwoodlite_2 = 25,
       gtd_tekwoodlite_3 = 25,
       gtd_tekwoodlite_pillar = 25,
+      --
+      gtd_wall_caution_frame_set = 50
     },
 
     window_groups =
@@ -8484,6 +8486,8 @@ OBS_RESOURCE_PACK_THEMES =
       gtd_tekwoodlite_2 = 25,
       gtd_tekwoodlite_3 = 25,
       gtd_tekwoodlite_pillar = 25,
+      --
+      gtd_wall_caution_frame_set = 50
     },
 
     window_groups =
