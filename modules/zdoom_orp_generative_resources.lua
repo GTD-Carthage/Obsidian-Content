@@ -1097,7 +1097,7 @@ OBS_RESOURCE_PACK_GENAI_ROOM_THEMES =
     }
   },
 
-  hell_kievan_rus = --45
+  hell_Longhouse = --45
   {
     env = "building",
     prob = 45,
@@ -1977,7 +1977,7 @@ OBS_RESOURCE_PACK_GENAI_ROOM_THEMES =
     }
   },
 
-  urban_kievan_rus = --25
+  urban_Longhouse = --25
   {
     env = "building",
     prob = 25,
@@ -2162,8 +2162,8 @@ OBS_RESOURCE_PACK_GENAI_THEMES =
       gtd_wall_tech_gothic_inset_engine = 20,
       gtd_wall_tech_gothic_inset_red_lite = 20,
       --
-      gtd_AI_boiler_room = 35,
-      gtd_AI_boiler_control_unit = 35
+      gtd_boiler_room = 35,
+      gtd_boiler_control_unit = 35
     }
   },
 
@@ -2187,8 +2187,8 @@ OBS_RESOURCE_PACK_GENAI_THEMES =
       gtd_wall_tech_gothic_inset_engine = 9,
       gtd_wall_tech_gothic_inset_red_lite = 9,
       --
-      gtd_AI_boiler_room = 35,
-      gtd_AI_boiler_control_unit = 35
+      gtd_boiler_room = 35,
+      gtd_boiler_control_unit = 35
     }
   },
 

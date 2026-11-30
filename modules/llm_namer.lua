@@ -1166,7 +1166,7 @@ LLM_NAME.semantics =
     "rustic urban hallways"
   },
 
-  urban_kievan_rus =
+  urban_Longhouse =
   {
     "eastern medieval architecture",
     "orthodox-inspired halls",
@@ -1405,7 +1405,7 @@ LLM_NAME.semantics =
     "martian occult architecture"
   },
 
-  hell_kievan_rus =
+  hell_Longhouse =
   {
     "orthodox infernal halls",
     "ancient eastern cathedrals",
