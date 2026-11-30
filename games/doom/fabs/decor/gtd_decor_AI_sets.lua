@@ -27,12 +27,12 @@ PREFABS.Decor_AI_goth_comp_yellow_computer =
 
 --
 
-PREFABS.Decor_AI_boiler_tank_1 =
+PREFABS.Decor_boiler_tank_1 =
 {
   template = "Decor_AI_goth_comp_yellow_computer_2x",
   map    = "MAP20",
 
-  group = "gtd_AI_boiler_room",
+  group = "gtd_boiler_room",
 
   height = 128,
   size = 80
@@ -40,23 +40,23 @@ PREFABS.Decor_AI_boiler_tank_1 =
 
 --
 
-PREFABS.Decor_AI_boiler_machine_A =
+PREFABS.Decor_boiler_machine_A =
 {
   template = "Decor_AI_goth_comp_yellow_computer_2x",
   map    = "MAP20",
 
-  group = "gtd_AI_boiler_control_unit",
+  group = "gtd_boiler_control_unit",
 
   height = 128,
   size = 72
 }
 
-PREFABS.Decor_AI_boiler_machine_B =
+PREFABS.Decor_boiler_machine_B =
 {
   template = "Decor_AI_goth_comp_yellow_computer_2x",
   map    = "MAP21",
 
-  group = "gtd_AI_boiler_control_unit",
+  group = "gtd_boiler_control_unit",
 
   height = 128,
   size = 76

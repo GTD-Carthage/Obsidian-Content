@@ -38,12 +38,12 @@ PREFABS.Pic_goth_comp_yellow_stained_glass_3x =
 
 --
 
-PREFABS.Pic_AI_boiler_room_pipes =
+PREFABS.Pic_boiler_room_pipes =
 {
   template = "Pic_goth_comp_yellow_stained_glass",
   map = "MAP10",
 
-  group = "gtd_AI_boiler_room",
+  group = "gtd_boiler_room",
 
   x_fit  = "frame",
   y_fit  = "top",

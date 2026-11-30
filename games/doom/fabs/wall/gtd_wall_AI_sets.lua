@@ -57,13 +57,13 @@ PREFABS.Wall_AI_goth_comp_yellow_stained_glass_1_lite_pillar_stretchable =
 -- boiler room
 --
 
-PREFABS.Wall_AI_boiler_room_pipes =
+PREFABS.Wall_boiler_room_pipes =
 {
   file   = "wall/gtd_wall_AI_sets.wad",
   map    = "MAP10",
 
   prob   = 50,
-  group  = "gtd_AI_boiler_room",
+  group  = "gtd_boiler_room",
 
   where  = "edge",
   deep   = 16,
@@ -75,17 +75,17 @@ PREFABS.Wall_AI_boiler_room_pipes =
   z_fit = "top"
 }
 
-PREFABS.Wall_AI_boiler_room_dashboards =
+PREFABS.Wall_boiler_room_dashboards =
 {
-  template = "Wall_AI_boiler_room_pipes",
+  template = "Wall_boiler_room_pipes",
   map = "MAP11",
 
   prob = 8
 }
 
-PREFABS.Wall_AI_boiler_room_pipes_diag =
+PREFABS.Wall_boiler_room_pipes_diag =
 {
-  template = "Wall_AI_boiler_room_pipes",
+  template = "Wall_boiler_room_pipes",
   map = "MAP19",
 
   where = "diagonal"
@@ -95,13 +95,13 @@ PREFABS.Wall_AI_boiler_room_pipes_diag =
 --
 --
 
-PREFABS.Wall_AI_boiler_control_unit =
+PREFABS.Wall_boiler_control_unit =
 {
   file   = "wall/gtd_wall_AI_sets.wad",
   map    = "MAP20",
 
   prob   = 50,
-  group  = "gtd_AI_boiler_control_unit",
+  group  = "gtd_boiler_control_unit",
 
   where  = "edge",
   deep   = 16,
@@ -113,13 +113,13 @@ PREFABS.Wall_AI_boiler_control_unit =
   z_fit = {71,73}
 }
 
-PREFABS.Wall_AI_boiler_control_box =
+PREFABS.Wall_boiler_control_box =
 {
-  template = "Wall_AI_boiler_control_unit",
+  template = "Wall_boiler_control_unit",
   map    = "MAP21",
 
   prob   = 10,
-  group  = "gtd_AI_boiler_control_unit",
+  group  = "gtd_boiler_control_unit",
 
   z_fit = {71,73}
 }
