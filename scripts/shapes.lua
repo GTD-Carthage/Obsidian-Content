@@ -6533,7 +6533,7 @@ GROW_LIQUID_SQUEEZE_GAP_CROSSING_STAIR =
     ".....","~/A%~",
     ".....","11^11",
     ".....","11111",
-    "xxx11","xx111"
+    "xxx11","xxx11"
   },
 
   diagonals =
