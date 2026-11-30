@@ -3615,7 +3615,7 @@ GROW_COLONNADE_1_LONG_LIQUID =
     ".......","%1/A%1/",
     ".......","AAA~AAA",
     ".......","AA#~#AA",
-    ".......","AA#~#AA",
+    ".......","AAA~AAA",
     ".......","AA#~#AA",
     ".......","AAA~AAA",
     ".......","/1%A/1%",
@@ -3794,8 +3794,8 @@ GROW_COLONNADE_2_LONG_NEW_AREA_B =
     "1........","11%AAAA/1",
     "1........","111%AA/11",
     "x........","x11####11",
-    "x........","x111AA111",
-    "x........","x111AA111",
+    "x........","x11BBBB11",
+    "x........","x11BBBB11",
     "x........","x11####11",
     "x........","x11/AA%11",
     "x........","x1/AAAA%1",
@@ -3813,19 +3813,22 @@ GROW_COLONNADE_2_LONG_NEW_AREA_B =
   }
 },
 
-GROW_COLONNADE_2_LONG_NEW_AREA_2 =
+GROW_COLONNADE_2_SIDE_HILLS =
 {
   prob = 10,
   skip_prob = 70,
 
   structure =
   {
-    "1..........","11111111111",
-    "1..........","111A####A11",
-    "x..........","x11%AAAA/11",
-    "x..........","x11/AAAA%11",
-    "x..........","x11A####A11",
-    "x..........","x1111111111",
+    "11xxxxxxxx","11xxxxxxxx",
+    "..........","11ABBBBA11",
+    "..........","11ABBBBA11",
+    "..........","11%A^^A/11",
+    "..........","11>AAAA<11",
+    "..........","11>AAAA<11",
+    "..........","11/AvvA%11",
+    "..........","11ABBBBA11",
+    "..........","11ABBBBA11"
   },
 
   diagonals =
@@ -6472,17 +6475,17 @@ GROW_LIQUID_FIGURE_CORRIDOR_NEW_AREA =
 
 GROW_LIQUID_SQUEEZE_CORRIDOR =
 {
-  prob = 5,
+  prob = 7,
   skip_prob = 65,
 
   structure =
   {
-    "...","111",
+    "x..","x11",
     "...","111",
     "...","%1/",
     "...","~1~",
     "...","/1%",
-    "x1x","x1x",
+    "x11","x11",
   },
 
   diagonals =
@@ -6499,30 +6502,30 @@ GROW_LIQUID_SQUEEZE_GAP_CROSSING =
 
   structure =
   {
-    "...","111",
+    "x..","x11",
     "...","111",
     "...","%1/",
     "...","~~~",
     "...","/1%",
     "...","111",
-    "x1x","x1x",
+    "x11","x11"
   },
 
   diagonals =
   {
     "~1","1~",
-    "~1","1~",
+    "~1","1~"
   },
 },
 
 GROW_LIQUID_SQUEEZE_GAP_CROSSING_STAIR =
 {
-  prob = 4,
+  prob = 8,
   skip_prob = 75,
 
   structure =
   {
-    ".....","11111",
+    "xx...","xx111",
     ".....","11111",
     ".....","11v11",
     ".....","~%A/~",
@@ -6530,7 +6533,7 @@ GROW_LIQUID_SQUEEZE_GAP_CROSSING_STAIR =
     ".....","~/A%~",
     ".....","11^11",
     ".....","11111",
-    "xx1xx","xx1xx"
+    "xxx11","xx111"
   },
 
   diagonals =
@@ -6549,15 +6552,15 @@ GROW_LIQUID_PLATFORM_FUNNEL =
   {
     "......","/~11~%",
     "......","~/11%~",
-    "xx11xx","xx11xx",
+    "xx11xx","xx11xx"
   },
 
   diagonals =
   {
 
     ".~","~.",
-    "~1","1~",
-  },
+    "~1","1~"
+  }
 },
 
 GROW_LIQUID_PLATFORM_DIAGONAL_DOUBLE_FUNNEL =
