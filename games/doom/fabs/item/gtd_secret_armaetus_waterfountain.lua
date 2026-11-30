@@ -52,7 +52,7 @@ PREFABS.Item_gtd_secret_version_of_hell_lavafalls =
   template = "Item_gtd_secret_version_of_armaetus_impaled_guys",
   map = "MAP03",
 
-  prob = 15,
+  prob = 150,
 
   seed_w = 2,
 

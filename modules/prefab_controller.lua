@@ -193,7 +193,8 @@ function PREFAB_CONTROL.fine_tune_filters()
 
     tech_o_goth_arch_fan = 24,
 
-    gtd_wall_caution_frame_set = 32,
+    --[[gtd_wall_caution_frame_set = 32,
+    ]]
 
     gtd_boiler_room = 48,
     gtd_boiler_control_unit = 48
