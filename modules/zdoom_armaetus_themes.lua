@@ -3683,6 +3683,148 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
     }
   },
 
+  hell_Longhouse = --45
+  {
+    env = "building",
+    prob = 45,
+
+    walls =
+    {
+      G_OHRFW1 = 25,
+      G_OHRFW2 = 25,
+      G_OHRFW3 = 25,
+      G_OHRFW4 = 25,
+      G_OHRFW5 = 25,
+      G_OHRFW6 = 25,
+      G_OHRFW7 = 25,
+      G_OHRFW8 = 25,
+      G_OHRFW9 = 25,
+      G_OHRFWA = 25,
+      G_OHRFWB = 25,
+      G_OHRFWC = 25
+    },
+
+    floors =
+    {
+      G_OHRFF1 = 25,
+      G_OHRFF2 = 25,
+      G_OHRFF3 = 25,
+      G_OHRFF4 = 25,
+      G_OHRFF5 = 25,
+      G_OHRFF6 = 25,
+      G_OHRFF7 = 25,
+      G_OHRFF8 = 25,
+
+      GOM_HAF1 = 10,
+      GOM_HAF2 = 10,
+      GOM_HAF3 = 10,
+      GOM_HAF4 = 10,
+      GOM_HAF5 = 10,
+      GOM_HAF6 = 10,
+      GOM_HAF7 = 10,
+      GOM_HAF8 = 10,
+
+      BRIK01 = 5,
+      CARPET1 = 5,
+      CARPET2 = 5,
+      CARPET3 = 5,
+      CARPET4 = 5,
+      CARPET5 = 5,
+      CARPET6 = 5,
+      CARPET7 = 5,
+      CARPET8 = 5,
+
+      FLOOR46D = 5,
+      FLOOR46E = 5,
+      G01 = 5,
+      G02 = 5,
+      G03 = 5,
+      G04 = 5,
+      G05 = 5,
+      G06 = 5,
+      G07 = 5,
+      G08 = 5,
+      G09 = 5,
+      G10 = 5,
+      G14 = 5,
+      G15 = 5,
+      G16 = 5,
+      G17 = 5,
+      G18 = 5,
+      G21 = 5,
+
+      GSTN03 = 5,
+      GSTN04 = 5,
+      GSTN05 = 5,
+      GWOD01 = 5,
+      GWOD02 = 5,
+      GWOD03 = 5,
+      GWOD04 = 5,
+
+      FLAT1_1 = 3,
+      FLAT5_1 = 3,
+      FLAT5_2 = 3,
+      FLOOR0_3 = 3,
+      FLOOR5_4 = 3
+    },
+
+    ceilings =
+    {
+      G_OHRFF1 = 25,
+      G_OHRFF2 = 25,
+      G_OHRFF3 = 25,
+      G_OHRFF4 = 25,
+      G_OHRFF5 = 25,
+      G_OHRFF6 = 25,
+      G_OHRFF7 = 25,
+      G_OHRFF8 = 25,
+
+      GOM_HAF1 = 10,
+      GOM_HAF2 = 10,
+      GOM_HAF3 = 10,
+      GOM_HAF4 = 10,
+      GOM_HAF5 = 10,
+      GOM_HAF6 = 10,
+      GOM_HAF7 = 10,
+      GOM_HAF8 = 10,
+
+      BRIK01 = 5,
+
+      FLOOR46D = 5,
+      FLOOR46E = 5,
+      G01 = 5,
+      G02 = 5,
+      G03 = 5,
+      G04 = 5,
+      G05 = 5,
+      G06 = 5,
+      G07 = 5,
+      G08 = 5,
+      G09 = 5,
+      G10 = 5,
+      G14 = 5,
+      G15 = 5,
+      G16 = 5,
+      G17 = 5,
+      G18 = 5,
+      G21 = 5,
+
+      GSTN03 = 5,
+      GSTN04 = 5,
+      GSTN05 = 5,
+      GWOD01 = 5,
+      GWOD02 = 5,
+      GWOD03 = 5,
+      GWOD04 = 5,
+
+      FLAT1_1 = 3,
+      FLAT5_1 = 3,
+      FLAT5_2 = 3,
+      FLOOR0_3 = 3,
+      FLOOR5_4 = 3
+    }
+  },
+
   hell_computerCatacombs = --50
   {
     prob = 50,
@@ -6081,6 +6223,148 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
       GO_MHZF6 = 25,
       GO_MHZF7 = 25,
       GO_MHZF8 = 25
+    }
+  },
+
+  urban_Longhouse = --25
+  {
+    env = "building",
+    prob = 25,
+
+    walls =
+    {
+      G_OHRFW1 = 25,
+      G_OHRFW2 = 25,
+      G_OHRFW3 = 25,
+      G_OHRFW4 = 25,
+      G_OHRFW5 = 25,
+      G_OHRFW6 = 25,
+      G_OHRFW7 = 25,
+      G_OHRFW8 = 25,
+      G_OHRFW9 = 25,
+      G_OHRFWA = 25,
+      G_OHRFWB = 25,
+      G_OHRFWC = 25
+    },
+
+    floors =
+    {
+      G_OHRFF1 = 25,
+      G_OHRFF2 = 25,
+      G_OHRFF3 = 25,
+      G_OHRFF4 = 25,
+      G_OHRFF5 = 25,
+      G_OHRFF6 = 25,
+      G_OHRFF7 = 25,
+      G_OHRFF8 = 25,
+
+      GOM_HAF1 = 10,
+      GOM_HAF2 = 10,
+      GOM_HAF3 = 10,
+      GOM_HAF4 = 10,
+      GOM_HAF5 = 10,
+      GOM_HAF6 = 10,
+      GOM_HAF7 = 10,
+      GOM_HAF8 = 10,
+
+      BRIK01 = 5,
+      CARPET1 = 5,
+      CARPET2 = 5,
+      CARPET3 = 5,
+      CARPET4 = 5,
+      CARPET5 = 5,
+      CARPET6 = 5,
+      CARPET7 = 5,
+      CARPET8 = 5,
+
+      FLOOR46D = 5,
+      FLOOR46E = 5,
+      G01 = 5,
+      G02 = 5,
+      G03 = 5,
+      G04 = 5,
+      G05 = 5,
+      G06 = 5,
+      G07 = 5,
+      G08 = 5,
+      G09 = 5,
+      G10 = 5,
+      G14 = 5,
+      G15 = 5,
+      G16 = 5,
+      G17 = 5,
+      G18 = 5,
+      G21 = 5,
+
+      GSTN03 = 5,
+      GSTN04 = 5,
+      GSTN05 = 5,
+      GWOD01 = 5,
+      GWOD02 = 5,
+      GWOD03 = 5,
+      GWOD04 = 5,
+
+      FLAT1_1 = 3,
+      FLAT5_1 = 3,
+      FLAT5_2 = 3,
+      FLOOR0_3 = 3,
+      FLOOR5_4 = 3
+    },
+
+    ceilings =
+    {
+      G_OHRFF1 = 25,
+      G_OHRFF2 = 25,
+      G_OHRFF3 = 25,
+      G_OHRFF4 = 25,
+      G_OHRFF5 = 25,
+      G_OHRFF6 = 25,
+      G_OHRFF7 = 25,
+      G_OHRFF8 = 25,
+
+      GOM_HAF1 = 10,
+      GOM_HAF2 = 10,
+      GOM_HAF3 = 10,
+      GOM_HAF4 = 10,
+      GOM_HAF5 = 10,
+      GOM_HAF6 = 10,
+      GOM_HAF7 = 10,
+      GOM_HAF8 = 10,
+
+      BRIK01 = 5,
+
+      FLOOR46D = 5,
+      FLOOR46E = 5,
+      G01 = 5,
+      G02 = 5,
+      G03 = 5,
+      G04 = 5,
+      G05 = 5,
+      G06 = 5,
+      G07 = 5,
+      G08 = 5,
+      G09 = 5,
+      G10 = 5,
+      G14 = 5,
+      G15 = 5,
+      G16 = 5,
+      G17 = 5,
+      G18 = 5,
+      G21 = 5,
+
+      GSTN03 = 5,
+      GSTN04 = 5,
+      GSTN05 = 5,
+      GWOD01 = 5,
+      GWOD02 = 5,
+      GWOD03 = 5,
+      GWOD04 = 5,
+
+      FLAT1_1 = 3,
+      FLAT5_1 = 3,
+      FLAT5_2 = 3,
+      FLOOR0_3 = 3,
+      FLOOR5_4 = 3
     }
   },
 
@@ -8786,10 +9070,15 @@ OBS_RESOURCE_PACK_THEMES =
       GOM_HAW7 = 20,
       GOM_HAW8 = 20,
 
-      GO_GTHW1 = 4,
-      GO_GTHW6 = 4,
-      GO_GTHW7 = 4,
-      GO_GTHW8 = 4,
+      GO_GTHW1 = 15,
+      GO_GTHW5 = 15,
+      GO_GTHW6 = 15,
+      GO_GTHW7 = 15,
+      GO_GTHW8 = 15,
+      GO_GTHW9 = 15,
+      GO_GTHWA = 15,
+      GO_GTHWB = 15,
+      GO_GTHWC = 15,
 
       GO_HBBW1 = 22,
       GO_HBBW2 = 22,
@@ -8800,7 +9089,20 @@ OBS_RESOURCE_PACK_THEMES =
       GO_HBBW7 = 22,
       GO_HBBW8 = 22,
       GO_HBBW9 = 22,
-      GO_HBBWA = 22
+      GO_HBBWA = 22,
+
+      G_OHRFW1 = 20,
+      G_OHRFW2 = 20,
+      G_OHRFW3 = 20,
+      G_OHRFW4 = 20,
+      G_OHRFW5 = 20,
+      G_OHRFW6 = 20,
+      G_OHRFW7 = 20,
+      G_OHRFW8 = 20,
+      G_OHRFW9 = 20,
+      G_OHRFWA = 20,
+      G_OHRFWB = 20,
+      G_OHRFWC = 20
     },
 
     fences =

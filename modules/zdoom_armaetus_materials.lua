@@ -1840,6 +1840,29 @@ OBS_RESOURCE_PACK_MATERIALS = {
   GO_HBBF7 = { t="GO_HBBW8", f="GO_HBBF7"},
   GO_HBBF8 = { t="GO_HBBW9", f="GO_HBBF8"},
 
+  -- Hellish longhouse
+  G_OHRFW1 = { t="G_OHRFW1", f="G_OHRFF1"},
+  G_OHRFW2 = { t="G_OHRFW2", f="G_OHRFF2"},
+  G_OHRFW3 = { t="G_OHRFW3", f="G_OHRFF3"},
+  G_OHRFW4 = { t="G_OHRFW4", f="G_OHRFF4"},
+  G_OHRFW5 = { t="G_OHRFW5", f="G_OHRFF5"},
+  G_OHRFW6 = { t="G_OHRFW6", f="G_OHRFF6"},
+  G_OHRFW7 = { t="G_OHRFW7", f="G_OHRFF7"},
+  G_OHRFW8 = { t="G_OHRFW8", f="G_OHRFF8"},
+  G_OHRFW9 = { t="G_OHRFW9", f="G_OHRFF1"},
+  G_OHRFWA = { t="G_OHRFWA", f="G_OHRFF3"},
+  G_OHRFWB = { t="G_OHRFWB", f="G_OHRFF5"},
+  G_OHRFWC = { t="G_OHRFWC", f="G_OHRFF6"},
+  -- flats
+  G_OHRFF1 = { t="G_OHRFW1", f="G_OHRFF1"},
+  G_OHRFF2 = { t="G_OHRFW2", f="G_OHRFF2"},
+  G_OHRFF3 = { t="G_OHRFW4", f="G_OHRFF3"},
+  G_OHRFF4 = { t="G_OHRFW5", f="G_OHRFF4"},
+  G_OHRFF5 = { t="G_OHRFW6", f="G_OHRFF5"},
+  G_OHRFF6 = { t="G_OHRFW7", f="G_OHRFF6"},
+  G_OHRFF7 = { t="G_OHRFW8", f="G_OHRFF7"},
+  G_OHRFF8 = { t="G_OHRFWA", f="G_OHRFF8"},
+
   -- computer catacombs (lolwhat?)
   -- walls
   GO_HCCW1 = { t="GO_HCCW1", f="GO_HCCF1"},
