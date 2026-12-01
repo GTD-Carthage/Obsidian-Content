@@ -189,15 +189,14 @@ function PREFAB_CONTROL.fine_tune_filters()
 
     gtd_ind_modwall_arched = 20
 
-    gtd_wall_hell_engraving_1 = 8,]]
+    gtd_wall_hell_engraving_1 = 8,
 
     tech_o_goth_arch_fan = 24,
 
-    --[[gtd_wall_caution_frame_set = 32,
-    ]]
+    gtd_wall_caution_frame_set = 32,
 
-    gtd_boiler_room = 48,
-    gtd_boiler_control_unit = 48
+    gtd_boiler_room = 16,
+    gtd_boiler_control_unit = 16]]
   }
 
   local new_themes_multipliers =
@@ -234,8 +233,11 @@ function PREFAB_CONTROL.fine_tune_filters()
     urban_bunker = 72,
     tech_bunker = 72,
 
-    urban_Longhouse = 72,
-    hell_Longhouse = 72
+    urban_Longhouse = 96,
+    hell_Longhouse = 96,
+
+    hell_new_york_art_deco = 42,
+    urban_new_york_art_deco = 42
   }
 
   local themes =
