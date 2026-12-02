@@ -6,8 +6,6 @@ PREFABS.Teleporter_Closet2 =
 {
   file   = "teleporter/closet2.wad",
 
-  
-
   prob   = 50,
   map    = "MAP01",
   theme  = "!tech",
@@ -27,15 +25,13 @@ PREFABS.Teleporter_Closet2 =
 
   flat_FLAT5_3 = "REDWALL",
 
-  sector_8 = { [8]=50, [1]=15, [2]=10, [3]=10, [0]=5 },
+  sector_8 = { [8]=50, [1]=15, [2]=10, [3]=10, [0]=5 }
 }
 
 
 PREFABS.Teleporter_Closet_tech =
 {
   file   = "teleporter/closet2.wad",
-
-  
 
   prob   = 50,
   theme  = "tech",
@@ -52,16 +48,12 @@ PREFABS.Teleporter_Closet_tech =
   y_fit = "top",
 
   tag_1 = "?out_tag",
-  tag_2 = "?in_tag",
-
-
+  tag_2 = "?in_tag"
 }
 
 PREFABS.Teleporter_Closet_urban =
 {
   file   = "teleporter/closet2.wad",
-
-  
 
   prob   = 50,
   map    = "MAP03",
@@ -80,15 +72,12 @@ PREFABS.Teleporter_Closet_urban =
   tag_1 = "?out_tag",
   tag_2 = "?in_tag",
 
-  sector_8 = { [8]=50, [1]=15, [2]=10, [3]=10, [0]=3 },
-
+  sector_8 = { [8]=50, [1]=15, [2]=10, [3]=10, [0]=3 }
 }
 
 PREFABS.Teleporter_Closet_hell =
 {
   file   = "teleporter/closet2.wad",
-
-  
 
   prob   = 50,
   map    = "MAP04",
@@ -105,15 +94,12 @@ PREFABS.Teleporter_Closet_hell =
   y_fit = "top",
 
   tag_1 = "?out_tag",
-  tag_2 = "?in_tag",
-
+  tag_2 = "?in_tag"
 }
 
 PREFABS.Teleporter_Closet_general =
 {
   file   = "teleporter/closet2.wad",
-
-  
 
   prob   = 50,
   map    = "MAP05",
@@ -133,6 +119,5 @@ PREFABS.Teleporter_Closet_general =
   tag_2 = "?in_tag",
 
   sector_13 = { [13]=50, [12]=25, [1]=15, [2]=10, [3]=10, [0]=5 },
-  tex_SW1GARG = { SW1GARG=50, SW1LION=50, SW1SATYR=50 },
-
+  tex_SW1GARG = { SW1GARG=50, SW1LION=50, SW1SATYR=50 }
 }
