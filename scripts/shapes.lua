@@ -4894,7 +4894,7 @@ GROW_COLONNADE_CLOISTER_LIQUID =
     ".........","11>AAA<11",
     ".........","BB#A~A#BB",
     ".........","BBBAAABBB",
-    ".........","BB#V#v#BB",
+    ".........","BB#v#v#BB",
     ".........","BBBBBBBBB",
     ".........","BBBBBBBBB"
   }
