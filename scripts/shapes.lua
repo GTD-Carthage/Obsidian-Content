@@ -19010,16 +19010,14 @@ GROW_L =
 
   structure =
   {
-    "xx11xxxx","xx11xxxx",
-    "....xxxx","1111xxxx",
-    "....xxxx","1111xxxx",
-    "....xxxx","1111xxxx",
-    "....xxxx","1111xxxx",
-    "........","11111111",
-    "........","11111111",
-    "........","11111111",
-    "........","11111111",
-  },
+    "11xxxx","11xxxx",
+    "..xxxx","11xxxx",
+    "..xxxx","11xxxx",
+    "..xxxx","11xxxx",
+    "..xxxx","11xxxx",
+    "......","111111",
+    "......","111111",
+  }
 },
 
 GROW_L_STAIR =
@@ -19029,16 +19027,14 @@ GROW_L_STAIR =
 
   structure =
   {
-    "xx11xxxx","xx11xxxx",
-    "....xxxx","1111xxxx",
-    "....xxxx","1111xxxx",
-    "....xxxx","1111xxxx",
-    "....xxxx","1111xxxx",
-    "........","1111>>AA",
-    "........","1111>>AA",
-    "........","1111>>AA",
-    "........","1111>>AA",
-  },
+    "11xxxx","11xxxx",
+    "..xxxx","11xxxx",
+    "..xxxx","11xxxx",
+    "..xxxx","11xxxx",
+    "..xxxx","11xxxx",
+    "......","11>>AA",
+    "......","11>>AA"
+  }
 },
 
 GROW_L_STAIR_ALT =
@@ -19048,16 +19044,14 @@ GROW_L_STAIR_ALT =
 
   structure =
   {
-    "xx11xxxx","xx11xxxx",
-    "....xxxx","1111xxxx",
-    "....xxxx","1111xxxx",
-    "....xxxx","vvvvxxxx",
-    "....xxxx","vvvvxxxx",
-    "........","AAAA<<11",
-    "........","AAAA<<11",
-    "........","AAAA<<11",
-    "........","AAAA<<11",
-  },
+    "11xxxx","11xxxx",
+    "..xxxx","11xxxx",
+    "..xxxx","11xxxx",
+    "..xxxx","vvxxxx",
+    "..xxxx","vvxxxx",
+    "......","AA<<11",
+    "......","AA<<11"
+  }
 },
 
 GROW_T_STAIR =
@@ -19067,16 +19061,15 @@ GROW_T_STAIR =
 
   structure =
   {
-    "xxxx11xxxxxx","xxxx11xxxxxx",
-    "xxxx....xxxx","xxxx1111xxxx",
+    "xxxxx11xxxxx","xxxxx11xxxxx",
     "xxxx....xxxx","xxxx1111xxxx",
     "xxxx....xxxx","xxxxvvvvxxxx",
     "xxxx....xxxx","xxxxvvvvxxxx",
+    "x..........x","x1>>AAAA<<1x",
     "............","11>>AAAA<<11",
     "............","11>>AAAA<<11",
-    "............","11>>AAAA<<11",
-    "............","11>>AAAA<<11",
-  },
+    "x..........x","x1>>AAAA<<1x"
+  }
 },
 
 GROW_T_STAIR_LIQUID =
@@ -19086,16 +19079,15 @@ GROW_T_STAIR_LIQUID =
 
   structure =
   {
-    "xxxx11xxxxxx","xxxx11xxxxxx",
-    "xxxx....xxxx","xxxx1111xxxx",
+    "xxxxx11xxxxx","xxxxx11xxxxx",
     "xxxx....xxxx","xxxx1111xxxx",
     "xxxx....xxxx","xxxxvvvvxxxx",
     "xxxx....xxxx","xxxxvvvvxxxx",
-    "............","11>>AAAA<<11",
+    "x..........x","x1>>AAAA<<1x",
     "............","11>>A~~A<<11",
     "............","11>>A~~A<<11",
-    "............","11>>AAAA<<11",
-  },
+    "x..........x","x1>>AAAA<<1x"
+  }
 },
 
 GROW_T_STAIR_ALT =
@@ -19105,16 +19097,15 @@ GROW_T_STAIR_ALT =
 
   structure =
   {
-    "xxxx11xxxxxx","xxxx11xxxxxx",
-    "xxxx....xxxx","xxxx1111xxxx",
+    "xxxxx11xxxxx","xxxxx11xxxxx",
     "xxxx....xxxx","xxxx1111xxxx",
     "xxxx....xxxx","xxxxvAAvxxxx",
     "xxxx....xxxx","xxxxvAAvxxxx",
-    "............","11>>AAAA<<11",
+    "x..........x","x1>>AAAA<<1x",
     "............","11AAAAAAAA11",
     "............","11AAAAAAAA11",
-    "............","11>>AAAA<<11",
-  },
+    "x..........x","x1>>AAAA<<1x"
+  }
 },
 
 -- Elevated letters.
