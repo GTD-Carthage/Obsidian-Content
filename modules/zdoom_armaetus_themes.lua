@@ -6477,6 +6477,241 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
     }
   },
 
+  urban_new_york_art_deco = --65
+  {
+    prob = 65,
+    env = "building",
+
+    walls =
+    {
+      G_OUADW1 = 25,
+      G_OUADW2 = 25,
+      G_OUADW3 = 25,
+      G_OUADW4 = 25,
+      G_OUADW5 = 25,
+      G_OUADW6 = 25,
+      G_OUADW7 = 25,
+      G_OUADW8 = 25,
+      G_OUADW9 = 25,
+      G_OUADWA = 25,
+      G_OUADWB = 25,
+      G_OUADWC = 25
+    },
+
+    floors =
+    {
+      G_OUADF1 = 30,
+      G_OUADF2 = 30,
+      G_OUADF3 = 30,
+      G_OUADF4 = 30,
+      G_OUADF5 = 30,
+      G_OUADF6 = 30,
+      G_OUADF7 = 30,
+      G_OUADF8 = 30,
+
+      BMARB2 = 6,
+      BMARB3 = 6,
+      FLOOR4_7 = 6,
+      FLOOR46D = 6,
+      FLOOR46E = 6,
+      G09 = 6,
+      G10 = 6,
+      G14 = 6,
+      G16 = 6,
+      G17 = 5,
+      G18 = 5,
+      G21 = 6,
+
+      GSTN03 = 6,
+      GSTN04 = 6,
+      GSTN05 = 6,
+      QFLAT02 = 6,
+      SHINY01 = 5,
+      SHINY02 = 5,
+      TILES1 = 6,
+      TILES2 = 6,
+      TILES3 = 6,
+      TILES4 = 6,
+      TILES5 = 6,
+      TILES6 = 6,
+
+      FLAT20 = 2,
+      FLAT3 = 2,
+      FLAT9 = 2,
+      FLOOR0_3 = 2,
+      FLOOR0_5 = 2,
+      FLOOR3_3 = 2,
+      FLOOR4_6 = 2
+    },
+
+    ceilings =
+    {
+      G_OUADF1 = 30,
+      G_OUADF2 = 30,
+      G_OUADF3 = 30,
+      G_OUADF4 = 30,
+      G_OUADF5 = 30,
+      G_OUADF6 = 30,
+      G_OUADF7 = 30,
+      G_OUADF8 = 30,
+
+      BMARB2 = 6,
+      BMARB3 = 6,
+      G09 = 6,
+      G10 = 6,
+      G14 = 6,
+      G16 = 6,
+      G17 = 5,
+      G18 = 5,
+      G21 = 6,
+
+      GSTN03 = 6,
+      GSTN04 = 6,
+      GSTN05 = 6,
+      QFLAT02 = 6,
+
+      FLAT20 = 2,
+      FLAT3 = 2,
+      FLAT9 = 2,
+      FLOOR0_3 = 2,
+      FLOOR0_5 = 2,
+      FLOOR3_3 = 2,
+      FLOOR4_6 = 2
+    }
+  },
+
+  urban_whiteWallsDarkFloors = --30
+  {
+    env = "building",
+    prob = 30,
+
+    floors =
+    {
+      CEIL5_1 = 50,
+
+      BMARB1 = 50,
+      BMARB2 = 50,
+      BMARB3 = 50,
+      DARKF03 = 50,
+      DARKM01 = 50,
+      G07 = 50,
+      G08 = 50,
+      G15 = 50,
+      G16 = 50,
+      G18 = 50,
+      G19 = 50,
+
+      GMET01 = 50,
+      GMET02 = 50,
+      GMET03 = 50,
+      GMET04 = 50,
+      GMET05 = 50,
+
+      GRATE2 = 50,
+      GRATE3 = 50,
+      GRATE4 = 50,
+      GRATE7 = 50,
+      GRATE8 = 50,
+      QFLAT09 = 50,
+
+      OBTSVBF1 = 50,
+      OBTSVBF2 = 50,
+      OBTSVBF3 = 50,
+
+      GOM_HAF1 = 50,
+      GOM_HAF2 = 50,
+      GOM_HAF3 = 50,
+      GOM_HAF4 = 50,
+      GOM_HAF5 = 50,
+      GOM_HAF6 = 50,
+      GOM_HAF7 = 50,
+      GOM_HAF8 = 50
+    },
+
+    ceilings =
+    {
+      CEIL5_1 = 50,
+
+      BMARB1 = 50,
+      BMARB2 = 50,
+      BMARB3 = 50,
+      DARKF03 = 50,
+      DARKM01 = 50,
+      G07 = 50,
+      G08 = 50,
+      G15 = 50,
+      G16 = 50,
+      G18 = 50,
+      G19 = 50,
+
+      GMET01 = 50,
+      GMET02 = 50,
+      GMET03 = 50,
+      GMET04 = 50,
+      GMET05 = 50,
+
+      GRATE2 = 50,
+      GRATE3 = 50,
+      GRATE4 = 50,
+      GRATE7 = 50,
+      GRATE8 = 50,
+      QFLAT09 = 50,
+
+      OBTSVBF1 = 50,
+      OBTSVBF2 = 50,
+      OBTSVBF3 = 50,
+
+      GOM_HAF1 = 50,
+      GOM_HAF2 = 50,
+      GOM_HAF3 = 50,
+      GOM_HAF4 = 50,
+      GOM_HAF5 = 50,
+      GOM_HAF6 = 50,
+      GOM_HAF7 = 50,
+      GOM_HAF8 = 50
+    },
+
+    walls =
+    {
+      GRAY1 = 15,
+      GRAY4 = 15,
+      GRAY5 = 15,
+      GRAY7 = 15,
+      GRAYBIG = 15,
+      SHAWN2 = 15,
+      STARGR1 = 15,
+
+      BIGSTONE = 25,
+      BRIKS32 = 25,
+      BRIKS34 = 50,
+      BROWN2 = 50,
+      BROWN3 = 50,
+      CEM10 = 50,
+
+      GRAY6 = 50,
+      GRAY8 = 50,
+      GRAY9 = 50,
+      HEX01 = 25,
+
+      SHAWGRY4 = 20,
+      SHAWN01C = 20,
+      SHAWN01D = 20,
+      SHAWN01E = 20,
+      SHAWN01F = 20,
+      SHAWN4 = 20,
+      SHAWN5 = 20,
+      SHAWSH04 = 20,
+
+      SNOWWAL1 = 20,
+      SNOWWAL2 = 20,
+      SNOWWAL3 = 20,
+      SNOWWAL4 = 10,
+
+      TEKGRY01 = 50,
+      TEKSHAW = 50,
+    }
+  },
+
   urban_computerCatacombs = --35
   {
     prob = 35,
@@ -8164,7 +8399,14 @@ OBS_RESOURCE_PACK_THEMES =
       gtd_tekwoodlite_3 = 25,
       gtd_tekwoodlite_pillar = 25,
       --
-      gtd_wall_caution_frame_set = 50
+      gtd_wall_caution_frame_set = 50,
+      --
+      gtd_wall_tech_gothic_inset_gargoyle = 20,
+      gtd_wall_tech_gothic_inset_engine = 20,
+      gtd_wall_tech_gothic_inset_red_lite = 20,
+      --
+      gtd_boiler_room = 35,
+      gtd_boiler_control_unit = 35
     },
 
     window_groups =
@@ -8771,7 +9013,14 @@ OBS_RESOURCE_PACK_THEMES =
       gtd_tekwoodlite_3 = 25,
       gtd_tekwoodlite_pillar = 25,
       --
-      gtd_wall_caution_frame_set = 50
+      gtd_wall_caution_frame_set = 50,
+      --
+      gtd_wall_tech_gothic_inset_gargoyle = 9,
+      gtd_wall_tech_gothic_inset_engine = 9,
+      gtd_wall_tech_gothic_inset_red_lite = 9,
+      --
+      gtd_boiler_room = 35,
+      gtd_boiler_control_unit = 35
     },
 
     window_groups =
@@ -9312,7 +9561,11 @@ OBS_RESOURCE_PACK_THEMES =
       gtd_ribbed_lights_rdwall_EPIC = 25,
       --
       low_gap_EPIC = 20,
-      low_gap_EPIC_alt = 20
+      low_gap_EPIC_alt = 20,
+      --
+      gtd_wall_tech_gothic_inset_gargoyle = 20,
+      gtd_wall_tech_gothic_inset_engine = 20,
+      gtd_wall_tech_gothic_inset_red_lite = 20
     },
 
     window_groups =

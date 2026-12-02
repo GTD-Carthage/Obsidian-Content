@@ -1775,6 +1775,29 @@ OBS_RESOURCE_PACK_MATERIALS = {
   GOM_HAF8 = { t="GOM_HAW8", f="GOM_HAF8"},
   G7_GOGF1 = { t="G7_GOGN2", f="G7_GOGF1"}, -- TO BE REPLACED DO NOT USE
 
+  -- New Yorker art deco
+  G_OUADW1 = { t="G_OUADW1", f="G_OUADF1"},
+  G_OUADW2 = { t="G_OUADW2", f="G_OUADF2"},
+  G_OUADW3 = { t="G_OUADW3", f="G_OUADF3"},
+  G_OUADW4 = { t="G_OUADW4", f="G_OUADF4"},
+  G_OUADW5 = { t="G_OUADW5", f="G_OUADF5"},
+  G_OUADW6 = { t="G_OUADW6", f="G_OUADF6"},
+  G_OUADW7 = { t="G_OUADW7", f="G_OUADF7"},
+  G_OUADW8 = { t="G_OUADW8", f="G_OUADF8"},
+  G_OUADW9 = { t="G_OUADW9", f="G_OUADF1"},
+  G_OUADWA = { t="G_OUADWA", f="G_OUADF2"},
+  G_OUADWB = { t="G_OUADWB", f="G_OUADF3"},
+  G_OUADWC = { t="G_OUADWC", f="G_OUADF5"},
+  -- flats
+  G_OUADF1 = { t="G_OUADW1", f="G_OUADF1"},
+  G_OUADF2 = { t="G_OUADW2", f="G_OUADF2"},
+  G_OUADF3 = { t="G_OUADW4", f="G_OUADF3"},
+  G_OUADF4 = { t="G_OUADW6", f="G_OUADF4"},
+  G_OUADF5 = { t="G_OUADW7", f="G_OUADF5"},
+  G_OUADF6 = { t="G_OUADW8", f="G_OUADF6"},
+  G_OUADF7 = { t="G_OUADWA", f="G_OUADF7"},
+  G_OUADF8 = { t="G_OUADWC", f="G_OUADF8"},
+
  -- MSSP-GOTH-TECH --
   GO_GTHW1 = { t="GO_GTHW1", f="GO_GTHF1"},
   GO_GTHW2 = { t="GO_GTHW2", f="GO_GTHF2"},
