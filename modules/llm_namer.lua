@@ -81,18 +81,18 @@ LLM_NAME.MODEL_SETTINGS =
   ["llama3.1:8b"] =
   {
     story =
-    '"num_predict:1800",',
+    '"num_predict":1800,',
     name =
-    '"num_predict:20",'
+    '"num_predict":20",'
   },
   -- Google's Gemma4. Pretty good Mixture-of-Experts model.
   -- Takes a very long time, but response is usually consistent.
   ["gemma4:latest"] =
   {
     story =
-    '"num_predict:1800",',
+    '"num_predict":1800",',
     name =
-    '"num_predict:1000",'
+    '"num_predict":1000",'
   }
 }
 
@@ -4264,7 +4264,7 @@ Rules:
 - Hell is always the ultimate enemy and its demons are the immediate mission threat but be a person, faction, archive, ritual, weapon shipment, infestation, command post, collaborator, or cover-up may interfere
 - the selected Story Plot controls the actual objective and resolution
 - if the acronym UAC is used, it means "Union Aerospace Corporation"
-- do not use story writing structures such as negations e.g. "not X, just Y", or repeating words like "pulsing pulse" or "core's core"
+- do not use story writing structures such as negations e.g. 'not X, just Y', or repeating words like 'core's core'
 - absolutely do not use the words: the smell of ozone, nexus points, junction points, cores, shuddering, pulses, humming, thrumming
 - sentences must be readable, legible, with proper grammar on word count adjustment
 - no Warhammer 40k
