@@ -4263,7 +4263,7 @@ Rules:
 - no explanations, no commentary, no follow-up questions
 - Hell is always the ultimate enemy and its demons are the immediate mission threat but be a person, faction, archive, ritual, weapon shipment, infestation, command post, collaborator, or cover-up may interfere
 - the selected Story Plot controls the actual objective and resolution
-- if the acronym UAC is used, it means "Union Aerospace Corporation"
+- if the acronym UAC is used, it means 'Union Aerospace Corporation'
 - do not use story writing structures such as negations e.g. 'not X, just Y', or repeating words like 'core's core'
 - absolutely do not use the words: the smell of ozone, nexus points, junction points, cores, shuddering, pulses, humming, thrumming
 - sentences must be readable, legible, with proper grammar on word count adjustment
@@ -4274,7 +4274,7 @@ Rules:
 The silent marine protagonist is the Doomslayer and needs no introduction, forever fighting an eternal war with hell and answers to no one. 
 Hell continues to be humanity's problem and the Doomslayer's exploits bring him to the current location. Every step denies Hell something concrete: bodies, weapons, territory, command, records, rituals, collaborators, supplies, or time.
 The Doomslayer always emerges victorious in this current story but there will always be a new story, another battle with Hell elsewhere.
-Please avoid cliffhangers or "to be continued" endings.
+Please avoid cliffhangers or 'to be continued' endings.
 
 Protagonist Notes:
 - the protagonist will never choose to work with Hell

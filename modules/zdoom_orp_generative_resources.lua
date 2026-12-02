@@ -94,17 +94,15 @@ OBS_RESOURCE_PACK_GENAI_MATERIALS =
   SD_UADWA = { t="SD_UADWA", f="SD_UADF2"},
   SD_UADWB = { t="SD_UADWB", f="SD_UADF3"},
   SD_UADWC = { t="SD_UADWC", f="SD_UADF5"},
-  SD_UADWD = { t="SD_UADWD", f="SD_UADF6"},
-  SD_UADWE = { t="SD_UADWE", f="SD_UADF8"},
   -- flats
   SD_UADF1 = { t="SD_UADW1", f="SD_UADF1"},
-  SD_UADF2 = { t="SD_UADW3", f="SD_UADF2"},
-  SD_UADF3 = { t="SD_UADW5", f="SD_UADF3"},
-  SD_UADF4 = { t="SD_UADW7", f="SD_UADF4"},
-  SD_UADF5 = { t="SD_UADW9", f="SD_UADF5"},
-  SD_UADF6 = { t="SD_UADWB", f="SD_UADF6"},
-  SD_UADF7 = { t="SD_UADWD", f="SD_UADF7"},
-  SD_UADF8 = { t="SD_UADWE", f="SD_UADF8"},
+  SD_UADF2 = { t="SD_UADW2", f="SD_UADF2"},
+  SD_UADF3 = { t="SD_UADW4", f="SD_UADF3"},
+  SD_UADF4 = { t="SD_UADW6", f="SD_UADF4"},
+  SD_UADF5 = { t="SD_UADW7", f="SD_UADF5"},
+  SD_UADF6 = { t="SD_UADW8", f="SD_UADF6"},
+  SD_UADF7 = { t="SD_UADWA", f="SD_UADF7"},
+  SD_UADF8 = { t="SD_UADWC", f="SD_UADF8"},
 
   -- MSSP-GOTH --
 
@@ -960,9 +958,7 @@ OBS_RESOURCE_PACK_GENAI_ROOM_THEMES =
       SD_UADW9 = 25,
       SD_UADWA = 25,
       SD_UADWB = 25,
-      SD_UADWC = 25,
-      SD_UADWD = 25,
-      SD_UADWE = 25
+      SD_UADWC = 25
     },
 
     floors =
@@ -1355,9 +1351,7 @@ OBS_RESOURCE_PACK_GENAI_ROOM_THEMES =
       SD_UADW9 = 25,
       SD_UADWA = 25,
       SD_UADWB = 25,
-      SD_UADWC = 25,
-      SD_UADWD = 25,
-      SD_UADWE = 25
+      SD_UADWC = 25
     },
 
     floors =
