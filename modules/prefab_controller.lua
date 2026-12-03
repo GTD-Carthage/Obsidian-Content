@@ -230,18 +230,18 @@ function PREFAB_CONTROL.fine_tune_filters()
 
     hell_babylonian = 24,]]
 
-    urban_bunker = 16,
-    tech_bunker = 16,
+    urban_bunker = 8,
+    tech_bunker = 8,
 
     urban_Longhouse = 72,
     hell_Longhouse = 72,
 
-    hell_new_york_art_deco = 48,
-    urban_new_york_art_deco = 48,
+    hell_new_york_art_deco = 128,
+    urban_new_york_art_deco = 128,
 
-    tech_copper_steampunk = 32,
-    urban_copper_steampunk = 32,
-    hell_copper_steampunk = 32
+    tech_copper_steampunk = 72,
+    urban_copper_steampunk = 72,
+    hell_copper_steampunk = 72
   }
 
   local themes =
