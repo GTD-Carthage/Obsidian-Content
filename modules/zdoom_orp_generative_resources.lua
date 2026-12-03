@@ -89,6 +89,7 @@ OBS_RESOURCE_PACK_GENAI_MATERIALS =
   SD_HCSW4 = { t="SD_HCSW4" , f="SD_HCSF4"},
   SD_HCSW5 = { t="SD_HCSW5" , f="SD_HCSF5"},
   SD_HCSW6 = { t="SD_HCSW6" , f="SD_HCSF6"},
+  SD_HCSW7 = { t="SD_HCSW7" , f="SD_HCSF1"},
   -- flats
   SD_HCSF1 = { t="SD_HCSW1", f="SD_HCSF1"},
   SD_HCSF2 = { t="SD_HCSW3", f="SD_HCSF2"},
@@ -403,7 +404,8 @@ OBS_RESOURCE_PACK_GENAI_ROOM_THEMES =
       SD_HCSW3 = 5,
       SD_HCSW4 = 5,
       SD_HCSW5 = 5,
-      SD_HCSW6 = 5
+      SD_HCSW6 = 5,
+      SD_HCSW7 = 5
     },
 
     floors =
@@ -612,7 +614,8 @@ OBS_RESOURCE_PACK_GENAI_ROOM_THEMES =
       SD_HCSW3 = 5,
       SD_HCSW4 = 5,
       SD_HCSW5 = 5,
-      SD_HCSW6 = 5
+      SD_HCSW6 = 5,
+      SD_HCSW7 = 5
     },
 
     floors =
