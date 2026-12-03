@@ -172,8 +172,6 @@ PREFABS.Decor_urban_newsstand_secret =
   theme  = "urban",
   env    = "building",
 
-  texture_pack = "armaetus",
-
   jump_crouch = true,
 
   style = "secrets",
