@@ -1713,6 +1713,25 @@ OBS_RESOURCE_PACK_MATERIALS = {
   G_OCURF7 = { t="G_OCURW7", f="G_OCURF7"},
   G_OCURF8 = { t="G_OCURW8", f="G_OCURF8"},
 
+  -- copper steampunk hell (?!)
+  G_OHCSW1 = { t="G_OHCSW1" , f="G_OHCSF1"},
+  G_OHCSW2 = { t="G_OHCSW2" , f="G_OHCSF2"},
+  G_OHCSW3 = { t="G_OHCSW3" , f="G_OHCSF3"},
+  G_OHCSW4 = { t="G_OHCSW4" , f="G_OHCSF4"},
+  G_OHCSW5 = { t="G_OHCSW5" , f="G_OHCSF5"},
+  G_OHCSW6 = { t="G_OHCSW6" , f="G_OHCSF6"},
+  G_OHCSW7 = { t="G_OHCSW7" , f="G_OHCSF7"},
+  G_OHCSW8 = { t="G_OHCSW8" , f="G_OHCSF8"},
+  -- flats
+  G_OHCSF1 = { t="G_OHCSW1", f="G_OHCSF1"},
+  G_OHCSF2 = { t="G_OHCSW2", f="G_OHCSF2"},
+  G_OHCSF3 = { t="G_OHCSW3", f="G_OHCSF3"},
+  G_OHCSF4 = { t="G_OHCSW4", f="G_OHCSF4"},
+  G_OHCSF5 = { t="G_OHCSW5", f="G_OHCSF5"},
+  G_OHCSF6 = { t="G_OHCSW6", f="G_OHCSF6"},
+  G_OHCSF7 = { t="G_OHCSW7", f="G_OHCSF7"},
+  G_OHCSF8 = { t="G_OHCSW8", f="G_OHCSF8"},
+
   -- iStuff theme
   -- walls
   G_IPHWL1 = {t="G_IPHWL1", f="G_IPHFT1"},

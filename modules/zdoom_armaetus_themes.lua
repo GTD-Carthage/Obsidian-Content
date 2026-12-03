@@ -2310,6 +2310,119 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
     }
   },
 
+  tech_copper_steampunk = --30
+  {
+    env = "building",
+    prob = 30,
+
+    walls =
+    {
+      G_OHCSW1 = 5,
+      G_OHCSW2 = 5,
+      G_OHCSW3 = 5,
+      G_OHCSW4 = 5,
+      G_OHCSW5 = 5,
+      G_OHCSW6 = 5,
+      G_OHCSW7 = 5,
+      G_OHCSW8 = 5
+    },
+
+    floors =
+    {
+      FLAT8 = 2,
+      FLOOR0_1 = 2,
+      FLOOR0_2 = 2,
+      FLOOR3_3 = 2,
+      FLOOR4_1 = 2,
+      FLOOR4_5 = 2,
+      FLOOR4_6 = 2,
+      FLOOR5_2 = 2,
+      FLOOR5_4 = 2,
+      FLOOR7_1 = 2,
+
+      G8_BRNF1 = 5,
+      G8_BRNF2 = 5,
+      G8_BRNF3 = 5,
+
+      STARTANF = 5,
+
+      G_OHCSF1 = 15,
+      G_OHCSF2 = 15,
+      G_OHCSF3 = 15,
+      G_OHCSF4 = 15,
+      G_OHCSF5 = 15,
+      G_OHCSF6 = 15,
+      G_OHCSF7 = 15,
+      G_OHCSF8 = 15,
+
+      G09 = 10,
+      G10 = 10,
+      G16 = 10,
+      G18 = 10,
+
+      GMET01 = 8,
+      GMET02 = 8,
+      GMET03 = 8,
+      GMET04 = 8,
+      GMET05 = 8,
+      GMET06 = 8,
+
+      GRATE1 = 8,
+      GRATE2 = 8,
+      GRATE3 = 8,
+      GRATE4 = 8,
+      GRATE5 = 8,
+      GRATE6 = 8,
+      GRATE7 = 8,
+      GRATE8 = 8
+    },
+
+    ceilings =
+    {
+      FLAT8 = 2,
+      FLOOR0_1 = 2,
+      FLOOR0_2 = 2,
+      FLOOR3_3 = 2,
+      FLOOR4_1 = 2,
+      FLOOR4_5 = 2,
+      FLOOR4_6 = 2,
+      FLOOR5_2 = 2,
+      FLOOR5_4 = 2,
+      FLOOR7_1 = 2,
+
+      G8_BRNF1 = 5,
+      G8_BRNF2 = 5,
+      G8_BRNF3 = 5,
+
+      STARTANF = 5,
+
+      G_OHCSF1 = 15,
+      G_OHCSF2 = 15,
+      G_OHCSF3 = 15,
+      G_OHCSF4 = 15,
+      G_OHCSF5 = 15,
+      G_OHCSF6 = 15,
+      G_OHCSF7 = 15,
+      G_OHCSF8 = 15,
+
+      GMET01 = 8,
+      GMET02 = 8,
+      GMET03 = 8,
+      GMET04 = 8,
+      GMET05 = 8,
+      GMET06 = 8,
+
+      GRATE1 = 8,
+      GRATE2 = 8,
+      GRATE3 = 8,
+      GRATE4 = 8,
+      GRATE5 = 8,
+      GRATE6 = 8,
+      GRATE7 = 8,
+      GRATE8 = 8
+    }
+  },
+
   tech_Outdoors_generic = --50
   {
     env  = "outdoor",
@@ -4267,6 +4380,126 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
       GO_HBBF6 = 45,
       GO_HBBF7 = 45,
       GO_HBBF8 = 45
+    }
+  },
+
+  hell_copper_steampunk = --55
+  {
+    env = "building",
+    prob = 55,
+
+    walls =
+    {
+      G_OHCSW1 = 5,
+      G_OHCSW2 = 5,
+      G_OHCSW3 = 5,
+      G_OHCSW4 = 5,
+      G_OHCSW5 = 5,
+      G_OHCSW6 = 5,
+      G_OHCSW7 = 5,
+      G_OHCSW8 = 5
+    },
+
+    floors =
+    {
+      FLAT8 = 2,
+      FLOOR0_1 = 2,
+      FLOOR0_2 = 2,
+      FLOOR3_3 = 2,
+      FLOOR4_1 = 2,
+      FLOOR4_5 = 2,
+      FLOOR4_6 = 2,
+      FLOOR5_2 = 2,
+      FLOOR5_4 = 2,
+      FLOOR7_1 = 2,
+
+      G8_BRNF1 = 5,
+      G8_BRNF2 = 5,
+      G8_BRNF3 = 5,
+
+      BRIK01 = 5,
+      EG03 = 5,
+      EG06 = 5,
+      GSTN04 = 5,
+      GSTN05 = 5,
+      RROCK10 = 5,
+      STARTANF = 5,
+
+      G_OHCSF1 = 15,
+      G_OHCSF2 = 15,
+      G_OHCSF3 = 15,
+      G_OHCSF4 = 15,
+      G_OHCSF5 = 15,
+      G_OHCSF6 = 15,
+      G_OHCSF7 = 15,
+      G_OHCSF8 = 15,
+
+      GMET01 = 8,
+      GMET02 = 8,
+      GMET03 = 8,
+      GMET04 = 8,
+      GMET05 = 8,
+      GMET06 = 8,
+
+      GRATE1 = 8,
+      GRATE2 = 8,
+      GRATE3 = 8,
+      GRATE4 = 8,
+      GRATE5 = 8,
+      GRATE6 = 8,
+      GRATE7 = 8,
+      GRATE8 = 8
+    },
+
+    ceilings =
+    {
+      FLAT8 = 2,
+      FLOOR0_1 = 2,
+      FLOOR0_2 = 2,
+      FLOOR3_3 = 2,
+      FLOOR4_1 = 2,
+      FLOOR4_5 = 2,
+      FLOOR4_6 = 2,
+      FLOOR5_2 = 2,
+      FLOOR5_4 = 2,
+      FLOOR7_1 = 2,
+
+      G8_BRNF1 = 5,
+      G8_BRNF2 = 5,
+      G8_BRNF3 = 5,
+
+      BRIK01 = 5,
+      EG03 = 5,
+      EG06 = 5,
+      GSTN04 = 5,
+      GSTN05 = 5,
+      RROCK10 = 5,
+      STARTANF = 5,
+
+      G_OHCSF1 = 15,
+      G_OHCSF2 = 15,
+      G_OHCSF3 = 15,
+      G_OHCSF4 = 15,
+      G_OHCSF5 = 15,
+      G_OHCSF6 = 15,
+      G_OHCSF7 = 15,
+      G_OHCSF8 = 15,
+
+      GMET01 = 8,
+      GMET02 = 8,
+      GMET03 = 8,
+      GMET04 = 8,
+      GMET05 = 8,
+      GMET06 = 8,
+
+      GRATE1 = 8,
+      GRATE2 = 8,
+      GRATE3 = 8,
+      GRATE4 = 8,
+      GRATE5 = 8,
+      GRATE6 = 8,
+      GRATE7 = 8,
+      GRATE8 = 8
     }
   },
 
@@ -6709,6 +6942,119 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
       TEKGRY01 = 50,
       TEKSHAW = 50,
+    }
+  },
+
+  urban_copper_steampunk = --30
+  {
+    env = "building",
+    prob = 30,
+
+    walls =
+    {
+      G_OHCSW1 = 5,
+      G_OHCSW2 = 5,
+      G_OHCSW3 = 5,
+      G_OHCSW4 = 5,
+      G_OHCSW5 = 5,
+      G_OHCSW6 = 5,
+      G_OHCSW7 = 5,
+      G_OHCSW8 = 5
+    },
+
+    floors =
+    {
+      FLAT8 = 2,
+      FLOOR0_1 = 2,
+      FLOOR0_2 = 2,
+      FLOOR3_3 = 2,
+      FLOOR4_1 = 2,
+      FLOOR4_5 = 2,
+      FLOOR4_6 = 2,
+      FLOOR5_2 = 2,
+      FLOOR5_4 = 2,
+      FLOOR7_1 = 2,
+
+      G8_BRNF1 = 5,
+      G8_BRNF2 = 5,
+      G8_BRNF3 = 5,
+
+      STARTANF = 5,
+
+      G_OHCSF1 = 15,
+      G_OHCSF2 = 15,
+      G_OHCSF3 = 15,
+      G_OHCSF4 = 15,
+      G_OHCSF5 = 15,
+      G_OHCSF6 = 15,
+      G_OHCSF7 = 15,
+      G_OHCSF8 = 15,
+
+      G09 = 10,
+      G10 = 10,
+      G16 = 10,
+      G18 = 10,
+
+      GMET01 = 8,
+      GMET02 = 8,
+      GMET03 = 8,
+      GMET04 = 8,
+      GMET05 = 8,
+      GMET06 = 8,
+
+      GRATE1 = 8,
+      GRATE2 = 8,
+      GRATE3 = 8,
+      GRATE4 = 8,
+      GRATE5 = 8,
+      GRATE6 = 8,
+      GRATE7 = 8,
+      GRATE8 = 8
+    },
+
+    ceilings =
+    {
+      FLAT8 = 2,
+      FLOOR0_1 = 2,
+      FLOOR0_2 = 2,
+      FLOOR3_3 = 2,
+      FLOOR4_1 = 2,
+      FLOOR4_5 = 2,
+      FLOOR4_6 = 2,
+      FLOOR5_2 = 2,
+      FLOOR5_4 = 2,
+      FLOOR7_1 = 2,
+
+      G8_BRNF1 = 5,
+      G8_BRNF2 = 5,
+      G8_BRNF3 = 5,
+
+      STARTANF = 5,
+
+      G_OHCSF1 = 15,
+      G_OHCSF2 = 15,
+      G_OHCSF3 = 15,
+      G_OHCSF4 = 15,
+      G_OHCSF5 = 15,
+      G_OHCSF6 = 15,
+      G_OHCSF7 = 15,
+      G_OHCSF8 = 15,
+
+      GMET01 = 8,
+      GMET02 = 8,
+      GMET03 = 8,
+      GMET04 = 8,
+      GMET05 = 8,
+      GMET06 = 8,
+
+      GRATE1 = 8,
+      GRATE2 = 8,
+      GRATE3 = 8,
+      GRATE4 = 8,
+      GRATE5 = 8,
+      GRATE6 = 8,
+      GRATE7 = 8,
+      GRATE8 = 8
     }
   },
 
@@ -9351,7 +9697,16 @@ OBS_RESOURCE_PACK_THEMES =
       G_OHRFW9 = 20,
       G_OHRFWA = 20,
       G_OHRFWB = 20,
-      G_OHRFWC = 20
+      G_OHRFWC = 20,
+
+      G_OHCSW1 = 18,
+      G_OHCSW2 = 18,
+      G_OHCSW3 = 18,
+      G_OHCSW4 = 18,
+      G_OHCSW5 = 18,
+      G_OHCSW6 = 18,
+      G_OHCSW7 = 18,
+      G_OHCSW8 = 18
     },
 
     fences =
