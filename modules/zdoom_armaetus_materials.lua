@@ -1830,6 +1830,8 @@ OBS_RESOURCE_PACK_MATERIALS = {
   GO_GTHWA = { t="GO_GTHWA", f="GO_GTHF5"},
   GO_GTHWB = { t="GO_GTHWB", f="G_OM_FT9"},
   GO_GTHWC = { t="GO_GTHWC", f="G_OM_FTA"},
+  -- light pillars
+  GO_GTHWD = { t="GO_GTHWD", f="GO_GTHF1"},
   -- flats
   GO_GTHF1 = { t="GO_GTHW1", f="GO_GTHF1"},
   GO_GTHF2 = { t="GO_GTHW2", f="GO_GTHF2"},
@@ -1839,8 +1841,6 @@ OBS_RESOURCE_PACK_MATERIALS = {
   GO_GTHF6 = { t="GO_GTHW8", f="GO_GTHF6"},
   GO_GTHF7 = { t="GO_GTHWB", f="GO_GTHF7"},
   GO_GTHF8 = { t="GO_GTHWC", f="GO_GTHF8"},
-  -- light pillars
-  GO_GTLW1 = { t="GO_GTLW1", f="GO_GTHF1"},
 
   -- aztec demonic
   GO_MHZW1 = { t="GO_MHZW1", f="GO_MHZF1"},
