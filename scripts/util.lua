@@ -875,20 +875,29 @@ function rand.index_by_probs(p)
   return 1
 end
 
+-- re-written rand.key_by_probs
+-- with reduced table traversals
+-- and no longer passes through rand.index_key_by_probs
 function rand.key_by_probs(tab)
-  -- each element in the table has the form: KEY = PROB.
-  -- This function returns one of the keys.
-  local key_list  = {}
-  local prob_list = {}
+  local total = 0
 
-  for key,prob in pairs(tab) do
-    table.insert(key_list, key)
-    table.insert(prob_list, prob)
+  for _,prob in pairs(tab) do
+    total = total + prob
   end
 
-  local idx = rand.index_by_probs(prob_list)
+  if total <= 0 then
+    return next(tab)
+  end
 
-  return key_list[idx]
+  local value = gui.random() * total
+
+  for key,prob in pairs(tab) do
+    value = value - prob
+
+    if value <= 0 then
+      return key
+    end
+  end
 end
 
 function rand.table_pair(tab)
