@@ -8,6 +8,8 @@ PREFABS.Joiner_scionox_zigzag_liquid =
   prob   = 250,
   theme  = "!hell",
 
+  height = 208,
+
   where  = "seeds",
   shape  = "I",
 
