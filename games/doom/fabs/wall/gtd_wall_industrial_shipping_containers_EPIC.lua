@@ -17,10 +17,9 @@ PREFABS.Wall_gtd_green_shipping_container =
 
   z_fit = "top",
 
-  tex_SDM_CTR1 = 
+  tex_G_OMCTR1 =
   {
-    SDM_CTR1 = 1,
-    SDM_CTR4 = 2,
-    SDM_CTR5 = 2
+    G_OMCTR1 = 5,
+    G_OMCTR2 = 1
   }
 }

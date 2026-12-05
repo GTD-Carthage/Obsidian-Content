@@ -18,11 +18,5 @@ PREFABS.Pic_gtd_green_shipping_containe =
   bound_z1 = 0,
   bound_z2 = 145,
 
-  y_fit = "top",
-
-  tex_SDM_CTR2 =
-  {
-    SDM_CTR2 = 9,
-    SDM_CTR3 = 1
-  }
+  y_fit = "top"
 }

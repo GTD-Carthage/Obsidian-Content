@@ -1967,12 +1967,8 @@ OBS_RESOURCE_PACK_MATERIALS = {
   TOFFPSW2 = {t="TOFFPSW2", f="FLAT5_5"},
 
   -- shipping containers with optional meme (REPLACE)
-  SDM_CTR1 = { t="SDM_CTR1", f="SDMCTRF1"},
-  SDM_CTR2 = { t="SDM_CTR2", f="SDMCTRF1"},
-  SDM_CTR3 = { t="SDM_CTR3", f="SDMCTRF1"},
-  SDM_CTR4 = { t="SDM_CTR4", f="SDMCTRF1"},
-  SDM_CTR5 = { t="SDM_CTR5", f="SDMCTRF1"},
-  SDMCTRF1 = { t="SDM_CTR1", f="SDMCTRF1"},
+  SDM_CTR1 = { t="G_OMCTR1", f="SLIME14"},
+  SDM_CTR2 = { t="G_OMCTR2", f="SLIME14"},
 
   -- switches (REPLACE)
   SDGTHSW1 = { t="SDGTHSW1", f="GO_GTHF1"},

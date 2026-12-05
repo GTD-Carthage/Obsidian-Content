@@ -8,13 +8,7 @@ PREFABS.Decor_gtd_green_shipping_container_1 =
 
   where = "point",
   size = 160,
-  height = 128,
-
-  tex_SDM_CTR2 =
-  {
-    SDM_CTR2 = 19,
-    SDM_CTR3 = 1
-  }
+  height = 128
 }
 
 PREFABS.Decor_gtd_green_shipping_container_2 =
@@ -22,12 +16,7 @@ PREFABS.Decor_gtd_green_shipping_container_2 =
   template = "Decor_gtd_green_shipping_container_1",
   map = "MAP02",
 
-  height = 256,
-
-  tex_SDM_CTR2 =
-  {
-    SDM_CTR2 = 1
-  }
+  height = 256
 }
 
 PREFABS.Decor_gtd_green_shipping_container_3 =
@@ -36,11 +25,5 @@ PREFABS.Decor_gtd_green_shipping_container_3 =
   map = "MAP03",
 
   height = 128,
-  size = 128,
-
-  tex_SDM_CTR4 =
-  {
-    SDM_CTR4 = 1,
-    SDM_CTR5 = 1
-  }
+  size = 128
 }
