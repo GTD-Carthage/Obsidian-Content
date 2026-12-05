@@ -8798,7 +8798,7 @@ GROW_CAUSEWAY_BRACKET_HALF_LIQUID_LONG =
     ".......","11/A/~/",
     "......x","11AA~~x",
     "......x","11AA~~x",
-    "11..xxx","11..xxx",
+    "11..xxx","11..xxx"
   },
 
   diagonals =
@@ -8807,6 +8807,35 @@ GROW_CAUSEWAY_BRACKET_HALF_LIQUID_LONG =
     "1A","A~","~.",
     "1A","A~","~.",
     "1A","A~","~."
+  }
+},
+
+GROW_CAUSEWAY_BRACKET_HALF_LIQUID_LONG_DOUBLE =
+{
+  prob = 20,
+  skip_prob = 75,
+
+  structure =
+  {
+    "........x","11AA~~BBx",
+    "........x","11AA~~BBx",
+    ".........","11%A%~%B%",
+    ".........","111AA~~BB",
+    ".........","11/AA>>BB",
+    ".........","11%AA>>BB",
+    ".........","111AA~~BB",
+    ".........","11/A/~/B/",
+    "........x","11AA~~BBx",
+    "........x","11AA~~BBx",
+    "11..xxxxx","11..xxxxx"
+  },
+
+  diagonals =
+  {
+    "1A","A~","~B","B.",
+    "1A",
+    "1A",
+    "1A","A~","~B","B."
   }
 },
 
@@ -8820,8 +8849,22 @@ GROW_GATED_RAMP =
     "......","AAAAAA",
     "......","AAAAAA",
     "......","A#^^#A",
-    "xx11xx","xx11xx",
-  },
+    "xx11xx","xx11xx"
+  }
+},
+
+GROW_GATED_RAMP_DOUBLE =
+{
+  prob = 20,
+  skip_prob = 50,
+
+  structure =
+  {
+    "......","B<AA>B",
+    "......","B<AA>B",
+    "......","B#^^#B",
+    "xx11xx","xx11xx"
+  }
 },
 
 GROW_GATED_SIDE_RAMP =
@@ -9719,14 +9762,14 @@ GROW_CATWALK_BIFUNNEL_RISE =
     ".......","AAAAAAA",
     ".......","AA/^%AA",
     "x.....x","x11111x",
-    "xx111xx","xx111xx",
+    "xx111xx","xx111xx"
   },
 
   diagonals =
   {
     "A1","1A",
-    "A1","1A",
-  },
+    "A1","1A"
+  }
 },
 
 GROW_CATWALK_BIFUNNEL_SINK_TALL =
@@ -9742,14 +9785,14 @@ GROW_CATWALK_BIFUNNEL_SINK_TALL =
     ".......","A<<1>>A",
     ".......","AA/1%AA",
     "xx...xx","xx111xx",
-    "xx111xx","xx111xx",
+    "xx111xx","xx111xx"
   },
 
   diagonals =
   {
     "A1","1A",
-    "A1","1A",
-  },
+    "A1","1A"
+  }
 },
 
 GROW_CATWALK_BIFUNNEL_RISE_TALL =
@@ -9837,7 +9880,7 @@ GROW_DIAGONAL_L =
     "......","/11111",
     "....xx","111/xx",
     "...xxx","111xxx",
-    "x11xxx","x11xxx",
+    "x11xxx","x11xxx"
   },
 
   diagonals =
@@ -9845,8 +9888,8 @@ GROW_DIAGONAL_L =
     ".1",
     ".1",
     ".1",
-    "1.",
-  },
+    "1."
+  }
 },
 
 GROW_DIAGONAL_L_CATWALK =
@@ -9863,7 +9906,7 @@ GROW_DIAGONAL_L_CATWALK =
     ".....xx","^^11/xx",
     "....xxx","1111xxx",
     "....xxx","1111xxx",
-    "xx11xxx","xx11xxx",
+    "xx11xxx","xx11xxx"
   },
 
   diagonals =
@@ -9872,8 +9915,8 @@ GROW_DIAGONAL_L_CATWALK =
       ".A",
     ".A","A1",
        "A1",
-    "1.",
-  },
+    "1."
+  }
 },
 
 GROW_DIAGONAL_L_CATWALK_CONTINUE =
@@ -9890,7 +9933,7 @@ GROW_DIAGONAL_L_CATWALK_CONTINUE =
     ".....xx","^^11/xx",
     "....xxx","1111xxx",
     "....xxx","1111xxx",
-    "xx11xxx","xx11xxx",
+    "xx11xxx","xx11xxx"
   },
 
   diagonals =
@@ -9899,8 +9942,8 @@ GROW_DIAGONAL_L_CATWALK_CONTINUE =
       ".A",
     ".A","A1",
       "A1",
-    "1.",
-  },
+    "1."
+  }
 },
 
 GROW_DIAGONAL_S =
@@ -9941,14 +9984,14 @@ GROW_DIAGONAL_SIDE_BLOB =
     "....x","AAAAx",
     ".....","%AA/1",
     "x....","x%/11",
-    "xx11x","xx11x",
+    "xx11x","xx11x"
   },
 
   diagonals =
   {
     ".A","A1",
-    ".A","A1",
-  },
+    ".A","A1"
+  }
 },
 
 GROW_DIAGONAL_SIDE_BLOB_ALT =
@@ -9964,7 +10007,7 @@ GROW_DIAGONAL_SIDE_BLOB_ALT =
     "x....x","xAAA%x",
     "x.....","x%AA/1",
     "xx....","xx%/11",
-    "xxx.11","xxx111",
+    "xxx.11","xxx111"
   },
 
   diagonals =
@@ -9972,8 +10015,8 @@ GROW_DIAGONAL_SIDE_BLOB_ALT =
     "A.",
     "A.",
     ".A","A1",
-    ".A","A1",
-  },
+    ".A","A1"
+  }
 },
 
 GROW_DIAGONAL_SIDE_BLOB_ALT_2 =
@@ -9988,7 +10031,7 @@ GROW_DIAGONAL_SIDE_BLOB_ALT_2 =
     "x....x","x/AA%x",
     "x.....","x%AA/1",
     "xx....","xx%/11",
-    "xxx.11","xxx111",
+    "xxx.11","xxx111"
   },
 
   diagonals =
@@ -9996,8 +10039,8 @@ GROW_DIAGONAL_SIDE_BLOB_ALT_2 =
     "1A","A.",
     "1A","A.",
     ".A","A1",
-    ".A","A1",
-  },
+    ".A","A1"
+  }
 },
 
 GROW_DIAGONAL_SIDE_BLOB_ALT_L =
@@ -10012,7 +10055,7 @@ GROW_DIAGONAL_SIDE_BLOB_ALT_L =
     "xx....","xx%AA/",
     "xxx...","xxx%/1",
     "xxxx..","xxxx11",
-    "xxxx11","xxxx11",
+    "xxxx11","xxxx11"
   },
 
   diagonals =
@@ -10020,8 +10063,8 @@ GROW_DIAGONAL_SIDE_BLOB_ALT_L =
     "1A","A.",
     "1A","A.",
     ".A","A1",
-    ".A","A1",
-  },
+    ".A","A1"
+  }
 },
 
 GROW_DIAGONAL_SIDE_BLOB_ALT_PILLARED =
@@ -15808,8 +15851,27 @@ GROW_3x_H_STAIRS =
     "......","AAAAAA",
     "..xx..","AAxx^^",
     "..xx..","AAxx11",
-    "..xx..","AAxx11",
-  },
+    "..xx..","AAxx11"
+  }
+},
+
+GROW_3x_H_STAIRS_DOUBLE =
+{
+  prob = 20,
+  skip_prob = 75,
+
+  structure =
+  {
+    "11xxxx","11xxxx",
+    "......","11BBBB",
+    "......","11BBBB",
+    "..xx..","vvxx^^",
+    "......","AAAAAA",
+    "......","AAAAAA",
+    "..xx..","vvxx^^",
+    "......","BBBB11",
+    "......","BBBB11"
+  }
 },
 
 GROW_3x_H_LIQUID =
@@ -15827,8 +15889,8 @@ GROW_3x_H_LIQUID =
     "......","111111",
     "......","11~~11",
     "......","11~~11",
-    "......","11~~11",
-  },
+    "......","11~~11"
+  }
 },
 
 GROW_3x_H_LIQUID_NEW_AREA =
@@ -15869,6 +15931,25 @@ GROW_3x_LIQUID_STAIRS =
   },
 },
 
+GROW_3x_LIQUID_STAIRS_DOUBLE =
+{
+  prob = 20,
+  skip_prob = 75,
+
+  structure =
+  {
+    "11xxxx","11xxxx",
+    "......","11~~BB",
+    "......","11~~BB",
+    "......","vv~~^^",
+    "......","AAAAAA",
+    "......","AAAAAA",
+    "......","vv~~^^",
+    "......","BB~~11",
+    "......","BB~~11"
+  }
+},
+
 GROW_3x_I =
 {
   prob = 40,
@@ -15884,8 +15965,8 @@ GROW_3x_I =
     "xx..xx","xx11xx",
     "x....x","x1111x",
     "x....x","x1111x",
-    "xx11xx","xx11xx",
-  },
+    "xx11xx","xx11xx"
+  }
 },
 
 GROW_3x_I_STAIRS =
@@ -20702,24 +20783,7 @@ GROW_TRENCH_STRAIGHT =
   {
     "1......","11111AA",
     "1......","11>>AAA",
-    "1......","11111AA",
-  },
-
-  auxiliary =
-  {
-    pass = "GROW_TRENCH_extend_aux"
-  }
-},
-
-GROW_TRENCH_extend_aux =
-{
-  prob = 1,
-
-  structure =
-  {
-    "211..","22211",
-    "111..","11111",
-    "211..","22211"
+    "1......","11111AA"
   }
 },
 
@@ -20773,13 +20837,6 @@ GROW_TRENCH_CURVE_INNER_SOLID =
     "A1",
     "A1",
     "1."
-  },
-
-  auxiliary =
-  {
-    pass = "GROW_TRENCH_aux",
-
-    count = {2,3}
   }
 },
 
@@ -20790,40 +20847,22 @@ GROW_TRENCH_CURVE_INNER_SOLID_RING =
 
   structure =
   {
-    "xx......","xx/AAA11",
-    "xx......","xxA/#A11",
-    "xx......","xxA#/A11",
-    "........","1>AAA/11",
-    "........","11111111",
-    "11......","1111111/",
+    "xxx........","xxx/AAAAA1%",
+    "xxx........","xxxAA/#AA11",
+    "xxx........","xxxAA#/AA11",
+    "x..........","x1>AAAAAA11",
+    "1..........","11>AAAAA/1/",
+    "1.........x","1111111111x",
+    "xx.......xx","xx%11111/xx"
   },
 
   diagonals =
   {
-    ".A",
+    ".A","1.",
     "A.",
          ".A",
-    "A1",
-    "1.",
-  },
-
-  auxiliary =
-  {
-    pass = "GROW_TRENCH_aux",
-
-    count = {2,3}
-  }
-},
-
-GROW_TRENCH_aux =
-{
-  prob = 1,
-
-  structure =
-  {
-    "...","122",
-    "...","122",
-    "122","122",
+    "A1","1.",
+    ".1","1."
   }
 },
 
@@ -20834,12 +20873,12 @@ GROW_TRENCH_CURVE_INNER_SOLID_RING_LIQUID =
 
   structure =
   {
-    "x.......","x~~~~~AA",
-    "x.......","x~~/AAAA",
-    "x.......","x~~A/#A~",
-    "x.......","x~~A#/A~",
-    "1.......","11>AAA/~",
-    "1.......","11~~~~~~",
+    "x.........","x~~~~~~AAA",
+    "x.........","x~~/AAAAAA",
+    "x.........","x~~AA/#AAA",
+    "x.........","x~~AA#/AA~",
+    "1.........","11>AAAAA/~",
+    "1.........","11~~~~~~~~",
   },
 
   diagonals =
@@ -20847,7 +20886,7 @@ GROW_TRENCH_CURVE_INNER_SOLID_RING_LIQUID =
     "~A",
     "A.",
          ".A",
-    "A~",
+    "A~"
   }
 },
 
@@ -20867,7 +20906,7 @@ GROW_TRENCH_CURVE_OUTER_SOLID =
     "x........","x11111/AA",
     "x........","x1111/AA/",
     "1.......x","11>AAAA/x",
-    "1......xx","11>AAA/xx",
+    "1......xx","11>AAA/xx"
   },
 
   diagonals =
@@ -20879,8 +20918,8 @@ GROW_TRENCH_CURVE_OUTER_SOLID =
          "1A",
     "1A","A.",
     "A.",
-    "A.",
-  },
+    "A."
+  }
 },
 
 GROW_TRENCH_CURVE_OUTER_SOLID_LIMITED =
@@ -20896,7 +20935,7 @@ GROW_TRENCH_CURVE_OUTER_SOLID_LIMITED =
     "xx.....","xx/11/A",
     "x......","x/11/A/",
     "1.....x","111/A/x",
-    "1....xx","11/A/xx",
+    "1....xx","11/A/xx"
   },
 
   diagonals =
@@ -20923,7 +20962,7 @@ GROW_TRENCH_CURVE_OUTER_SOLID_LIMITED_INGAP =
     "x......","xA/11/A",
     "x......","x/11/A/",
     "1.....x","111/A/x",
-    "1....xx","11/A/xx",
+    "1....xx","11/A/xx"
   },
 
   diagonals =
@@ -20934,7 +20973,7 @@ GROW_TRENCH_CURVE_OUTER_SOLID_LIMITED_INGAP =
          "A1","1A","A.",
          "1A","A.",
          "1A","A."
-  },
+  }
 },
 
 GROW_TRENCH_CURVE_OUTER_SOLID_LIMITED_INGAP_LIQUID =
@@ -20950,7 +20989,7 @@ GROW_TRENCH_CURVE_OUTER_SOLID_LIMITED_INGAP_LIQUID =
     "x......","xA/~%/A",
     "x......","x/%~/A/",
     "1.....x","111/A/x",
-    "1....xx","11/A/xx",
+    "1....xx","11/A/xx"
   },
 
   diagonals =
@@ -20961,7 +21000,7 @@ GROW_TRENCH_CURVE_OUTER_SOLID_LIMITED_INGAP_LIQUID =
     "A1","1~","~A","A.",
          "1A","A.",
               "1A","A."
-  },
+  }
 },
 
 GROW_TRENCH_CURVE_OUTER_LIQUID =
@@ -20979,7 +21018,7 @@ GROW_TRENCH_CURVE_OUTER_LIQUID =
     "x......","x~#/~AA",
     "x......","x~~~/AA",
     "1......","1>AAAA/",
-    "1.....x","1>AAA/x",
+    "1.....x","1>AAA/x"
   },
 
   diagonals =
@@ -20989,51 +21028,8 @@ GROW_TRENCH_CURVE_OUTER_LIQUID =
          ".~",
     "~A",
     "A.",
-    "A.",
-  },
-},
-
-GROW_TRENCH_CURVE_OUTER_SOLID_RING =
-{
-  prob = 20,
-  skip_prob = 75,
-
-  structure =
-  {
-    "xxx..","xxxAA",
-    "xxx..","xxxAA",
-    "xx...","xx11A",
-    "1....","111/A",
-    "1....","1>AA/",
-  },
-
-  diagonals =
-  {
-    "1A",
-    "A.",
-  },
-},
-
-GROW_TRENCH_CURVE_OUTER_SOLID_RING_LIQUID =
-{
-  prob = 30,
-  skip_prob = 80,
-
-  structure =
-  {
-    "x....","x~~AA",
-    "x....","x~~AA",
-    "x....","x~/1A",
-    "1....","111/A",
-    "1....","1>AA/",
-  },
-
-  diagonals =
-  {
-    "~1",
-    "1A",
     "A."
-  },
+  }
 },
 
 GROW_TRENCH_CURVE_OUTER_LARGE =
@@ -21043,9 +21039,9 @@ GROW_TRENCH_CURVE_OUTER_LARGE =
 
   structure =
   {
-    "xxx....","xxx11AA",
-    "xxx....","xxx11AA",
-    "xx.....","xx/11AA",
+    "xxx....","xxx11BB",
+    "xxx....","xxx11BB",
+    "xx.....","xx/11^^",
     ".......","11111AA",
     ".......","1111/AA",
     "1......","1>AAAA/",
@@ -21068,9 +21064,9 @@ GROW_TRENCH_CURVE_OUTER_LARGE_LIQUID =
 
   structure =
   {
-    "xxxx....","xxxx~~AA",
-    "xxxx....","xxxx~~AA",
-    "xxx.....","xxx/~~AA",
+    "xxxx....","xxxx~~BB",
+    "xxxx....","xxxx~~BB",
+    "xxx.....","xxx/~~^^",
     "x.......","x~~~~~AA",
     "x.......","x~~~~/AA",
     "1.......","11>AAAA/",
@@ -21087,64 +21083,6 @@ GROW_TRENCH_CURVE_OUTER_LARGE_LIQUID =
 },
 
 -- MSSP's sewers [SEWER]
-
-GROW_SEWER_ENTRY =
-{
-  prob = 8,
-  skip_prob = 50,
-
-  structure =
-  {
-    "x......","x111111",
-    "x......","x111111",
-    "x......","x~~~~11",
-    "1......","1111111",
-    "1......","1111111",
-  },
-
-  auxiliary =
-  {
-    pass = "GROW_SEWER_ENTRY_aux",
-
-    count = {2,3}
-  }
-},
-
-GROW_SEWER_ENTRY_aux =
-{
-  prob = 10,
-
-  structure =
-  {
-    "111..","11111",
-    "111..","11111",
-    "~11..","~~~11",
-    "111..","11111",
-    "111..","11111",
-  },
-},
-
-GROW_SEWER_STAIRS =
-{
-  prob = 8,
-  skip_prob = 50,
-
-  structure =
-  {
-    "x......","x11>AAA",
-    "x......","x11>AAA",
-    "x......","x~~~~AA",
-    "1......","111>AAA",
-    "1......","111>AAA",
-  },
-
-  auxiliary =
-  {
-    pass = "GROW_SEWER_ENTRY_aux",
-
-    count = {2,3}
-  }
-},
 
 GROW_SEWER_CROSSING_CIRCLE_NEW_AREA =
 {
@@ -21226,12 +21164,12 @@ GROW_SEWER_STAIRS_SIDE_EXIT_NEW_AREA =
 
   structure =
   {
-    "xxxxx..x","xxxxxAAx",
-    "1.......","111>>AA1",
-    "1.......","111>>AA1",
-    "x.......","x1~~~~~1",
-    "x.......","x1111111",
-    "x.......","x1111111",
+    "1........","111>>AAAA",
+    "1........","111>>AAAA",
+    "x........","x1~~~~~AA",
+    "x........","x1BB<<AAA",
+    "x........","x1BB<<AAA",
+    "xx..xxxxx","xxBBxxxxx",
   },
 },
 
@@ -21282,6 +21220,30 @@ GROW_PLUS_SINGLE_STAIR_OPPOSITE =
   diagonals =
   {
     "1.",".1"
+  }
+},
+
+GROW_PLUS_SINGLE_STAIR_OPPOSITE_TALLER =
+{
+  prob = 20,
+  skip_prob = 80,
+
+  structure =
+  {
+    "x..........","xBBBBBBBBBB",
+    "x..........","xBBBBBBBBBB",
+    "x..........","xBB/#^^#%BB",
+    "x..........","xBB##AA##BB",
+    "x..........","x11>AAAA>BB",
+    "x..........","x11>AAAA>BB",
+    "1..........","111##AA##BB",
+    "1..........","111##AA##BB",
+    "xxxxx..xxxx","xxxxxAAxxxx"
+  },
+
+  diagonals =
+  {
+    "B.",".B"
   }
 },
 
@@ -21359,6 +21321,31 @@ GROW_PLUS_QUARTER_CURVE_STAIR =
   }
 },
 
+GROW_PLUS_QUARTER_CURVE_STAIR_TALLER =
+{
+  prob = 15,
+  skip_prob = 75,
+
+  structure =
+  {
+    "xxxxx11","xxxxx11",
+    "x......","xAA<<11",
+    ".......","/AA<<11",
+    ".......","AA/##11",
+    ".......","AA%##11",
+    ".......","%AA>>BB",
+    "x......","xAA>>BB"
+  },
+
+  diagonals =
+  {
+    ".A",
+    "A.",
+    "A.",
+    ".A"
+  }
+},
+
 GROW_FANBLADE =
 {
   prob = 20,
@@ -21413,26 +21400,6 @@ GROW_FANBLADE_NEWAREA =
 
 -- Compound grow rules with auxiliaries
 
-GROW_SPIRAL_STAIR_SMALL =
-{
-  prob = 10,
-  skip_prob = 50,
-
-  structure =
-  {
-    "1......","111>>A%",
-    "1......","11111%A",
-    "x.....x","x11111x",
-    "x.....x","x11111x"
-  },
-
-  diagonals =
-  {
-    "A.",
-    "1A",
-  }
-},
-
 GROW_SPIRAL_STAIR =
 {
   prob = 40,
@@ -21442,13 +21409,16 @@ GROW_SPIRAL_STAIR =
   {
     "1.....","11>>A%",
     "1.....","11>>AA",
-    "x.....","x111AA",
-    "x.....","x111AA"
+    "x.....","x111vv",
+    "x.....","x111vv",
+    "......","DD<<BB",
+    "......","DD<<B/",
   },
 
   diagonals =
   {
-    "A."
+    "A.",
+    "B."
   }
 },
 
@@ -21459,12 +21429,12 @@ GROW_SPIRAL_STAIR_DOUBLE =
 
   structure =
   {
-    "x.....","x111AA",
-    "x.....","x111AA",
-    "1.....","11>>AA",
-    "1.....","11>>AA",
-    "x.....","x111AA",
-    "x.....","x111AA"
+    "x.....","x111BB",
+    "x.....","x111^^",
+    "1.....","11>AAA",
+    "1.....","11>AAA",
+    "x.....","x111vv",
+    "x.....","x111BB"
   },
 
   diagonals =
