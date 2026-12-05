@@ -26,8 +26,6 @@ gui.import("zdoom_armaetus_doom1_themes.lua")
 
 gui.import("zdoom_armaetus_epic_texturex_lump.lua")
 
-gui.import("zdoom_orp_generative_resources.lua")
-
 OBS_RESOURCE_PACK_EPIC_TEXTURES = { }
 
 OBS_RESOURCE_PACK_EPIC_TEXTURES.SOUCEPORT_CHOICES =

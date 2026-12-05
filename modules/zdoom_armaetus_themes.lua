@@ -2423,6 +2423,99 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
     }
   },
 
+  tech_goth_tech = --50
+  {
+    env = "building",
+    prob = 50,
+
+    walls =
+    {
+      GO_GTHW1 = 10,
+      GO_GTHW2 = 10,
+      GO_GTHW3 = 10,
+      GO_GTHW4 = 10,
+      GO_GTHW5 = 10,
+      GO_GTHW6 = 10,
+      GO_GTHW7 = 10,
+      GO_GTHW8 = 10,
+      GO_GTHW9 = 10,
+      GO_GTHWA = 10,
+      GO_GTHWB = 10,
+      GO_GTHWC = 10,
+    },
+
+    floors =
+    {
+      SLIME14 = 10,
+      FLOOR4_8 = 10,
+      FLAT1 = 10,
+      FLAT3 = 10,
+      FLAT19 = 10,
+
+      GRATE1 = 2,
+      GRATE2 = 2,
+      GRATE3 = 2,
+      GRATE4 = 2,
+      GRATE5 = 2,
+      GRATE6 = 2,
+      GRATE7 = 2,
+      GRATE8 = 2,
+
+      G_OM_FG1 = 5,
+      G_OM_FG2 = 5,
+      G_OM_FT1 = 5,
+      G_OM_FT2 = 5,
+      G_OM_FT3 = 5,
+      G_OM_FT4 = 5,
+      G_OM_FT5 = 5,
+      G_OM_FT6 = 5,
+      G_OM_FT7 = 5,
+      G_OM_FT8 = 5,
+      G_OM_FT9 = 5,
+      G_OM_FTA = 5,
+
+      GO_GTHF1 = 18,
+      GO_GTHF2 = 18,
+      GO_GTHF3 = 18,
+      GO_GTHF4 = 18,
+      GO_GTHF5 = 18,
+      GO_GTHF6 = 18,
+      GO_GTHF7 = 18,
+      GO_GTHF8 = 18
+    },
+
+    ceilings =
+    {
+      SLIME14 = 10,
+      FLOOR4_8 = 10,
+      FLAT1 = 10,
+      FLAT3 = 10,
+      FLAT19 = 10,
+
+      G_OM_FG1 = 5,
+      G_OM_FG2 = 5,
+      G_OM_FT1 = 5,
+      G_OM_FT2 = 5,
+      G_OM_FT3 = 5,
+      G_OM_FT4 = 5,
+      G_OM_FT5 = 5,
+      G_OM_FT6 = 5,
+      G_OM_FT7 = 5,
+      G_OM_FT8 = 5,
+      G_OM_FT9 = 5,
+      G_OM_FTA = 5,
+
+      GO_GTHF1 = 18,
+      GO_GTHF2 = 18,
+      GO_GTHF3 = 18,
+      GO_GTHF4 = 18,
+      GO_GTHF5 = 18,
+      GO_GTHF6 = 18,
+      GO_GTHF7 = 18,
+      GO_GTHF8 = 18
+    }
+  },
+
   tech_Outdoors_generic = --50
   {
     env  = "outdoor",
@@ -7205,6 +7298,190 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
       GO_GTHF6 = 7,
       GO_GTHF7 = 7,
       GO_GTHF8 = 7
+    }
+  },
+
+  urban_greenFloorsGreyWalls = --40
+  {
+    env = "building",
+    prob = 40,
+
+    walls =
+    {
+      BIGBRIK2 = 50,
+      GRAY1 = 25,
+      GRAY4 = 25,
+      GRAY5 = 25,
+      GRAY7 = 25,
+      GRAYBIG = 25,
+
+      SILVER1 = 20,
+
+      BIGSTONE = 50,
+      BRIKS32 = 50,
+      BRIKS43 = 50,
+      BRONZEG1 = 50,
+      BRONZEG2 = 50,
+      BRONZEG3 = 50,
+      BROWN2 = 75,
+      BROWN3 = 75,
+      CEM10 = 30,
+
+      GOTH13 = 50,
+      GOTH43 = 50,
+      GRAY6 = 50,
+      GRAY8 = 50,
+      GRAY9 = 50,
+
+      SHAWGRY4 = 25,
+      SHAWN01C = 25,
+      SHAWN01D = 25,
+      SHAWN01E = 25,
+      SHAWN01F = 25,
+      SHAWN4 = 50,
+      SHAWN5 = 50,
+      SHAWSH04 = 20,
+
+      SNOWWAL1 = 25,
+      SNOWWAL2 = 50,
+      SNOWWAL3 = 50,
+      SNOWWAL4 = 25,
+
+      STARGRY1 = 50,
+      TEKGRY01 = 25,
+      TEKGRY02 = 25,
+      URBAN7 = 25,
+      URBAN8 = 25,
+
+      G_OM_WL1 = 22,
+      G_OM_WL2 = 22,
+      G_OM_WL3 = 22,
+      G_OM_WL4 = 22,
+      G_OM_WL5 = 22,
+      G_OM_WL6 = 22,
+      G_OM_WL7 = 22,
+      G_OM_WL8 = 22,
+      G_OM_WL9 = 22,
+      G_OM_WLA = 22,
+      G_OM_WLB = 22,
+      G_OM_WLC = 22,
+      G_OM_WLD = 22,
+      G_OM_WLE = 22,
+
+      G_OM_WG1 = 25,
+      G_OM_WG2 = 25,
+      G_OM_WG3 = 25,
+      G_OM_WG4 = 25,
+      G_OM_WG5 = 25,
+      G_OM_WG6 = 25,
+      G_OM_WG7 = 25,
+      G_OM_WG8 = 25
+    },
+
+    floors =
+    {
+      GRASS1 = 50,
+      GRASS2 = 50,
+
+      FLOOR7_2 = 50,
+      DEM1_5 = 50,
+      DEM1_6 = 50,
+
+      RROCK20 = 25,
+
+      GRENFLOR = 50,
+      STARG1F = 25,
+
+      FLOOR4_7 = 10,
+      FLOOR51C = 10,
+      GRATE1 = 10,
+      GRATE5 = 10,
+      GRATE6 = 10,
+
+      SHINY01 = 10,
+      SHINY02 = 10,
+      SHINY03 = 10,
+      SHINY04 = 10,
+      STARGRF = 10,
+
+      G_OVNTF1 = 10,
+      G_OVNTF2 = 10,
+      G_OVNTF3 = 10,
+      G_OVNTF4 = 10,
+      G_OVNTF5 = 10,
+      G_OVNTF6 = 10,
+      G_OVNTF7 = 10,
+      G_OVNTF8 = 10,
+      G_OVNTF9 = 10,
+      G_OVNTFA = 10,
+      G_OVNTFB = 10,
+      G_OVNTFC = 10,
+
+      G_IPHFT1 = 10,
+      G_IPHFT2 = 10,
+      G_IPHFT3 = 10,
+      G_IPHFT4 = 10,
+      G_IPHFT5 = 10,
+      G_IPHFT6 = 10,
+      G_IPHFT7 = 10,
+      G_IPHFT8 = 10,
+
+      OBTSVBF1 = 10,
+      OBTSVBF2 = 10,
+      OBTSVBF3 = 10
+    },
+
+    ceilings =
+    {
+      GRASS1 = 50,
+      GRASS2 = 50,
+
+      FLOOR7_2 = 50,
+      DEM1_5 = 50,
+      DEM1_6 = 50,
+
+      RROCK20 = 25,
+
+      GRENFLOR = 50,
+      STARG1F = 25,
+
+      FLOOR4_7 = 10,
+      FLOOR51C = 10,
+      GRATE1 = 10,
+      GRATE5 = 10,
+      GRATE6 = 10,
+
+      SHINY01 = 10,
+      SHINY02 = 10,
+      SHINY03 = 10,
+      SHINY04 = 10,
+      STARGRF = 10,
+
+      G_OVNTF1 = 10,
+      G_OVNTF2 = 10,
+      G_OVNTF3 = 10,
+      G_OVNTF4 = 10,
+      G_OVNTF5 = 10,
+      G_OVNTF6 = 10,
+      G_OVNTF7 = 10,
+      G_OVNTF8 = 10,
+      G_OVNTF9 = 10,
+      G_OVNTFA = 10,
+      G_OVNTFB = 10,
+      G_OVNTFC = 10,
+
+      G_IPHFT1 = 10,
+      G_IPHFT2 = 10,
+      G_IPHFT3 = 10,
+      G_IPHFT4 = 10,
+      G_IPHFT5 = 10,
+      G_IPHFT6 = 10,
+      G_IPHFT7 = 10,
+      G_IPHFT8 = 10,
+
+      OBTSVBF1 = 10,
+      OBTSVBF2 = 10,
+      OBTSVBF3 = 10
     }
   },
 -- END OF THEMES TABLES

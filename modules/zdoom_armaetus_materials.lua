@@ -1960,6 +1960,22 @@ OBS_RESOURCE_PACK_MATERIALS = {
   G_OM_FG1 = { t="G_OM_WG1", f="G_OM_FG1"},
   G_OM_FG2 = { t="G_OM_WG2", f="G_OM_FG2"},
 
+  -- Michael Scott Paper Company
+  TOFFBOX1 = {t="TOFFBOX1", f="FLAT23"},
+  TOFFBOX2 = {t="TOFFBOX2", f="FLAT23"},
+  TOFFPSW1 = {t="TOFFPSW1", f="FLAT5_5"},
+  TOFFPSW2 = {t="TOFFPSW2", f="FLAT5_5"},
+
+  -- shipping containers with optional meme (REPLACE)
+  SDM_CTR1 = { t="SDM_CTR1", f="SDMCTRF1"},
+  SDM_CTR2 = { t="SDM_CTR2", f="SDMCTRF1"},
+  SDM_CTR3 = { t="SDM_CTR3", f="SDMCTRF1"},
+  SDM_CTR4 = { t="SDM_CTR4", f="SDMCTRF1"},
+  SDM_CTR5 = { t="SDM_CTR5", f="SDMCTRF1"},
+  SDMCTRF1 = { t="SDM_CTR1", f="SDMCTRF1"},
+
+  -- switches (REPLACE)
+  SDGTHSW1 = { t="SDGTHSW1", f="GO_GTHF1"},
   ----------------------
   -- Special Textures --
   ----------------------
@@ -3168,16 +3184,6 @@ brightmap texture GO_HCCWB
 brightmap texture GO_HCCWC
 {
   map SDHCWBRC
-}
-
-brightmap texture SDSLDWL1
-{
-  map SDSLDBR1
-}
-
-brightmap texture SDSLDWL7
-{
-  map SDSLDBR7
 }
 
 brightmap texture ADVCR2
