@@ -205,10 +205,27 @@ PREFABS.Stair_gtd_lift_bridge_96_3d =
   template = "Stair_gtd_lift_128_3d",
   map = "MAP15",
 
-  theme = "any",
+  theme = "!hell",
 
   x_fit = { 16,17 , 63,65 , 111,112 },
   y_fit = { 63,64 , 68,69 },
+
+  bound_z1 = 0,
+
+  delta_h = 96
+}
+
+PREFABS.Stair_gtd_lift_bridge_96_3d_hell =
+{
+  template = "Stair_gtd_lift_128_3d",
+  map = "MAP15",
+
+  theme = "hell",
+
+  x_fit = { 16,17 , 63,65 , 111,112 },
+  y_fit = { 63,64 , 68,69 },
+
+  tex_SUPPORT2 = "SUPPORT3",
 
   bound_z1 = 0,
 
