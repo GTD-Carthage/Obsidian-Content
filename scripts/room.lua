@@ -3074,31 +3074,28 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
       group_ceiling_pass(R)
     end
 
-    -- handle stairs
     if not R.stair_ceil_mode then
       R.stair_ceil_mode = rand.pick({ "use_dest", "use_from" })
     end
 
-    if R:get_env() == "building" then
-      for _, A in pairs(R.areas) do
-
+    for _, A in pairs(R.areas) do
+      -- handle stairs
+      if R:get_env() == "building" then
         if A.neighbors then
           for _,N in pairs(A.neighbors) do
 
             if N.chunk and N.chunk.kind == "stair" then
               if N.chunk.from_area == A and R.stair_ceil_mode == "use_dest" then
-                A:set_ceil_group(N.chunk.dest_area.ceil_group)
+                N:set_ceil_group(N.chunk.dest_area.ceil_group)
               elseif N.chunk.dest_area == A and R.stair_ceil_mode == "use_from" then
-                A:set_ceil_group(N.chunk.from_area.ceil_group)
+                N:set_ceil_group(N.chunk.from_area.ceil_group)
               end
             end
-
           end
         end
       end
-    end
 
-    for _, A in pairs(R.areas) do
+      -- record ceiling groups
       if A.ceil_group then
         table.add_unique(R.ceil_groups, A.ceil_group)
       end
