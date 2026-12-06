@@ -1085,12 +1085,6 @@ function OBS_RESOURCE_PACK_EPIC_TEXTURES.put_new_materials()
     GAME.THEMES.hell.wide_halls = OBS_RESOURCE_PACK_HELL_WIDE_HALLS
     GAME.THEMES.flesh.wide_halls = OBS_RESOURCE_PACK_HELL_WIDE_HALLS]]
   end
-
-  if PARAM.bool_include_generative_AI_textures == 1 then
-    GAME.MATERIALS = table.deep_merge(GAME.MATERIALS, OBS_RESOURCE_PACK_GENAI_MATERIALS, 2)
-    GAME.ROOM_THEMES = table.deep_merge(GAME.ROOM_THEMES, OBS_RESOURCE_PACK_GENAI_ROOM_THEMES, 2)
-    GAME.THEMES = table.deep_merge(GAME.THEMES, OBS_RESOURCE_PACK_GENAI_THEMES, 2)
-  end
 end
 
 
@@ -1268,18 +1262,9 @@ OB_MODULES["armaetus_epic_textures"] =
       valuator = "button",
       default = 1,
       tooltip = _("Allows the trimming down of resulting WAD by not merging the custom texture WAD.\n\nThis will require you to extract and load up the WAD manually in your preferred sourceport installation.\n\nThis is the preferrable option for multiplayer situations and server owners and have each client obtain a copy of the texture pack instead.\n"),
-      priority=1
+      priority=1,
 
-
-    },
-    {
-      name = "bool_include_generative_AI_textures",
-      label = _("AI Textures"),
-      valuator = "button",
-      default = 1,
-      tooltip = _("Whether to include textures fully or partially created through generative AI software."),
-      priority = 0,
-      gap = 1,
+      gap = 1
     },
 
 
