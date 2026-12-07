@@ -60,13 +60,13 @@ PREFABS.Joiner_wallmachines_secret =
   over = 16,
 
   bound_z1 = 0,
-  bound_z2 = 200,
+  bound_z2 = 128,
 
-  delta_h  = 128,
-  nearby_h = 128,
+  --[[delta_h  = 128,
+  nearby_h = 128,]]
 
   x_fit = "frame",
-  y_fit = { 120,128 },
+  y_fit = { 120,128 }
 }
 
 PREFABS.Joiner_wallmachines_secret_2 =
@@ -74,7 +74,7 @@ PREFABS.Joiner_wallmachines_secret_2 =
   template = "Joiner_wallmachines_secret",
   tex_COMPBLUE = "REDWALL",
   tex_REDWALL = "COMPBLUE",
-  flat_FLAT5_3 = "FLAT14",
+  flat_FLAT5_3 = "FLAT14"
 }
 
 PREFABS.Joiner_wallmachines_secret_3 =
@@ -97,5 +97,5 @@ PREFABS.Joiner_wallmachines_secret_3 =
   over = 16,
 
   x_fit = "frame",
-  y_fit = { 136,144 },
+  y_fit = { 136,144 }
 }
