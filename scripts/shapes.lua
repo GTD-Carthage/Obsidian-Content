@@ -2709,7 +2709,7 @@ GROW_STAIR_3 =
 },
 
 
-GROW_NARROWSTAIR_1 =
+--[[GROW_NARROWSTAIR_1 =
 {
   prob = 25, --10,
   prob_skew = 3,
@@ -2723,8 +2723,45 @@ GROW_NARROWSTAIR_1 =
     "...", "1^1",
     "111", "111",
   }
+},]]
+
+
+GROW_NARROWSTAIR_1 =
+{
+  prob = 25, --10,
+  prob_skew = 3,
+  skip_prob = 7, --25,
+
+  base_set = true,
+
+  structure =
+  {
+    "...", "AAA",
+    "...", "AAA",
+    "...", "1^1",
+    "111", "111",
+  }
 },
 
+
+--[[GROW_NARROWSTAIR_2 =
+{
+  prob = 20, --10,
+  prob_skew = 3,
+  skip_prob = 15, --70,
+
+  z_dir = "up",
+
+  base_set = true,
+
+  structure =
+  {
+    "...", "AAA",
+    "...", "1^1",
+    "...", "1^1",
+    "111", "111",
+  }
+},]]
 
 GROW_NARROWSTAIR_2 =
 {
@@ -2738,6 +2775,7 @@ GROW_NARROWSTAIR_2 =
 
   structure =
   {
+    "...", "AAA",
     "...", "AAA",
     "...", "1^1",
     "...", "1^1",
@@ -20540,23 +20578,18 @@ GROW_LIQUID_POOL_PLACE_3x3 =
 
   structure =
   {
-    "x.......","x1111111",
+    "xx.....x","xx11111x",
     "1.......","111/~%11",
     "1.......","111~~~11",
     "x.......","x11%~/11",
-    "x.......","x1111111",
+    "xx.....x","xx11111x"
   },
 
   diagonals =
   {
     "1~","~1",
-    "1~","~1",
-  },
-
-  --[[auxiliary =
-  {
-    pass = "GROW_LIQUID_POOL_PLACE_ceiling_aux"
-  }]]
+    "1~","~1"
+  }
 },
 
 GROW_LIQUID_POOL_PLACE_3x3_NEW_AREA =
@@ -20574,7 +20607,7 @@ GROW_LIQUID_POOL_PLACE_3x3_NEW_AREA =
     "x.......","x11%~/11",
     "x.......","x1111111",
     "x.......","x1111/AA",
-    "x.......","xAAAAAAA",
+    "x.......","xAAAAAAA"
   },
 
   diagonals =
@@ -20582,36 +20615,9 @@ GROW_LIQUID_POOL_PLACE_3x3_NEW_AREA =
       "1A",
     "1~","~1",
     "1~","~1",
-      "1A",
-  },
-
-  --[[auxiliary =
-  {
-    pass = "GROW_LIQUID_POOL_PLACE_ceiling_aux"
-  }]]
-},
-
---[[GROW_LIQUID_POOL_PLACE_ceiling_aux =
-{
-  prob = 1,
-
-  structure =
-  {
-    "111111","1/A%11",
-    "1o~o11","//~%%1",
-    "1~~~11","A~~~A1",
-    "1o~o11","%%~//1",
-    "111111","1%A/11",
-  },
-
-  diagonals =
-  {
-         "1A","A1",
-    "1A","A~","~A","A1",
-    "1A","A~","~A","A1",
-         "1A","A1"
+      "1A"
   }
-},]]
+},
 
 GROW_LIQUID_POOL_PLACE_3x3_STAIRS =
 {
@@ -20620,11 +20626,11 @@ GROW_LIQUID_POOL_PLACE_3x3_STAIRS =
 
   structure =
   {
-    "x......","x11>AAA",
+    "x.....x","x11>AAx",
     "1......","11/~%AA",
     "1......","11~~~AA",
     "x......","x1%~/AA",
-    "x......","x11>AAA",
+    "x.....x","x11>AAx",
   },
 
   diagonals =
@@ -20641,23 +20647,18 @@ GROW_LIQUID_POOL_PLACE_3x6 =
 
   structure =
   {
-    "x........","x11111111",
+    "x.......x","x1111111x",
     "1........","11/~~~%11",
     "1........","11~~~~~11",
     "x........","x1%~~~/11",
-    "x........","x11111111",
+    "x.......x","x1111111x"
   },
 
   diagonals =
   {
     "1~","~1",
-    "1~","~1",
-  },
-
-  --[[auxiliary =
-  {
-    pass = "GROW_LIQUID_POOL_PLACE_3x6_ceiling_aux"
-  }]]
+    "1~","~1"
+  }
 },
 
 GROW_LIQUID_POOL_PLACE_3x6_NEW_AREA =
@@ -20684,35 +20685,35 @@ GROW_LIQUID_POOL_PLACE_3x6_NEW_AREA =
     "1~","~1",
     "1~","~1",
     "A1","1A"
-  },
-
-  --[[auxiliary =
-  {
-    pass = "GROW_LIQUID_POOL_PLACE_3x6_ceiling_aux"
-  }]]
+  }
 },
 
---[[GROW_LIQUID_POOL_PLACE_3x6_ceiling_aux =
+GROW_LIQUID_POOL_PLACE_3x6_NEW_AREA_ALT =
 {
-  prob = 1,
+  prob = 15,
+  skip_prob = 25,
 
   structure =
   {
-    "11111111","/AAAAA%1",
-    "1o~~~o11","A/~~~%A1",
-    "1~~~~~11","A~~~~~A1",
-    "1o~~~o11","A%~~~/A1",
-    "11111111","%AAAAA/1",
+    "x........","xAAAAA>BB",
+    "x........","xAA<1%ABB",
+    "x........","x111111BB",
+    "1........","11/~~~%BB",
+    "1........","11~~~~~BB",
+    "x........","x1%~~~/BB",
+    "x........","x111111BB",
+    "x........","xAA<1/ABB",
+    "x........","xAAAAA>BB"
   },
 
   diagonals =
   {
-    "1A","A1",
-    "A~","~A",
-    "A~","~A",
-    "1A","A1",
+         "1A",
+    "1~","~1",
+    "1~","~1",
+         "1A"
   }
-},]]
+},
 
 GROW_LIQUID_POOL_PLACE_3x6_STAIRS =
 {
@@ -20725,7 +20726,7 @@ GROW_LIQUID_POOL_PLACE_3x6_STAIRS =
     "1.........","111/~~~%AA",
     "1.........","111~~~~~AA",
     "x.........","x11%~~~/AA",
-    "x.........","x%11>>>AA/",
+    "x.........","x%11>>>AA/"
   },
 
   diagonals =
@@ -20733,8 +20734,8 @@ GROW_LIQUID_POOL_PLACE_3x6_STAIRS =
     ".1","A.",
     "1~","~A",
     "1~","~A",
-    ".1","A.",
-  },
+    ".1","A."
+  }
 },
 
 GROW_LIQUID_POOL_PLACE_3x6_STAIRS_TRI =
@@ -20750,7 +20751,7 @@ GROW_LIQUID_POOL_PLACE_3x6_STAIRS_TRI =
     "x.........","x1111>>>AA",
     "x.........","x11~~~~~AA",
     "x.........","x11%~~~/AA",
-    "x.........","x%11>>>AA/",
+    "x.........","x%11>>>AA/"
   },
 
   diagonals =
@@ -20758,8 +20759,8 @@ GROW_LIQUID_POOL_PLACE_3x6_STAIRS_TRI =
     ".1","A.",
     "1~","~A",
     "1~","~A",
-    ".1","A.",
-  },
+    ".1","A."
+  }
 },
 
 GROW_PILLAR_LEDGE_DOUBLE_OUTER =
@@ -20777,8 +20778,8 @@ GROW_PILLAR_LEDGE_DOUBLE_OUTER =
     ".....","11AAA",
     ".....","11#AA",
     ".....","11AAA",
-    "11xxx","11xxx",
-  },
+    "11xxx","11xxx"
+  }
 },
 
 GROW_PILLAR_LEDGE_DOUBLE_INNER =
@@ -20796,7 +20797,7 @@ GROW_PILLAR_LEDGE_DOUBLE_INNER =
     ".....","111AA",
     ".....","11#AA",
     ".....","111AA",
-    "11.xx","111xx",
+    "11.xx","111xx"
   },
 
   diagonals =
@@ -20816,7 +20817,7 @@ GROW_LIQUID_PILLAR =
     "....","11~~",
     "....","11#~",
     "....","11~~",
-    "11xx","11xx",
+    "11xx","11xx"
   },
 
   auxiliary =
@@ -20851,27 +20852,7 @@ GROW_LIQUID_PILLAR_INWARD =
     "....","11~~",
     "....","AA#~",
     "....","11~~",
-    "11xx","11xx",
-  },
-
-  auxiliary =
-  {
-    pass = "GROW_LIQUID_PILLAR_aux",
-
-    count = {2,3}
-  }
-},
-
-GROW_LIQUID_PILLAR_INWARD_aux =
-{
-  prob = 1,
-
-  structure =
-  {
-    "....","22~~",
-    "....","22~~",
-    "11~~","11.~",
-    "22~~","22~~"
+    "11xx","11xx"
   }
 },
 
