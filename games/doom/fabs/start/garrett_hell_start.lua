@@ -12,7 +12,6 @@ PREFABS.Start_garrett_hell_closet =
   seed_w = 2,
 
   deep   =  16,
-  over   = -16,
 
   x_fit  = "frame",
   y_fit  = "bottom",
