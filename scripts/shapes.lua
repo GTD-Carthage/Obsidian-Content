@@ -12933,11 +12933,11 @@ GROW_PILLAR_TORII =
 
   structure =
   {
+    "x.....x","x11111x",
     ".......","1111111",
+    ".......","1#ABA#1",
     ".......","1111111",
-    ".......","1#A1A#1",
-    ".......","1111111",
-    "xx111xx","xx111xx",
+    "x11xxxx","x11xxxx",
   },
 },
 
@@ -12972,11 +12972,11 @@ GROW_PILLAR_GATE =
 
   structure =
   {
-    "......","111111",
+    "x....x","x1111x",
     "......","111111",
     "......","1#AA#1",
     "......","111111",
-    "11xxxx","11xxxx",
+    "x11xxx","x11xxx",
   },
 },
 
@@ -21274,6 +21274,29 @@ GROW_SEWER_STAIRS_SIDE_EXIT_NEW_AREA =
     "x........","x1BB<<AAA",
     "xx..xxxxx","xxBBxxxxx",
   },
+},
+
+GROW_TEMPLE_ENTRANCE =
+{
+  prob = 25,
+  skip_prob = 75,
+
+  structure =
+  {
+    "..........","/A>BBBB<A%",
+    "..........","AA>BBBB<AA",
+    "..........","AA~~~~~~AA",
+    "..........","AA~~~~~~AA",
+    "..........","AA<1111>AA",
+    "..........","%A<1111>A/",
+    "xxx11xxxxx","xxx11xxxxx"
+  },
+
+  diagonals =
+  {
+    ".A","A.",
+    ".A","A."
+  }
 },
 
 -- new stuff, organize later?
