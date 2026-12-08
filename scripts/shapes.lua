@@ -3212,6 +3212,36 @@ GROW_STAIR_2x2 =
   }
 },
 
+GROW_STAIR_2x2_DOUBLE =
+{
+  prob = 10,
+
+  structure =
+  {
+    ".....","AAAAA",
+    ".....","AAAAA",
+    ".....","^^1vv",
+    ".....","^^1vv",
+    ".....","111BB",
+    "11...","111BB"
+  }
+},
+
+GROW_STAIR_2x2_DOUBLE_ARCHED =
+{
+  prob = 13,
+
+  structure =
+  {
+    ".....","AABAA",
+    ".....","AABAA",
+    ".....","^^#vv",
+    ".....","^^#vv",
+    ".....","11EDD",
+    "11...","11EDD"
+  }
+},
+
 GROW_STAIR_2x3 =
 {
   prob = 25,
@@ -3223,7 +3253,39 @@ GROW_STAIR_2x3 =
     "...","AAA",
     "...","^^^",
     "...","^^^",
-    "11.","111",
+    "11.","111"
+  }
+},
+
+GROW_STAIR_2x3_DOUBLE =
+{
+  prob = 20,
+
+  structure =
+  {
+    ".......","AAAAAAA",
+    ".......","AAAAAAA",
+    ".......","^^^1vvv",
+    ".......","^^^1vvv",
+    ".......","1111BBB",
+    ".......","1111BBB",
+    "11xxxxx","11xxxxx"
+  }
+},
+
+GROW_STAIR_2x3_DOUBLE_ARCHED =
+{
+  prob = 23,
+
+  structure =
+  {
+    ".......","AAABAAA",
+    ".......","AAABAAA",
+    ".......","^^^#vvv",
+    ".......","^^^#vvv",
+    ".......","111EDDD",
+    ".......","111EDDD",
+    "11xxxxx","11xxxxx"
   }
 },
 
@@ -3239,7 +3301,7 @@ GROW_CURVE_3 =
     "xx.....","xx/1111",
     "1......","111111/",
     "1.....x","11111/x",
-    "x....xx","x111/xx",
+    "x....xx","x111/xx"
   },
 
   diagonals =
@@ -3248,6 +3310,31 @@ GROW_CURVE_3 =
     ".1",
     "1.",
     "1.",
+    "1."
+  }
+},
+
+GROW_CURVE_3_NEW_AREA_THIN =
+{
+  prob = 25,
+  skip_prob = 50,
+
+  structure =
+  {
+    "xxxxx..","xxxxxAA",
+    "xxxx...","xxxx/11",
+    "xxx....","xxx/%11",
+    "xx.....","xx/%A%/",
+    "1.....x","1A11%/x",
+    "1....xx","1A11/xx",
+  },
+
+  diagonals =
+  {
+    ".1",
+    ".1","A1",
+    ".1","1A","A1","1.",
+    "1A","A1",
     "1."
   }
 },
@@ -3264,7 +3351,7 @@ GROW_CURVE_3_NEW_AREA =
     "xx.....","xx/11/A",
     "1......","1111/A/",
     "1.....x","111/A/x",
-    "x....xx","x%AA/xx",
+    "x....xx","x%AA/xx"
   },
 
   diagonals =
@@ -3274,7 +3361,7 @@ GROW_CURVE_3_NEW_AREA =
     ".1","1A",
     "1A","A.",
     "1A","A.",
-    ".A","A.",
+    ".A","A."
   }
 },
 
@@ -3290,7 +3377,7 @@ GROW_CURVE_3_NEW_AREA_2 =
     "x......","x/A/111",
     "1......","11111/A",
     "1......","1111/A/",
-    "x.....x","x111A/x",
+    "x.....x","x111A/x"
   },
 
   diagonals =
@@ -3301,6 +3388,32 @@ GROW_CURVE_3_NEW_AREA_2 =
     "1A",
     "1A","A.",
     "A."
+  }
+},
+
+GROW_CURVE_3_STEEPNESS_DOUBLE =
+{
+  prob = 25,
+  skip_prob = 85,
+
+  structure =
+  {
+    "xxx....","xxxDBBB",
+    "xx.....","xx/D11^",
+    "x......","xDD/11^",
+    "1......","11111/A",
+    "1......","1111/A/",
+    "x.....x","x111A/x",
+  },
+
+  diagonals =
+  {
+    ".D",
+    ".D",
+    "D1",
+       "1A",
+    "1A","A.",
+       "A."
   }
 },
 
@@ -3422,6 +3535,21 @@ GROW_STAIR_TRI =
     ".....","^A^A^",
     ".....","11111",
     "11xxx","11xxx",
+  }
+},
+
+GROW_STAIR_TRI_DOUBLE =
+{
+  prob = 25,
+  skip_prob = 75,
+
+  structure =
+  {
+    ".....x.....","AAAAAxBBBBB",
+    "...........","AAAAA>BBBBB",
+    "...........","^A^A^1vDvDv",
+    "...........","111111DDDDD",
+    "11xxxx.....","11xxxxDDDDD"
   }
 },
 
