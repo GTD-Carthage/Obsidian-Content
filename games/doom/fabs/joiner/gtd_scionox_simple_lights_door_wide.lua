@@ -15,7 +15,6 @@ PREFABS.Joiner_gtd_sc_simple_door_lights =
   deep = 16,
   over = 16,
 
-  x_fit = { 72,88 , 96,160 , 168,184 },
   y_fit = "frame",
 
   tex_SPCDOOR3 = { SPCDOOR1=50, SPCDOOR2=50, SPCDOOR3=50, SPCDOOR4=50 },
