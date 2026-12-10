@@ -3061,7 +3061,7 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
   local function group_ceilings(R)
     for _, A in pairs(R.areas) do
       if (A.mode == "floor")
-          or (A.chunk and A.chunk.kind == "stair" and not A.chunk.plain_ceiling)
+          or (A.chunk and A.chunk.kind == "stair" and not A.chunk.plain_ceiling == true)
           or (A.is_porch or A.is_porch_neighbor)
       then
         A:set_ceil_group(
@@ -3084,7 +3084,7 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
         if A.neighbors then
           for _,N in pairs(A.neighbors) do
 
-            if N.chunk and N.chunk.kind == "stair" then
+            if N.chunk and N.chunk.kind == "stair" and N.chunk.plain_ceiling == false then
               if N.chunk.from_area == A and R.stair_ceil_mode == "use_dest" then
                 N:set_ceil_group(N.chunk.dest_area.ceil_group)
               elseif N.chunk.dest_area == A and R.stair_ceil_mode == "use_from" then
