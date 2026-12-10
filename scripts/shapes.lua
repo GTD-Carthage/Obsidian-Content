@@ -3332,9 +3332,9 @@ GROW_CURVE_3_NEW_AREA_THIN =
   diagonals =
   {
     ".1",
-    ".1","A1",
+    ".A","A1",
     ".1","1A","A1","1.",
-    "1A","A1",
+    "1A","A.",
     "1."
   }
 },
@@ -3408,7 +3408,6 @@ GROW_CURVE_3_STEEPNESS_DOUBLE =
 
   diagonals =
   {
-    ".D",
     ".D",
     "D1",
        "1A",
@@ -7842,8 +7841,8 @@ GROW_REVERSE_FUNNEL_LIQUID =
   diagonals =
   {
     "A.",
-    "1~","~1",
-    "1~","~1",
+    "1~","~A",
+    "1~","~A",
     "A."
   },
 },
@@ -13071,19 +13070,48 @@ GROW_PILLAR_3X3_STAIRS =
   },
 },
 
+GROW_PILLAR_3X3_STAIRS_DOUBLE =
+{
+  prob = 20,
+  skip_prob = 50,
+
+  structure =
+  {
+    "1.....","111111",
+    "1.....","11/B%1",
+    "x.....","xvBBBv",
+    "x.....","xA%B/A",
+    "x.....","xAAAAA",
+    "x.....","xAAAAA",
+    "x.....","xA/E%A",
+    "x.....","xvEEEv",
+    "x.....","xD%E/D",
+    "x.....","xDDDDD",
+    "xx...x","xxDDDx"
+  },
+
+  diagonals =
+  {
+    "1B","B1",
+    "AB","BA",
+    "AE","EA",
+    "DE","ED"
+  },
+},
+
 GROW_PILLAR_3x3_TOP_SLOPE =
 {
   prob = 5,
 
   structure =
   {
-    ".....","11111",
+    "x...x","x111x",
     ".....","11111",
     ".....","1/A%1",
     ".....","1A#A1",
     ".....","1%A/1",
     ".....","11111",
-    "11xxx","11xxx",
+    "x11xx","x11xx",
   },
 
   diagonals =
