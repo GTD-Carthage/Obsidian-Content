@@ -4817,10 +4817,6 @@ function Cave_prepare_scenic_vista(LEVEL, area)
     vista_list.ocean = 4
   end
 
-  if not room.is_exit then
-    vista_list.fake_room = 4
-  end
-
   vista_type = rand.key_by_probs(vista_list)
 
   local nice_view_prob = style_sel("scenics", 0, 16, 33, 50)
@@ -4842,10 +4838,6 @@ function Cave_prepare_scenic_vista(LEVEL, area)
     area.border_type = "cliff_gradient"
   elseif vista_type == "bottomless_drop" then
     area.border_type = "bottomless_drop"
-  -- MSSP-TODO: find a better way to mix it up with interior facing rooms
-  --[[ elseif vista_type == "fake_room"
-  and not room.is_park and room.is_outdoor then
-    area.border_type = "fake_room"]]
   elseif vista_type == "ocean" and LEVEL.liquid then
     area.border_type = "ocean"
   elseif vista_type == "no_vista" then
@@ -5422,9 +5414,6 @@ function Cave_build_a_scenic_vista(LEVEL, area, SEEDS)
 
   elseif area.border_type == "ocean" then
     make_ocean()
-
-  elseif area.border_type == "fake_room" then
-    make_fake_room()
 
   elseif area.border_type == "no_vista" then
     make_no_vista()

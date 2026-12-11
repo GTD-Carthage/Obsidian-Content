@@ -3435,7 +3435,7 @@ end
 
 function Render_scenic_fabs(LEVEL, SEEDS)
 
-  local function place_scenic_fabs(area)
+  --[[local function place_scenic_fabs(area)
     local function try_decor_here(area)
       local reqs =
       {
@@ -3513,7 +3513,7 @@ function Render_scenic_fabs(LEVEL, SEEDS)
     for i = 1, math.floor(area.svolume/32) do
       try_decor_here(area)
     end
-  end
+  end]]
 
   local function render_the_fabs()
     for _,info in pairs(LEVEL.scenic_fabs) do
