@@ -4135,7 +4135,6 @@ GROW_COLONNADE_PARTHENON_POOLSIDE =
 GROW_COLONNADE_PARTHENON_POOLSIDE_DOUBLE =
 {
   prob = 15,
-  prob_skew = 3,
   skip_prob = 75,
 
   structure =
@@ -4155,6 +4154,54 @@ GROW_COLONNADE_PARTHENON_POOLSIDE_DOUBLE =
   {
     "1~","~A",
     "1~","~A",
+    "1~","~A",
+    "1~","~A"
+  }
+},
+
+GROW_COLONNADE_PARTHENON_POOLSIDE_DOUBLE_ALT =
+{
+  prob = 15,
+  skip_prob = 75,
+
+  structure =
+  {
+    "11xxxxxxx","11xxxxxxx",
+    ".........","11BB<<AAA",
+    ".........","11BB<<AAA",
+    ".........","11/~~~%AA",
+    ".........","11~~~~~AA",
+    ".........","11%~#~/AA",
+    ".........","111>>AAAA",
+    ".........","111>>AAAA"
+  },
+
+  diagonals =
+  {
+    "1~","~A",
+    "1~","~A"
+  }
+},
+
+GROW_COLONNADE_PARTHENON_POOLSIDE_TRIPLE_SPLIT =
+{
+  prob = 18,
+  skip_prob = 75,
+
+  structure =
+  {
+    "11xxxxxxxxxxx","11xxxxxxxxxxx",
+    ".............","11BB<<AAA>>DD",
+    ".............","11BB<<AAA>>DD",
+    ".............","11/~#~%AA#DDD",
+    ".............","11~~~~~AADDDD",
+    "...........xx","11%~#~/AADDxx",
+    "...........xx","111>>AAAADDxx",
+    "...........xx","111>>AAA#DDxx"
+  },
+
+  diagonals =
+  {
     "1~","~A",
     "1~","~A"
   }
@@ -4672,37 +4719,14 @@ GROW_COLONNADE_VAULT_THICK_PILLARS_NEW_AREA =
   structure =
   {
     "..........","AAA1111AAA",
-    "..........","AA##11##AA",
-    "..........","AA##11##AA",
+    "..........","AABB11BBAA",
+    "..........","AABB11BBAA",
     "..........","AAA1111AAA",
     "..........","AAA1111AAA",
-    "..........","AA##11##AA",
-    "..........","AA##11##AA",
+    "..........","AABB11BBAA",
+    "..........","AABB11BBAA",
     "..........","AAA1111AAA",
-    "xxxx11xxxx","xxxx11xxxx",
-  },
-
-  auxiliary =
-  {
-    pass = "GROW_COLONNADE_VAULT_THICK_PILLARS_NEW_AREA_aux"
-  }
-},
-
-GROW_COLONNADE_VAULT_THICK_PILLARS_NEW_AREA_aux =
-{
-  prob = 25,
-  skip_prob = 50,
-
-  pass = "GROW_COLONNADE_VAULT_THICK_PILLARS_NEW_AREA_aux",
-
-  structure =
-  {
-    "xx22xx","xx22xx",
-    "xx11xx","xxAAxx",
-    "211112","2A11A2",
-    "211112","2A11A2",
-    "xx11xx","xxAAxx",
-    "xx22xx","xx22xx"
+    "xxxx11xxxx","xxxx11xxxx"
   }
 },
 
@@ -4715,39 +4739,14 @@ GROW_COLONNADE_VAULT_ALTERNATING =
   {
     "........","11111111",
     "........","11111111",
-    "........","AA#11#AA",
-    "........","AA#11#AA",
+    "........","AAB11BAA",
+    "........","AAB11BAA",
     "........","11111111",
     "........","11111111",
-    "........","AA#11#AA",
-    "........","AA#11#AA",
+    "........","AAB11BAA",
+    "........","AAB11BAA",
     "........","11111111",
-    "xxxxxx11","xxxxxx11",
-  },
-
-  auxiliary =
-  {
-    pass = "GROW_COLONNADE_VAULT_ALTERNATING_aux"
-  }
-},
-
-GROW_COLONNADE_VAULT_ALTERNATING_aux =
-{
-  prob = 50,
-  skip_prob = 50,
-
-  pass = "GROW_COLONNADE_VAULT_ALTERNATING_aux",
-
-  structure =
-  {
-    "11111111","AAAAAAAA",
-    "22x11x22","22xAAx22",
-    "22x11x22","22xAAx22",
-    "11111111","111AA111",
-    "11111111","111AA111",
-    "22x11x22","22xAAx22",
-    "22x11x22","22xAAx22",
-    "11111111","AAAAAAAA"
+    "xxxxxx11","xxxxxx11"
   }
 },
 
@@ -4760,37 +4759,13 @@ GROW_COLONNADE_VAULT_ALTERNATING_THIN =
   {
     "........","11111111",
     "........","11111111",
-    "........","AAA11AAA",
+    "........","AAABBAAA",
     "........","11111111",
-    "........","AAA11AAA",
+    "........","AAABBAAA",
     "........","11111111",
-    "........","AAA11AAA",
+    "........","AAABBAAA",
     "........","11111111",
-    "xxxxxx11","xxxxxx11",
-  },
-
-  auxiliary =
-  {
-    pass = "GROW_COLONNADE_VAULT_ALTERNATING_THIN_aux"
-  }
-},
-
-GROW_COLONNADE_VAULT_ALTERNATING_THIN_aux =
-{
-  prob = 50,
-  skip_prob = 50,
-
-  pass = "GROW_COLONNADE_VAULT_ALTERNATING_THIN_aux",
-
-  structure =
-  {
-    "11111111","11111111",
-    "22211222","222AA222",
-    "11111111","AAA11AAA",
-    "22211222","222AA222",
-    "11111111","AAA11AAA",
-    "22211222","222AA222",
-    "11111111","11111111"
+    "xxxxxx11","xxxxxx11"
   }
 },
 
@@ -12898,6 +12873,38 @@ GROW_COLONNADE_3_STAIRS_PILLARLESS =
   }
 },
 
+GROW_AWNING_1 =
+{
+  prob = 8,
+  skip_prob = 50,
+
+  structure =
+  {
+    "...","BBB",
+    "...","BBB",
+    "...","1^1",
+    "...","1A1",
+    "...","1A1",
+    "11x","11x"
+  }
+},
+
+GROW_AWNING_2 =
+{
+  prob = 10,
+  skip_prob = 50,
+
+  structure =
+  {
+    "....","BBBB",
+    "....","BBBB",
+    "....","1^^1",
+    "....","1AA1",
+    "....","1AA1",
+    "x11x","x11x"
+  }
+},
+
 GROW_TRIANGULAR_LOW_CEILING =
 {
   prob = 20,
@@ -13046,6 +13053,33 @@ GROW_PILLAR_3X3_LIQUID_ALT =
     "~.",".~",
     "~.",".~",
     "1~","~1"
+  }
+},
+
+GROW_PILLAR_3X3_LIQUID_DOUBLE =
+{
+  prob = 12,
+  skip_prob = 50,
+
+  structure =
+  {
+    "1.......","1111A111",
+    "1.......","1111A111",
+    "x.......","x1/~A~%1",
+    "x.......","xv~/#%~v",
+    "x.......","xAA###AA",
+    "x.......","xv~%#/~v",
+    "x.......","xB%~D~/B",
+    "x.......","xBBBDBBB",
+    "x.......","xBBBDBBB"
+  },
+
+  diagonals =
+  {
+    "1~","~1",
+    "~.",".~",
+    "~.",".~",
+    "B~","~B"
   }
 },
 
