@@ -1650,10 +1650,10 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
     }
   },
 
-  tech_bumblebee = --30
+  tech_bumblebee = --50
   {
     env = "building",
-    prob = 20,
+    prob = 50,
 
     walls =
     {

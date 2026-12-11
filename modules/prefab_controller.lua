@@ -202,7 +202,6 @@ function PREFAB_CONTROL.fine_tune_filters()
   local new_themes_multipliers =
   {
     --[[tech_greenGrey = 1.5,
-    tech_bumblebee = 1.5,
 
     any_copperRust = 2,
 
@@ -242,6 +241,8 @@ function PREFAB_CONTROL.fine_tune_filters()
     tech_copper_steampunk = 72,
     urban_copper_steampunk = 72,
     hell_copper_steampunk = 72]]
+
+    tech_bumblebee = 128
   }
 
   local themes =
