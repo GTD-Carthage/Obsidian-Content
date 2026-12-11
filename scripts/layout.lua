@@ -2936,8 +2936,6 @@ function Layout_handle_corners(LEVEL)
     -- and between actual rooms as they are
     -- always walled-up 
 
-    local wall_nearby = false
-    local other_edge_nearby = false
     local nearby_edge_kinds = {}
     local has_visible_edge = false
 
@@ -2946,12 +2944,6 @@ function Layout_handle_corners(LEVEL)
 
       if E.kind then
         table.add_unique(nearby_edge_kinds, E.kind)
-      end
-
-      if Edge_is_wallish(E) then
-        wall_nearby = true
-      else
-        other_edge_nearby = true
       end
 
       -- NOTHING and IGNORE do not provide visible support.
@@ -2989,10 +2981,9 @@ function Layout_handle_corners(LEVEL)
         table.add_unique(unique_heights, A.ceil_h)
       end
     end
-    -- no pillars between rooms
-    if not (other_edge_nearby == true and wall_nearby == true) then
-      if #unique_rooms > 1 then return end
-    end
+    -- never place pillars between distinct rooms,
+    -- regardless of the edges separating them
+    if #unique_rooms > 1 then return end
     -- no pillars if all adjacent areas have the same ceiling height
     -- and there is no visible edge that needs supporting
     if #unique_heights == 1 and not has_visible_edge then
