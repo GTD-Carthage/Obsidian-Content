@@ -33,10 +33,12 @@ UI_MONS.TRAP_STYLE =
   "default",   _("DEFAULT"),
   "teleports", _("Teleports Only"),
   "closets",   _("Closets Only"),
+  "10",        _("10% Closets - 90% Teleports"),
   "20",        _("20% Closets - 80% Teleports"),
   "40",        _("40% Closets - 60% Teleports"),
   "60",        _("60% Closets - 40% Teleports"),
   "80",        _("80% Closets - 20% Teleports"),
+  "90",        _("90% Closets - 10% Teleports"),
 }
 
 UI_MONS.CAGE_STRENGTH =

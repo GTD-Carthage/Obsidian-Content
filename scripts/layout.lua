@@ -963,10 +963,12 @@ function Layout_add_traps(LEVEL)
       local prob_tab =
       {
         closets = 0,
+        ["90"] = 10,
         ["80"] = 20,
         ["60"] = 40,
         ["40"] = 60,
         ["20"] = 80,
+        ["10"] = 90,
         teleports = 100
       }
 
