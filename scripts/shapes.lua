@@ -9475,27 +9475,54 @@ GROW_SQUEEZE_LIQUID_BOTH_SIDES =
 
 GROW_SQUEEZE_CURVE_LIQUID_SIDE =
 {
-  prob = 5,
-  skip_prob = 85,
+  prob = 10,
+  skip_prob = 75,
 
   structure =
   {
     "x...","x/AA",
-    "....","/A/~",
-    "....","A/~~",
-    "....","^~~/",
-    ".xxx","1xxx",
-    ".xxx","1xxx",
-    "1xxx","1xxx",
+    "....","/AAA",
+    "....","AA/~",
+    "....","AA~~",
+    "....","^^~/",
+    "..xx","11xx",
+    "..xx","11xx",
+    "11xx","11xx"
   },
 
   diagonals =
   {
-         ".A",
-    ".A","A~",
+    ".A",
+    ".A",
     "A~",
-              "~."
+    "~."
   },
+},
+
+GROW_SQUEEZE_CURVE_LIQUID_SIDE_ALT =
+{
+  prob = 15,
+  skip_prob = 75,
+
+  structure =
+  {
+    "x.....x","x/AAA%x",
+    ".......","/AAAAA%",
+    ".......","AA/~%vv",
+    ".......","AA~~~BB",
+    ".......","^^~~~BB",
+    ".......","11~~~BB",
+    "...x...","11/x%BB",
+    "11xxxxx","11xxxxx"
+  },
+
+  diagonals =
+  {
+       ".A","A.",
+    ".A",     "A.",
+    "A~",     "~A",
+    "~.",     "~."
+  }
 },
 
 GROW_SQUEEZE_DRAIN_CURVE =
@@ -15758,9 +15785,9 @@ GROW_3x_C_CENT =
     "x......x","x111111x",
     "x..xx..x","x11xx11x",
     "x..xxxxx","x11xxxxx",
-    "........","AAAAAAAA",
+    "....xxxx","AAAAxxxx",
     "x..xxxxx","x11xxxxx",
-    "........","AAAAAAAA",
+    "....xxxx","AAAAxxxx",
     "x..xxxxx","x11xxxxx",
     "x..xx..x","x11xx11x",
     "x......x","x111111x",
@@ -15770,7 +15797,7 @@ GROW_3x_C_CENT =
   diagonals =
   {
     ".1","1.",
-    ".1","1.",
+    ".1","1."
   },
 },
 
@@ -18555,6 +18582,32 @@ GROW_TIE =
     "1A","A1","1A","A1",
     "1A","A1","1A","A1",
     ".A","A.",".A","A."
+  }
+},
+
+GROW_RUNE =
+{
+  prob = 12,
+  skip_prob = 80,
+
+  structure =
+  {
+    "xxxxx..xx","xxxxx/%xx",
+    "xxxx...xx","xxxx/A/xx",
+    "1........","111/A/111",
+    "1........","11/A/1111",
+    "x...xxxxx","x/A/xxxxx",
+    "x..xxxxxx","x%/xxxxxx"
+  },
+
+  diagonals =
+  {
+    ".A","A.",
+    ".A","A.",
+    "1A","A1",
+    "1A","A1",
+    ".A","A.",
+    ".A","A."
   }
 },
 
