@@ -197,6 +197,11 @@ function PREFAB_CONTROL.fine_tune_filters()
 
     gtd_boiler_room = 16,
     gtd_boiler_control_unit = 16]]
+
+    gtd_wall_hell_engraving_1 = 8,
+    gtd_wall_hell_engraving_2 = 8,
+    gtd_wall_hell_engraving_3 = 8,
+    gtd_wall_hell_engraving_top_band = 8
   }
 
   local new_themes_multipliers =

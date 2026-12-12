@@ -40,6 +40,13 @@ PREFABS.Wall_hell_engraving_arched_1 =
   bound_z2 = 128
 }
 
+PREFABS.Wall_hell_engraving_1_plain_diag =
+{
+  template = "Wall_hell_engraving_plain_1",
+  map = "MAP20",
+
+  where = "diagonal"
+}
 
 PREFABS.Wall_hell_engraving_1_industrial =
 {
@@ -115,6 +122,18 @@ PREFABS.Wall_hell_engraving_arched_2 =
   bound_z2 = 128
 }
 
+PREFABS.Wall_hell_engraving_plain_2_diag =
+{
+  template = "Wall_hell_engraving_plain_1",
+  map = "MAP20",
+
+  group = "gtd_wall_hell_engraving_2",
+
+  where = "diagonal",
+
+  tex_ENGRAV6 = "ENGRAV7"
+}
+
 PREFABS.Wall_hell_engraving_arched_2_industrial =
 {
   template = "Wall_hell_engraving_plain_1",
@@ -175,6 +194,18 @@ PREFABS.Wall_hell_engraving_arched_3 =
   },
 
   bound_z2 = 128
+}
+
+PREFABS.Wall_hell_engraving_plain_3_diag =
+{
+  template = "Wall_hell_engraving_plain_1",
+  map = "MAP20",
+
+  group = "gtd_wall_hell_engraving_3",
+
+  tex_ENGRAV6 = "ENGRAV8",
+
+  where = "diagonal"
 }
 
 PREFABS.Wall_hell_engraving_arched_3_industrial =
@@ -320,6 +351,20 @@ PREFABS.Wall_hell_engraving_top_band =
   map = "MAP10",
 
   height = 96,
+
+  z_fit = {22,24 , 88,89},
+  bound_z2 = 96,
+
+  group = "gtd_wall_hell_engraving_top_band"
+}
+
+PREFABS.Wall_hell_engraving_top_band =
+{
+  template = "Wall_hell_engraving_plain_1",
+  map = "MAP21",
+
+  height = 96,
+  where = "diagonal",
 
   z_fit = {22,24 , 88,89},
   bound_z2 = 96,
