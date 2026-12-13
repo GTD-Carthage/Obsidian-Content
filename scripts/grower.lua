@@ -4995,6 +4995,7 @@ gui.debugf("=== Coverage seeds: %d/%d  rooms: %d/%d\n",
       R.is_last_grown = true
 
       for _,A in pairs(R.areas) do
+        R.svolume = 0
         A:calc_volume()
         R.svolume = R.svolume + A.svolume
       end
@@ -5010,10 +5011,6 @@ gui.debugf("=== Coverage seeds: %d/%d  rooms: %d/%d\n",
           R.svolume = R.svolume + A.svolume
         end
 
-        for _,A in pairs(R.areas) do
-          A:calc_volume()
-          R.svolume = R.svolume + A.svolume
-        end
         str = str .. "->" .. R.svolume .. " of " .. R.floor_limit
         if R.symmetry then str = str .. " sym" end
         gui.printf(str .. "\n")
