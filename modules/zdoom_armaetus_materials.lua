@@ -1966,12 +1966,12 @@ OBS_RESOURCE_PACK_MATERIALS = {
   TOFFPSW1 = {t="TOFFPSW1", f="FLAT5_5"},
   TOFFPSW2 = {t="TOFFPSW2", f="FLAT5_5"},
 
-  -- shipping containers with optional meme (REPLACE)
+  -- shipping containers
   SDM_CTR1 = { t="G_OMCTR1", f="SLIME14"},
   SDM_CTR2 = { t="G_OMCTR2", f="SLIME14"},
 
-  -- switches (REPLACE)
-  SDGTHSW1 = { t="SDGTHSW1", f="GO_GTHF1"},
+  -- switches
+  GOGTHSW1 = { t="GOGTHSW1", f="GO_GTHF1"},
   ----------------------
   -- Special Textures --
   ----------------------
@@ -2251,7 +2251,7 @@ OBS_RESOURCE_PACK_ANIMDEFS =
   switch doom 3 SW1SKUL1 on pic SW2SKUL1 tics 0
   switch doom 3 SW1PENT on pic SW2PENT tics 0
   
-  switch doom 3 SDGTHSW1 on pic SDGTHSW2 tics 0
+  switch doom 3 GOGTHSW1 on pic GOGTHSW2 tics 0
 	
 //Crap for flats here
 	
