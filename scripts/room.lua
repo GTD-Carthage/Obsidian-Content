@@ -1358,7 +1358,7 @@ function Room_make_windows(LEVEL, A1, A2, SEEDS)
 
   local WINDOW_PATTERNS =
   {
-    "1", "2", "3", "22", "2-2", "33", "3-3",
+    "1", "2", "3", "22", "212", "33", "313",
   }
 
   if rand.odds(50) then

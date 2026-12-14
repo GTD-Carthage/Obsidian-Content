@@ -196,12 +196,12 @@ function PREFAB_CONTROL.fine_tune_filters()
     gtd_wall_caution_frame_set = 32,
 
     gtd_boiler_room = 16,
-    gtd_boiler_control_unit = 16]]
+    gtd_boiler_control_unit = 16
 
     gtd_wall_hell_engraving_1 = 8,
     gtd_wall_hell_engraving_2 = 8,
     gtd_wall_hell_engraving_3 = 8,
-    gtd_wall_hell_engraving_top_band = 8
+    gtd_wall_hell_engraving_top_band = 8]]
   }
 
   local new_themes_multipliers =
@@ -247,7 +247,7 @@ function PREFAB_CONTROL.fine_tune_filters()
     urban_copper_steampunk = 72,
     hell_copper_steampunk = 72]]
 
-    tech_bumblebee = 128
+    tech_bumblebee = 32
   }
 
   local themes =
