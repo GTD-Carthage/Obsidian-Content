@@ -202,6 +202,8 @@ function PREFAB_CONTROL.fine_tune_filters()
     gtd_wall_hell_engraving_2 = 8,
     gtd_wall_hell_engraving_3 = 8,
     gtd_wall_hell_engraving_top_band = 8]]
+
+    gtd_wall_computers_in_catacombs = 12
   }
 
   local new_themes_multipliers =

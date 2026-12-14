@@ -371,3 +371,38 @@ PREFABS.Wall_hell_engraving_top_band =
 
   group = "gtd_wall_hell_engraving_top_band"
 }
+
+--
+
+PREFABS.Wall_cic_1 =
+{
+  file = "wall/gtd_wall_hell_engraving_set.wad",
+  map = "MAP30",
+
+  prob = 50,
+
+  group = "gtd_wall_computers_in_catacombs",
+
+  where = "edge",
+  deep = 16,
+  height = 96,
+
+  bound_z1 = 0,
+  bound_z2 = 96,
+
+  z_fit = "top"
+}
+
+PREFABS.Wall_cic_2 =
+{
+  template = "Wall_cic_1",
+  map = "MAP31"
+}
+
+PREFABS.Wall_cic_diag =
+{
+  template = "Wall_cic_1",
+  map = "MAP32",
+
+  where = "diagonal"
+}

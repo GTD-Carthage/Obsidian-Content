@@ -25,3 +25,12 @@ PREFABS.Item_closet_toilet_room_small_gz =
 
   sound = "Toilet_Running",
 }
+
+PREFABS.Item_closet_toilet_room_small_compat =
+{
+  template = "Item_closet_toilet_room_small_gz",
+
+  port = "!zdoom",
+
+  line_336 = 0
+}

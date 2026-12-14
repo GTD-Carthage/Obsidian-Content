@@ -9029,7 +9029,9 @@ OBS_RESOURCE_PACK_THEMES =
       gtd_wall_tech_gothic_inset_red_lite = 20,
       --
       gtd_boiler_room = 35,
-      gtd_boiler_control_unit = 35
+      gtd_boiler_control_unit = 35,
+      --
+      gtd_wall_computers_in_catacombs = 10
     },
 
     window_groups =
@@ -9386,6 +9388,19 @@ OBS_RESOURCE_PACK_THEMES =
       GO_BNKW8 = 15,
       GO_BNKW9 = 15,
       GO_BNKWA = 15,
+
+      G_OUADW1 = 8,
+      G_OUADW2 = 8,
+      G_OUADW3 = 8,
+      G_OUADW4 = 8,
+      G_OUADW5 = 8,
+      G_OUADW6 = 8,
+      G_OUADW7 = 8,
+      G_OUADW8 = 8,
+      G_OUADW9 = 8,
+      G_OUADWA = 8,
+      G_OUADWB = 8,
+      G_OUADWC = 8
     },
 
     fences =
@@ -9643,7 +9658,9 @@ OBS_RESOURCE_PACK_THEMES =
       gtd_wall_tech_gothic_inset_red_lite = 9,
       --
       gtd_boiler_room = 35,
-      gtd_boiler_control_unit = 35
+      gtd_boiler_control_unit = 35,
+      --
+      gtd_wall_computers_in_catacombs = 20
     },
 
     window_groups =
@@ -9983,7 +10000,20 @@ OBS_RESOURCE_PACK_THEMES =
       G_OHCSW5 = 18,
       G_OHCSW6 = 18,
       G_OHCSW7 = 18,
-      G_OHCSW8 = 18
+      G_OHCSW8 = 18,
+
+      G_OUADW1 = 17,
+      G_OUADW2 = 17,
+      G_OUADW3 = 17,
+      G_OUADW4 = 17,
+      G_OUADW5 = 17,
+      G_OUADW6 = 17,
+      G_OUADW7 = 17,
+      G_OUADW8 = 17,
+      G_OUADW9 = 17,
+      G_OUADWA = 17,
+      G_OUADWB = 17,
+      G_OUADWC = 17
     },
 
     fences =
@@ -10137,6 +10167,28 @@ OBS_RESOURCE_PACK_THEMES =
       WOOD15 = 20,
       WOOD16 = 20,
       WOOD17 = 20,
+
+      G_OUADW1 = 22,
+      G_OUADW2 = 22,
+      G_OUADW6 = 22,
+      G_OUADW8 = 22,
+
+      GO_HCCW1 = 25,
+      GO_HCCW2 = 25,
+
+      GO_MHZW1 = 20,
+      GO_MHZW2 = 20,
+      GO_MHZW3 = 20,
+      GO_MHZW4 = 20,
+      GO_MHZW6 = 20,
+      GO_MHZW8 = 20,
+
+      GOM_HAW1 = 18,
+      GOM_HAW2 = 18,
+      GOM_HAW3 = 18,
+      GOM_HAW6 = 18,
+      GOM_HAW7 = 18,
+      GOM_HAW8 = 18
     },
 
     fence_groups =
@@ -10197,7 +10249,9 @@ OBS_RESOURCE_PACK_THEMES =
       --
       gtd_wall_tech_gothic_inset_gargoyle = 20,
       gtd_wall_tech_gothic_inset_engine = 20,
-      gtd_wall_tech_gothic_inset_red_lite = 20
+      gtd_wall_tech_gothic_inset_red_lite = 20,
+      --
+      gtd_wall_computers_in_catacombs = 50
     },
 
     window_groups =
