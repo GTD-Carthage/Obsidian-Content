@@ -12,7 +12,6 @@ PREFABS.Decor_urban_storage_huge_boxes =
   height = 129,
 
   bound_z1 = 0,
-  bound_z2 = 128,
 
   tex_CRATE2 =
   {
