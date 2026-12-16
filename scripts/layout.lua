@@ -880,14 +880,14 @@ function Layout_add_traps(LEVEL)
     local prob
 
     if R.is_cave then
-      prob = style_sel("traps", 0,  2,  5, 15)
-      --prob = style_sel("traps", 0,  0,  5, 15)
+      prob = style_sel("ambushes", 0,  2,  5, 15)
+      --prob = style_sel("ambushes", 0,  0,  5, 15)
     elseif is_same then
-      prob = style_sel("traps", 0, 20, 40, 70)
-      --prob = style_sel("traps", 0, 25, 50, 85)
+      prob = style_sel("ambushes", 0, 20, 40, 70)
+      --prob = style_sel("ambushes", 0, 25, 50, 85)
     else
-      prob = style_sel("traps", 0, 10, 25, 55)
-      --prob = style_sel("traps", 0, 15, 30, 70)
+      prob = style_sel("ambushes", 0, 10, 25, 55)
+      --prob = style_sel("ambushes", 0, 15, 30, 70)
     end
 
     return rand.odds(prob)
@@ -899,11 +899,11 @@ function Layout_add_traps(LEVEL)
     local prob
 
     if is_same and not R.is_cave then
-      prob = style_sel("traps", 0,  3, 12, 25)
-      --prob = style_sel("traps", 0,  2, 10, 20)
+      prob = style_sel("ambushes", 0,  3, 12, 25)
+      --prob = style_sel("ambushes", 0,  2, 10, 20)
     else
-      prob = style_sel("traps", 0,  10, 33, 66)
-      --prob = style_sel("traps", 0,  8, 25, 50)
+      prob = style_sel("ambushes", 0,  10, 33, 66)
+      --prob = style_sel("ambushes", 0,  8, 25, 50)
     end
 
     return rand.odds(prob)

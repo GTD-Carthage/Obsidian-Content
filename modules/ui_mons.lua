@@ -194,7 +194,7 @@ OB_MODULES["ui_mons"] =
       valuator = "button",
       default = 1,
       tooltip=_("Ensure every map can be completed with only the default weapon (ignore weapons obtained from earlier maps)"),
-      
+
     },
     {
       name="bool_quiet_start",
@@ -208,7 +208,6 @@ OB_MODULES["ui_mons"] =
       label=_("Monster Variety"),
       choices=STYLE_CHOICES,
       tooltip= _("Affects how many different monster types can appear in each room.\nSetting this to NONE will make each level use a single monster type"),
-      
     },
     {
       name="mon_variety_jumpstart",
@@ -223,7 +222,8 @@ OB_MODULES["ui_mons"] =
       name="bosses",
       label=_("Bosses"),
       tooltip=_("Affects likelihood and difficulty of boss encounters."),
-      choices=UI_MONS.BOSSES,  randomize_group="monsters", },
+      choices=UI_MONS.BOSSES,  randomize_group="monsters"
+    },
     {
       name="bossesnormal",
       label=_("Bosses As Regulars"),
@@ -231,32 +231,37 @@ OB_MODULES["ui_mons"] =
       default="no",
       tooltip=_("Normally Archviles/Barons/Cyberdemons and other big monsters are excluded from normal monster pool and only can appear as guard for important objective e.g. key. With this option enabled they are allowed to(rarely) spawn as a regular monster. \n\n WARNING: This CAN make maps much more difficult than normal."),
       gap = 1,
-      randomize_group="monsters",
+      randomize_group="monsters"
     },
-
     {
       name="traps",
       label=_("Traps"),
-      tooltip = _("Control the number of traps."),
-      choices=STYLE_CHOICES, randomize_group="monsters", },
+      tooltip = _("Control the number of traps - crushers, dexterity fabs, and so on."),
+      choices=STYLE_CHOICES, randomize_group="monsters"
+    },
+    {
+      name="ambushes",
+      label=_("Ambushes"),
+      tooltip = _("Control the number of monster ambushes via closets or teleport bunkers."),
+      choices=STYLE_CHOICES, randomize_group="monsters"
+    },
     {
       name="trap_style",
-      label=_("Trap Style"),
+      label=_("Ambushes Style"),
       choices=UI_MONS.TRAP_STYLE,
       default="default",
       tooltip=_("This option selects between using only teleport or closet traps. DEFAULT means both are used."),
       randomize_group="monsters",
-      
+
     },
     {
       name="trap_qty",
-      label=_("Trap Monsters"),
+      label=_("Ambush Monsters"),
       choices=UI_MONS.CAGE_STRENGTH,
       default="default",
       tooltip=_("Changes the quantity of ambushing monsters from traps."),
       gap = 1,
-      randomize_group="monsters",
-      
+      randomize_group="monsters"
     },
 
     { name="cages",
@@ -270,8 +275,7 @@ OB_MODULES["ui_mons"] =
       default="default",
       tooltip=_("Changes the quantity of monsters in cages."),
       gap=1,
-      randomize_group="monsters",
-      
+      randomize_group="monsters"
     },
 
     {
@@ -280,15 +284,14 @@ OB_MODULES["ui_mons"] =
       choices=UI_MONS.SECRET_MONSTERS,
       tooltip=_("I'm in your secret rooms, placing some monsters. Note: default is none."),
       default="no",
-      randomize_group="monsters",
+      randomize_group="monsters"
     },
     {
       name="bool_enemy_drops",
       label=_("Enemy Drop Compensation"),
       valuator = "button",
       default = 0,
-      tooltip=_("Decides whether monster drops (i.e. magazines from zombiemen) influence map pickup spawns or not.\n\nYes - Ignore extra ammunition and weapons dropped by monsters when calculating pickups.\nNo (DEFAULT) - Removes extra pickups from the map based on items dropped by monsters (i.e. less shells on the ground if shotgunners carry them)."),
-      
+      tooltip=_("Decides whether monster drops (i.e. magazines from zombiemen) influence map pickup spawns or not.\n\nYes - Ignore extra ammunition and weapons dropped by monsters when calculating pickups.\nNo (DEFAULT) - Removes extra pickups from the map based on items dropped by monsters (i.e. less shells on the ground if shotgunners carry them).")
     },
 
   },
