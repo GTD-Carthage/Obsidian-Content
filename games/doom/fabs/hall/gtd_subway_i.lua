@@ -36,3 +36,16 @@ PREFABS.Hallway_subway_i_crate_platform =
 
   prob = 17
 }
+
+PREFABS.Hallway_subway_i_steepness =
+{
+  template = "Hallway_subway_i",
+  map = "MAP05",
+
+  style = "steepness",
+
+  prob = 17,
+
+  delta_h = 32,
+  can_flip = true
+}
