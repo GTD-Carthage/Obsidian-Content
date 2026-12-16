@@ -1358,7 +1358,7 @@ function Room_make_windows(LEVEL, A1, A2, SEEDS)
 
   local WINDOW_PATTERNS =
   {
-    "1", "2", "3", "22", "212", "33", "313",
+    "1", "2", "3", "22", "2-2", "33", "3-3",
   }
 
   if rand.odds(50) then
@@ -2101,9 +2101,7 @@ function Room_border_up(LEVEL, SEEDS)
                 Junction_make_railing(LEVEL, junc, "FENCE_MAT_FROM_THEME", "block")
               elseif A1.room.porch_fence_type == "wall" then
                 Room_make_windows(LEVEL, A1, A2, SEEDS)
-                if A1.floor_h >= A2.ceil_h or A2.floor_h >= A1.ceil_h then
-                  Junction_make_wall(junc)
-                end
+                Junction_make_wall(junc)
               end
             end
           end
