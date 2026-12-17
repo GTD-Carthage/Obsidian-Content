@@ -282,7 +282,7 @@ PREFABS.Pic_dem_waterfallN1_secretcloset =
   map    = "MAP20",
 
   port = "zdoom",
-
+  height = 152,
 
   theme = "!hell",
 
@@ -303,7 +303,7 @@ PREFABS.Pic_dem_waterfallN1_secretcloset =
   over = -16,
 
   bound_z1 = 0,
-  bound_z2 = 128,
+  bound_z2 = 152,
 
   x_fit = "stretch",
   z_fit = { 24,40 },
@@ -313,13 +313,15 @@ PREFABS.Pic_dem_waterfallN1_secretcloset =
   tex_MIDVINE1 = {
     MIDVINE1=50, MIDVINE2=50,
     }
-
 }
 
 PREFABS.Pic_dem_lakeN1_secretcloset =
 {
   template  = "Pic_dem_waterfallN1_secretcloset",
   map    = "MAP21",
+
+  height = 128,
+  bound_z2 = 128,
 
   jump_crouch = true
 }

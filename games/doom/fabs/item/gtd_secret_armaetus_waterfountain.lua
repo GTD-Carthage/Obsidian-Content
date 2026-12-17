@@ -27,6 +27,7 @@ PREFABS.Item_gtd_secret_version_of_armaetus_impaled_guys =
 {
   file = "item/gtd_secret_armaetus_waterfountain.wad",
   map = "MAP02",
+  where = "seeds",
 
   theme = "hell",
   prob = 300,
