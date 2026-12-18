@@ -1226,12 +1226,16 @@ function Room_detect_porches(LEVEL, R)
 
   ---| Room_detect_porches |---
 
-  if R.is_hallway then
-    detect_hallway_porch()
-  elseif R.is_outdoor then
-    detect_normal_porch("outdoor")
-  else
-    detect_normal_porch("indoor")
+  local porch_prob = style_sel("porches", 0, 33, 66, 99)
+
+  if rand.odds(porch_prob) then
+    if R.is_hallway then
+      detect_hallway_porch()
+    elseif R.is_outdoor then
+      detect_normal_porch("outdoor")
+    else
+      detect_normal_porch("indoor")
+    end
   end
 end
 
