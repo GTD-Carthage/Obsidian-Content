@@ -12900,6 +12900,48 @@ GROW_COLONNADE_3_STAIRS_PILLARLESS =
   }
 },
 
+GROW_THRONE_HALL_A =
+{
+  prob = 20,
+  skip_prob = 75,
+
+  structure =
+  {
+    "........","AAAAAAAA",
+    "........","AAAvvAAA",
+    "........","AA#BB#AA",
+    "........","AA1CC1AA",
+    "........","AA1111AA",
+    "........","AA#11#AA",
+    "........","AA1111AA",
+    "........","AA#11#AA",
+    "........","AA1111AA",
+    "........","AA1111AA",
+    "xx11xxxx","xx11xxxx"
+  }
+},
+
+GROW_THRONE_HALL_B =
+{
+  prob = 20,
+  skip_prob = 75,
+
+  structure =
+  {
+    "........","BBBBBBBB",
+    "........","BBBvvBBB",
+    "........","^^#DD#^^",
+    "........","AABCCBAA",
+    "........","AABBBBAA",
+    "........","AA#^^#AA",
+    "........","AA1111AA",
+    "........","AA#11#AA",
+    "........","AA1111AA",
+    "........","AA1111AA",
+    "xx11xxxx","xx11xxxx"
+  }
+},
+
 GROW_AWNING_1 =
 {
   prob = 8,
@@ -12961,10 +13003,10 @@ GROW_PILLAR_2X2 =
 
   structure =
   {
-    "1.....","111111",
-    "1.....","11..11",
-    "x.....","x1..11",
-    "x.....","x11111",
+    "1......","1111111",
+    "1......","111..11",
+    "x......","x11..11",
+    "x......","x111111",
   },
 },
 
@@ -12975,10 +13017,47 @@ GROW_PILLAR_2X2_STAIRS =
   structure =
   {
     "1....","11111",
-    "1....","11..1",
+    "1....","11111",
+    "x....","x1..1",
     "x....","xv..v",
     "x....","xAAAA",
     "x....","xAAAA"
+  }
+},
+
+GROW_PILLAR_2X2_SPIRAL_STAIRS_BASIC =
+{
+  prob = 5,
+
+  structure =
+  {
+    "1....","111BB",
+    "1....","111BB",
+    "x....","x1..B",
+    "x....","xv..^",
+    "x....","xAAAA",
+    "x....","xAAAA"
+  }
+},
+
+GROW_PILLAR_2X2_SPIRAL_STAIRS =
+{
+  prob = 5,
+
+  structure =
+  {
+    "1....","111DD",
+    "1....","111DD",
+    "x....","x1..^",
+    "x....","xv..B",
+    "x....","xAA>B",
+    "x....","xBBBB",
+    "x....","x%BB/"
+  },
+
+  diagonals =
+  {
+    ".B","B."
   }
 },
 
