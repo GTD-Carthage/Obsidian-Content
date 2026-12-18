@@ -875,17 +875,25 @@ end
 
 
 TITLE_FONT_CACHE = {}
--- decide between legacy or TTF font
-function Title_get_font(style)
-  if not style.font_file then
+
+function Title_get_font(font_def)
+  if not font_def or font_def.type == "legacy" then
     return nil
   end
 
+  if font_def.type ~= "truetype" then
+    error("Unknown title font type: " .. tostring(font_def.type))
+  end
+
   local path = GAME.title_screen_asset_dir ..
-               "/" .. style.font_file
+               "/" .. font_def.file
 
   if not TITLE_FONT_CACHE[path] then
-    TITLE_FONT_CACHE[path] = gui.title_font_load(path)
+    local font = gui.title_font_load(path)
+
+    assert(font, "Failed to load title font: " .. path)
+
+    TITLE_FONT_CACHE[path] = font
   end
 
   return TITLE_FONT_CACHE[path]
@@ -1021,10 +1029,10 @@ end
 
 
 
-function Title_centered_string(T, mx, my, text, style)
+function Title_centered_string(T, mx, my, text, style, font)
   assert(style.font_mode)
-  
-  T.font = Title_get_font(style)
+
+  T.font = font
   -- do not create really tall letters
   if T.fh / T.fw > 2.5 then
      T.fh = T.fw * 2.5
@@ -1820,13 +1828,13 @@ end
 function Title_add_title()
   gui.title_prop("reset", "all")
 
-  local font = Title_get_font(style)
+  local font = Title_get_font(TITLE_FONT_DEF)
 
   -- determine if we have one or two main lines
   local line1, line2, mid_line, top_line = Title_split_into_lines()
 
   -- no font casing if it's a TTF for now
-  if not TITLE_MAIN_STYLE.font_file then
+  if TITLE_FONT_DEF.type == "legacy" then
 
     if line1 then line1 = string.upper(line1) end
     if line2 then line2 = string.upper(line2) end
@@ -1904,7 +1912,10 @@ function Title_add_title()
   local spacing = 0.45
 
   if not line2 then
-    w1 = Title_widest_size_to_fit(line1, bb_main.w - 30, 50, spacing)
+    w1 = Title_widest_size_to_fit(
+      line1, bb_main.w - 30, 50, spacing, font
+    )
+
     w2 = w1
   else
     w1 = Title_widest_size_to_fit(
@@ -1983,23 +1994,23 @@ function Title_add_title()
   local my = bb_main.y
 
   if top_line then
-    Title_centered_string(mid_T, mx, my + line_h/2, top_line, mid_style)
-    my = my + line_h
+    Title_centered_string(mid_T, mx, my + line_h/2,
+                          top_line, mid_style, font)
   end
 
   if line1 then
-    Title_centered_string(line1_T, mx, my + line_h, line1, style)
-    my = my + line_h * 2
+    Title_centered_string(line1_T, mx, my + line_h,
+                          line1, style, font)
   end
 
   if mid_line then
-    Title_centered_string(mid_T, mx, my + line_h/2 + 1, mid_line, mid_style)
-    my = my + line_h
+    Title_centered_string(mid_T, mx, my + line_h/2 + 1,
+                          mid_line, mid_style, font)
   end
 
   if line2 then
-    Title_centered_string(line2_T, mx, my + line_h, line2, style)
-    my = my + line_h * 2
+    Title_centered_string(line2_T, mx, my + line_h,
+                          line2, style, font)
   end
 
   if bottom_line then
@@ -2008,7 +2019,8 @@ function Title_add_title()
 
     my = my + 10
 
-    Title_centered_string(mid_T, mx, my + line_h/2, bottom_line, mid_style)
+    Title_centered_string(mid_T, mx, my + line_h/2,
+                          bottom_line, mid_style, font)
   end
 
 
@@ -2023,6 +2035,7 @@ function Title_add_title()
 
     sub_T.func = TITLE_TRANSFORM_LIST[sub_geometry]
     assert(sub_T.func)
+    sub_T.transform_name = sub_geometry
 
     local mx = 160
     local my = bb_sub.y + bb_sub.h / 2
@@ -2040,7 +2053,8 @@ function Title_add_title()
       my = my - sub_T.fh / 8
     end
 
-    Title_centered_string(sub_T, mx, my, GAME.sub_title, style)
+    Title_centered_string(sub_T, mx, my,
+                          GAME.sub_title, style, font)
   end
 end
 
@@ -2197,6 +2211,10 @@ function Title_generate()
 
   TITLE_SEED = gui.random_int()
   TITLE_MAIN_STYLE = Title_pick_style(GAME.TITLE_MAIN_STYLES, {})
+  -- select the font family
+  TITLE_FONT_DEF = GAME.TITLE_FONTS
+      and Title_pick_style(GAME.TITLE_FONTS, {})
+      or { type = "legacy" }
   TITLE_SUB_STYLE = Title_pick_style(GAME.TITLE_SUB_STYLES, {})
   TITLE_SPACE_STYLE = Title_pick_style(GAME.TITLE_SPACE_STYLES, {})
   TITLE_COLOR_RAMPS = GAME.TITLE_COLOR_RAMPS
