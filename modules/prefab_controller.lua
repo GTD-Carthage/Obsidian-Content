@@ -249,7 +249,9 @@ function PREFAB_CONTROL.fine_tune_filters()
     urban_copper_steampunk = 72,
     hell_copper_steampunk = 72]]
 
-    tech_bumblebee = 32
+    tech_bumblebee = 16,
+
+    tech_grayTallHD = 56
   }
 
   local themes =
