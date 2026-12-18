@@ -5401,6 +5401,25 @@ DOOM.NAMES =
 
 --------------------------------------------------------------------
 
+DOOM.TITLE_FONTS =
+{
+  legacy =
+  {
+    type = "legacy",
+    prob = 0,
+  },
+
+  AmazDoomLeft =
+  {
+    type = "truetype",
+    file = "fonts/AmazDoomLeft.ttf",
+    face_index = 0,
+    prob = 100,
+  },
+}
+
+--------------------------------------------------------------------
+
 DOOM.TITLE_MAIN_STYLES =
 {
   --- Solid styles ---
@@ -5890,6 +5909,7 @@ DOOM.TITLE_COLOR_RAMPS =
 }
 
 function DOOM.setup()
+  GAME.TITLE_FONTS = DOOM.TITLE_FONTS
   GAME.TITLE_MAIN_STYLES = DOOM.TITLE_MAIN_STYLES
   GAME.TITLE_SUB_STYLES = DOOM.TITLE_SUB_STYLES
   GAME.TITLE_SPACE_STYLES = DOOM.TITLE_SPACE_STYLES

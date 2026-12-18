@@ -874,6 +874,32 @@ function Title_make_stroke(T, x1,y1, x2,y2)
 end
 
 
+TITLE_FONT_CACHE = {}
+-- decide between legacy or TTF font
+function Title_get_font(style)
+  if not style.font_file then
+    return nil
+  end
+
+  local path = GAME.title_screen_asset_dir ..
+               "/" .. style.font_file
+
+  if not TITLE_FONT_CACHE[path] then
+    TITLE_FONT_CACHE[path] = gui.title_font_load(path)
+  end
+
+  return TITLE_FONT_CACHE[path]
+end
+
+
+function Title_free_fonts()
+  for _,font in pairs(TITLE_FONT_CACHE) do
+    gui.title_font_free(font)
+  end
+
+  TITLE_FONT_CACHE = {}
+end
+
 
 function Title_draw_char(T, ch)
   -- we draw lowercase characters as smaller uppercase ones
@@ -936,6 +962,29 @@ end
 
 
 function Title_draw_string(T, text)
+
+  -- native font backend
+  if T.font then
+
+    gui.title_font_draw(
+      T.font,
+      text,
+
+      T.x,
+      T.y,
+
+      T.fw,
+      T.fh,
+
+      T.spacing,
+      T.transform_name,
+      T.max_along
+    )
+
+    return
+  end
+
+  -- legacy font backend
   T.along = 0
 
   for i = 1, #text do
@@ -947,14 +996,22 @@ end
 
 
 
-function Title_measure_string(text, spacing)
+function Title_measure_string(text, spacing, font)
+
+  -- native font backend
+  if font then
+    return gui.title_font_measure(font, text, spacing)
+  end
+
+  -- legacy font backend
   local width = 0
 
   for i = 1, #text do
     local ch = string.sub(text, i, i)
 
-    -- do not include the spacing on the final letter
-    if i == #text then spacing = 0 end
+    if i == #text then
+      spacing = 0
+    end
 
     width = width + Title_measure_char(ch, spacing)
   end
@@ -966,7 +1023,8 @@ end
 
 function Title_centered_string(T, mx, my, text, style)
   assert(style.font_mode)
-
+  
+  T.font = Title_get_font(style)
   -- do not create really tall letters
   if T.fh / T.fw > 2.5 then
      T.fh = T.fw * 2.5
@@ -975,7 +1033,11 @@ function Title_centered_string(T, mx, my, text, style)
 
   -- measure string and set position --
 
-  local width = Title_measure_string(text, T.spacing)
+  local width = Title_measure_string(
+    text,
+    T.spacing,
+    T.font
+  )
 
   T.max_along = width
 
@@ -1070,9 +1132,12 @@ end
 
 
 
-function Title_widest_size_to_fit(text, box_w, max_w, spacing)
+function Title_widest_size_to_fit(text, box_w, max_w, spacing, font)
   for w = max_w, 11, -1 do
-    if w * Title_measure_string(text, spacing) <= box_w then
+
+    if w * Title_measure_string(text, spacing, font)
+       <= box_w then
+
       return w
     end
   end
@@ -1755,13 +1820,22 @@ end
 function Title_add_title()
   gui.title_prop("reset", "all")
 
+  local font = Title_get_font(style)
+
   -- determine if we have one or two main lines
   local line1, line2, mid_line, top_line = Title_split_into_lines()
 
-  if line1 then line1 = string.upper(line1) end
-  if line2 then line2 = string.upper(line2) end
+  -- no font casing if it's a TTF for now
+  if not TITLE_MAIN_STYLE.font_file then
 
-  if mid_line then mid_line = string.upper(mid_line) end
+    if line1 then line1 = string.upper(line1) end
+    if line2 then line2 = string.upper(line2) end
+
+    if mid_line then
+      mid_line = string.upper(mid_line)
+    end
+
+  end
 
   -- determine what kind of sub-title we will draw (if any)
   local sub_title
@@ -1833,8 +1907,13 @@ function Title_add_title()
     w1 = Title_widest_size_to_fit(line1, bb_main.w - 30, 50, spacing)
     w2 = w1
   else
-    w1 = Title_widest_size_to_fit(line1, bb_main.w - 30, 50, spacing)
-    w2 = Title_widest_size_to_fit(line2, bb_main.w - 30, 50, spacing)
+    w1 = Title_widest_size_to_fit(
+      line1, bb_main.w - 30, 50, spacing, font
+    )
+
+    w2 = Title_widest_size_to_fit(
+      line2, bb_main.w - 30, 50, spacing, font
+    )
 
     if false then
       w1 = math.min(w1, w2)
@@ -1866,12 +1945,17 @@ function Title_add_title()
   line1_T.func = TITLE_TRANSFORM_LIST[geometry1]
   line2_T.func = TITLE_TRANSFORM_LIST[geometry1]
     mid_T.func = TITLE_TRANSFORM_LIST[geometry1]
+  line1_T.transform_name = geometry1
+  line2_T.transform_name = geometry1
+    mid_T.transform_name = geometry1
 
   if rand.odds(50) or geometry1 == "perspective" then
     if geometry1 == "straight" then
       mid_T.func = TITLE_TRANSFORM_LIST["italics"]
+      mid_T.transform_name = "italics"
     else
       mid_T.func = TITLE_TRANSFORM_LIST["straight"]
+      mid_T.transform_name = "straight"
     end
   end
 
@@ -2120,4 +2204,6 @@ function Title_generate()
 
   Title_make_interpic()
   Title_make_titlepic()
+
+  Title_free_fonts()
 end
