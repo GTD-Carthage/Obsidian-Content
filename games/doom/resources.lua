@@ -949,6 +949,6 @@ function DOOM.all_done()
   and OB_CONFIG.game == "tnt"
   and OB_CONFIG.game == "plutonia"
   then
-    gui.wad_merge_sections("games/doom/data/short_bars")
+    gui.wad_merge_sections("games/doom/data/short_bars.wad")
   end
 end
