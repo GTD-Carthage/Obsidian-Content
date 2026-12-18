@@ -32,11 +32,11 @@ PREFABS.Hallway_pipeline_term =
 
 }
 
-PREFABS.Hallway_pipeline_term2 =
+--[[PREFABS.Hallway_pipeline_term2 =
 {
   template = "Hallway_pipeline_term",
   map    = "MAP02",
-}
+}]]
 
 
 

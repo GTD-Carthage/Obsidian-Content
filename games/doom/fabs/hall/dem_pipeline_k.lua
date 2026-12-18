@@ -53,7 +53,7 @@ PREFABS.Hallway_pipeline_locked_yellow1 =
   line_135     = 137,
 }
 
-PREFABS.Hallway_pipeline_locked_red2 =
+--[[PREFABS.Hallway_pipeline_locked_red2 =
 {
   file   = "hall/dem_pipeline_k.wad",
   map    = "MAP02",
@@ -104,13 +104,9 @@ PREFABS.Hallway_pipeline_locked_yellow2 =
 
   tex_DOORRED = "DOORYEL",
   line_135     = 137,
-}
-
-
-
+}]]
 
 ----------------------------------------------------------------
-
 
 PREFABS.Hallway_pipeline_barred1 =
 {
@@ -144,10 +140,8 @@ PREFABS.Hallway_pipeline_barred1 =
 
 }
 
-PREFABS.Hallway_pipeline_barred2 =
+--[[PREFABS.Hallway_pipeline_barred2 =
 {
   template   = "Hallway_pipeline_barred1",
   map    = "MAP06",
-
-}
-
+}]]
