@@ -251,7 +251,7 @@ function PREFAB_CONTROL.fine_tune_filters()
 
     tech_bumblebee = 16,
 
-    tech_grayTallHD = 56
+    tech_grayTallHD = 64
   }
 
   local themes =

@@ -12928,9 +12928,9 @@ GROW_THRONE_HALL_B =
 
   structure =
   {
-    "........","BBBBBBBB",
-    "........","BBBvvBBB",
-    "........","^^#DD#^^",
+    "........","DDDDDDDD",
+    "........","DDDvvDDD",
+    "........","^^#EE#^^",
     "........","AABCCBAA",
     "........","AABBBBAA",
     "........","AA#^^#AA",

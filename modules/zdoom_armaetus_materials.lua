@@ -1692,6 +1692,18 @@ OBS_RESOURCE_PACK_MATERIALS = {
   G_OTWDL2 = { t="G_OTWDL2", f="G_OTWDF5"},
   G_OTWDL3 = { t="G_OTWDL3", f="G_OTWDF4"},
 
+  -- greytall HD
+  GO_GRTW1 = { t="GO_GRTW1", f="G_OVNTF1"},
+  GO_GRTW2 = { t="GO_GRTW2", f="G_OVNTF2"},
+  GO_GRTW3 = { t="GO_GRTW3", f="G_OVNTF3"},
+  GO_GRTW4 = { t="GO_GRTW4", f="G_OVNTF4"},
+  GO_GRTW5 = { t="GO_GRTW5", f="G_OVNTF5"},
+  GO_GRTW6 = { t="GO_GRTW6", f="G_OVNTF6"},
+  GO_GRTW7 = { t="GO_GRTW7", f="G_OVNTF7"},
+  GO_GRTW8 = { t="GO_GRTW8", f="G_OVNTF8"},
+  GO_GRTW9 = { t="GO_GRTW9", f="G_OVNTF3"},
+  GO_GRTWA = { t="GO_GRTWA", f="G_OVNTF6"},
+
   -- copper rust
   G_OCURW1 = { t="G_OCURW1", f="G_OCURF1"},
   G_OCURW2 = { t="G_OCURW2", f="G_OCURF2"},
