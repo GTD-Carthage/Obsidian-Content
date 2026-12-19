@@ -1705,6 +1705,13 @@ OBS_RESOURCE_PACK_MATERIALS = {
   GO_GRTWA = { t="GO_GRTWA", f="G_OVNTF4"},
   GO_GRTWB = { t="GO_GRTWB", f="G_OVNTF6"},
   GO_GRTWC = { t="GO_GRTWC", f="G_OVNTF8"},
+  -- flats
+  GO_GRTF1 = { t="GO_GRTW1", f="G_OVNTF1"},
+  GO_GRTF2 = { t="GO_GRTW3", f="G_OVNTF2"},
+  GO_GRTF3 = { t="GO_GRTW6", f="G_OVNTF3"},
+  GO_GRTF4 = { t="GO_GRTW9", f="G_OVNTF4"},
+  GO_GRTF5 = { t="GO_GRTWA", f="G_OVNTF5"},
+  GO_GRTF6 = { t="GO_GRTWC", f="G_OVNTF6"},
 
   -- copper rust
   G_OCURW1 = { t="G_OCURW1", f="G_OCURF1"},

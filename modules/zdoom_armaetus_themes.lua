@@ -207,6 +207,13 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     floors =
     {
+      GO_GRTF1 = 10,
+      GO_GRTF2 = 10,
+      GO_GRTF3 = 10,
+      GO_GRTF4 = 10,
+      GO_GRTF5 = 10,
+      GO_GRTF6 = 10,
+    
       GRATE7 = 10,
 
       G09 = 10,
@@ -227,6 +234,13 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     ceilings =
     {
+      GO_GRTF1 = 10,
+      GO_GRTF2 = 10,
+      GO_GRTF3 = 10,
+      GO_GRTF4 = 10,
+      GO_GRTF5 = 10,
+      GO_GRTF6 = 10,
+
       G09 = 10,
       G10 = 10,
       G14 = 10,
@@ -471,6 +485,13 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     floors =
     {
+      GO_GRTF1 = 10,
+      GO_GRTF2 = 10,
+      GO_GRTF3 = 10,
+      GO_GRTF4 = 10,
+      GO_GRTF5 = 10,
+      GO_GRTF6 = 10,
+
       FLOOR4_8 = 25,
       FLOOR5_1 = 25,
       FLOOR5_3 = 30,
@@ -526,6 +547,13 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     ceilings =
     {
+      GO_GRTF1 = 10,
+      GO_GRTF2 = 10,
+      GO_GRTF3 = 10,
+      GO_GRTF4 = 10,
+      GO_GRTF5 = 10,
+      GO_GRTF6 = 10,
+
       CEIL3_1 = 20,
       CEIL3_2 = 20,
       CEIL3_5 = 20,
@@ -1266,6 +1294,19 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
       G_OM_WLC = 25,
       G_OM_WLD = 25,
       G_OM_WLE = 25,
+
+      GO_GRTW1 = 15,
+      GO_GRTW2 = 15,
+      GO_GRTW3 = 15,
+      GO_GRTW4 = 15,
+      GO_GRTW5 = 15,
+      GO_GRTW6 = 15,
+      GO_GRTW7 = 15,
+      GO_GRTW8 = 15,
+      GO_GRTW9 = 15,
+      GO_GRTWA = 15,
+      GO_GRTWB = 15,
+      GO_GRTWC = 15
     },
 
     floors =
@@ -1813,6 +1854,13 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     floors =
     {
+      GO_GRTF1 = 40,
+      GO_GRTF2 = 40,
+      GO_GRTF3 = 40,
+      GO_GRTF4 = 40,
+      GO_GRTF5 = 40,
+      GO_GRTF6 = 40,
+
       FLAT1 = 10,
       FLAT20 = 10,
       FLAT3 = 10,
@@ -1871,6 +1919,13 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     ceilings =
     {
+      GO_GRTF1 = 40,
+      GO_GRTF2 = 40,
+      GO_GRTF3 = 40,
+      GO_GRTF4 = 40,
+      GO_GRTF5 = 40,
+      GO_GRTF6 = 40,
+
       FLAT1 = 10,
       FLAT20 = 10,
       FLAT3 = 10,
@@ -7339,6 +7394,13 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     floors =
     {
+      GO_GRTF1 = 40,
+      GO_GRTF2 = 40,
+      GO_GRTF3 = 40,
+      GO_GRTF4 = 40,
+      GO_GRTF5 = 40,
+      GO_GRTF6 = 40,
+
       FLAT1 = 10,
       FLAT20 = 10,
       FLAT3 = 10,
@@ -7397,6 +7459,13 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     ceilings =
     {
+      GO_GRTF1 = 40,
+      GO_GRTF2 = 40,
+      GO_GRTF3 = 40,
+      GO_GRTF4 = 40,
+      GO_GRTF5 = 40,
+      GO_GRTF6 = 40,
+
       FLAT1 = 10,
       FLAT20 = 10,
       FLAT3 = 10,
@@ -9161,7 +9230,15 @@ OBS_RESOURCE_PACK_THEMES =
       GO_GRTW9 = 25,
       GO_GRTWA = 25,
       GO_GRTWB = 25,
-      GO_GRTWC = 25
+      GO_GRTWC = 25,
+
+      GO_GRTF1 = 30,
+      GO_GRTF2 = 30,
+      GO_GRTF3 = 30,
+      GO_GRTF4 = 30,
+      GO_GRTF5 = 30,
+      GO_GRTF6 = 30,
+
     },
 
     fences =
@@ -9348,7 +9425,9 @@ OBS_RESOURCE_PACK_THEMES =
       gtd_boiler_room = 35,
       gtd_boiler_control_unit = 35,
       --
-      gtd_wall_computers_in_catacombs = 10
+      gtd_wall_computers_in_catacombs = 10,
+      --
+      gtd_natural_enclosure = 50
     },
 
     window_groups =
@@ -9879,7 +9958,20 @@ OBS_RESOURCE_PACK_THEMES =
       OBTBSLB2 = 20,
       OBTBSLB3 = 20,
       OBTBSLB4 = 20,
-      OBTBSLB5 = 20
+      OBTBSLB5 = 20,
+
+      GO_GRTW1 = 30,
+      GO_GRTW2 = 15,
+      GO_GRTW3 = 15,
+      GO_GRTW4 = 15,
+      GO_GRTW5 = 15,
+      GO_GRTW6 = 15,
+      GO_GRTW7 = 15,
+      GO_GRTW8 = 15,
+      GO_GRTW9 = 15,
+      GO_GRTWA = 15,
+      GO_GRTWB = 15,
+      GO_GRTWC = 15
     },
 
     fence_groups =
@@ -9990,7 +10082,9 @@ OBS_RESOURCE_PACK_THEMES =
       gtd_boiler_room = 35,
       gtd_boiler_control_unit = 35,
       --
-      gtd_wall_computers_in_catacombs = 20
+      gtd_wall_computers_in_catacombs = 20,
+      --
+      gtd_natural_enclosure = 50
     },
 
     window_groups =
@@ -10345,18 +10439,18 @@ OBS_RESOURCE_PACK_THEMES =
       G_OUADWB = 17,
       G_OUADWC = 17,
 
-      GO_GRTW1 = 25,
-      GO_GRTW2 = 25,
-      GO_GRTW3 = 25,
-      GO_GRTW4 = 25,
-      GO_GRTW5 = 25,
-      GO_GRTW6 = 25,
-      GO_GRTW7 = 25,
-      GO_GRTW8 = 25,
-      GO_GRTW9 = 25,
-      GO_GRTWA = 25,
-      GO_GRTWB = 25,
-      GO_GRTWC = 25
+      GO_GRTW1 = 15,
+      GO_GRTW2 = 15,
+      GO_GRTW3 = 15,
+      GO_GRTW4 = 15,
+      GO_GRTW5 = 15,
+      GO_GRTW6 = 15,
+      GO_GRTW7 = 15,
+      GO_GRTW8 = 15,
+      GO_GRTW9 = 15,
+      GO_GRTWA = 15,
+      GO_GRTWB = 15,
+      GO_GRTWC = 15
     },
 
     fences =
@@ -10531,7 +10625,20 @@ OBS_RESOURCE_PACK_THEMES =
       GOM_HAW3 = 18,
       GOM_HAW6 = 18,
       GOM_HAW7 = 18,
-      GOM_HAW8 = 18
+      GOM_HAW8 = 18,
+
+      GO_GRTW1 = 15,
+      GO_GRTW2 = 15,
+      GO_GRTW3 = 15,
+      GO_GRTW4 = 15,
+      GO_GRTW5 = 15,
+      GO_GRTW6 = 15,
+      GO_GRTW7 = 15,
+      GO_GRTW8 = 15,
+      GO_GRTW9 = 15,
+      GO_GRTWA = 15,
+      GO_GRTWB = 15,
+      GO_GRTWC = 15
     },
 
     fence_groups =
