@@ -108,3 +108,35 @@ PREFABS.Pic_mining_dirt_fenced_broken =
 
   x_fit = { 20,72 , 168,220 }
 }
+
+--
+
+PREFABS.Pic_natural_enclosure =
+{
+  file = "picture/gtd_pic_industrial_mine.wad",
+  map = "MAP05",
+
+  prob = 50,
+  group = "gtd_natural_enclosure",
+
+  where  = "seeds",
+  height = 96,
+
+  seed_w = 2,
+  seed_h = 1,
+
+  deep = 16,
+
+  bound_z1 = 0,
+  bound_z2 = 96,
+
+  x_fit = { 16,240 },
+  y_fit = { 16,112 },
+  z_fit = { 77,78 }
+}
+
+PREFABS.Pic_natural_enclosure_B =
+{
+  template = "Pic_natural_enclosure",
+  map = "MAP06"
+}

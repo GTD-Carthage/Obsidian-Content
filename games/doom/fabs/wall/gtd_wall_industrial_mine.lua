@@ -31,3 +31,39 @@ PREFABS.Wall_mining_dirt_fenced_diag =
 
   where = "diagonal"
 }
+
+--
+
+PREFABS.Wall_natural_enclosure =
+{
+  file = "wall/gtd_wall_industrial_mine.wad",
+  map = "MAP05",
+
+  prob = 50,
+  group = "gtd_natural_enclosure",
+
+  where = "edge",
+  deep = 16,
+  height = 96,
+
+  bound_z1 = 0,
+  bound_z2 = 96,
+
+  z_fit = { 77,78 }
+}
+
+PREFABS.Wall_natural_enclosure_pillar =
+{
+  template = "Wall_natural_enclosure",
+  map = "MAP06",
+
+  prob = 8,
+}
+
+PREFABS.Wall_natural_enclosure_diag =
+{
+  template = "Wall_natural_enclosure",
+  map = "MAP07",
+
+  where = "diagonal"
+}
