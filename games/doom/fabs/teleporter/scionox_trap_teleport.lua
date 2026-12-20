@@ -62,30 +62,31 @@ PREFABS.Teleporter_scionox_trap_teleport_5 =
 
 PREFABS.Joiner_gtd_scionox_trap_teleport_industrial =
 {
-  template = "Teleporter_scionox_trap_teleport",
-  map    = "MAP06",
+  file = "teleporter/scionox_trap_teleport.wad",
+  map = "MAP06",
 
+  prob = 10,
+
+  where = "seeds",
   kind = "joiner",
+
+  deep = 16,
   over = 16,
+
+  seed_w = 2,
+  seed_h = 2,
 
   shape = "I",
 
   y_fit = {120,136},
 
-  theme  = "!hell"
+  theme = "!hell"
 }
 
 PREFABS.Joiner_gtd_scionox_trap_teleport_hell =
 {
-  template = "Teleporter_scionox_trap_teleport",
-  map    = "MAP07",
-
-  kind = "joiner",
-  over = 16,
-
-  shape = "I",
-
-  y_fit = {120,136},
+  template = "Joiner_gtd_scionox_trap_teleport_industrial",
+  map = "MAP07",
 
   theme  = "hell"
 }

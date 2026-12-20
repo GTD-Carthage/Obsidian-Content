@@ -30,7 +30,7 @@ PREFABS.Item_gtd_secret_version_of_armaetus_impaled_guys =
   where = "seeds",
 
   theme = "hell",
-  prob = 300,
+  prob = 400,
 
   key = "secret",
 
@@ -53,7 +53,7 @@ PREFABS.Item_gtd_secret_version_of_hell_lavafalls =
   template = "Item_gtd_secret_version_of_armaetus_impaled_guys",
   map = "MAP03",
 
-  prob = 250,
+  prob = 175,
 
   seed_w = 2,
 
