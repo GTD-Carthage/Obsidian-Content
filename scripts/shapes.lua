@@ -7141,21 +7141,23 @@ GROW_LIQUID_INTERSECTION =
   {
     "xxx...xxx","xxx111xxx",
     "x.......x","x~%111/~x",
-    "x........","x%~111~/.",
-    ".........","111111111",
-    ".........","111111111",
-    ".........","111111111",
-    "x.......x","x/~111~%x",
+    "x........","x%~/A%~/.",
+    ".........","11/AAA%11",
+    ".........","11AAAAA11",
+    ".........","11%AAA/11",
+    "x.......x","x/~%A/~%x",
     "x.......x","x~/111%~x",
     "xxx111xxx","xxx111xxx",
   },
 
   diagonals =
   {
-    "~1","1~",
-    "1~","~1",
-    "1~","~1",
-    "~1","1~",
+          "~1","1~",
+    "1~","1A","A1","~1",
+          "1A","A1",
+          "1A","A1",
+    "1~","1A","A1","~1",
+          "~1","1~",
   },
 },
 
@@ -13259,6 +13261,56 @@ GROW_PILLAR_3x3_TOP_SLOPE =
     "1A","A1",
     "1A","A1",
   },
+},
+
+GROW_CAGE_PILLAR_3x3_MULTI_AREA =
+{
+  prob = 20,
+  skip_prob = 75,
+
+  structure =
+  {
+    "x.......xx","x/11>AA%xx",
+    "1.......xx","1111>AAAxx",
+    "1.........","111/C%vvBB",
+    "x.........","x11CCCBBBB",
+    "x.........","x11%C/^^BB",
+    "x.......xx","x111>AAAxx",
+    "x.......xx","x%11>AA/xx"
+  },
+
+  diagonals =
+  {
+    ".1","A.",
+    "1C","C1",
+    "1C","C1",
+    ".1","A."
+  }
+},
+
+GROW_CAGE_PILLAR_3x3_SPIRAL =
+{
+  prob = 20,
+  skip_prob = 75,
+
+  structure =
+  {
+    "x.......xx","x/11DDD%xx",
+    "1.......xx","1111DDDDxx",
+    "1.........","111/C%^^BB",
+    "x.........","x11CCCBBBB",
+    "x.........","x11%C/^^BB",
+    "x.......xx","x111>AAAxx",
+    "x.......xx","x%11>AA/xx"
+  },
+
+  diagonals =
+  {
+    ".1","D.",
+    "1C","C1",
+    "1C","C1",
+    ".1","A."
+  }
 },
 
 GROW_PILLAR_TORII =
@@ -22297,6 +22349,56 @@ GROW_MULTI_AREA_MANSION_TIERS_DOUBLE =
   },
 },
 
+GROW_MULTI_AREA_MANSION_STAIRS_CAGE_ROUND =
+{
+  prob = 12,
+  skip_prob = 75,
+
+  structure =
+  {
+    "xxx..xxx","xxxBBxxx",
+    "........","/A>BB<A%",
+    "........","AA>BB<AA",
+    "........","AA#CC#AA",
+    "........","AACCCCAA",
+    "........","AACCCCAA",
+    "........","^^#CC#^^",
+    "........","11111111",
+    "........","%111111/",
+    "x11xxxxx","x11xxxxx",
+  },
+
+  diagonals =
+  {
+    ".A","A.",
+    ".1","1."
+  }
+},
+
+GROW_MULTI_AREA_MANSION_STAIRS_CAGE_SPLIT =
+{
+  prob = 12,
+  skip_prob = 75,
+
+  structure =
+  {
+    "........","/B<AA>BB",
+    "........","BB<AA>BB",
+    "........","BBCAACBB",
+    "........","vvCAACvv",
+    "........","DDCAACDD",
+    "........","DDC^^CDD",
+    "........","11111111",
+    "........","%111111/",
+    "x11xxxxx","x11xxxxx"
+  },
+
+  diagonals =
+  {
+    ".A","A.",
+    ".1","1."
+  }
+},
 GROW_MULTI_AREA_MANSION_TIERS_TRIPLE =
 {
   prob = 20,
