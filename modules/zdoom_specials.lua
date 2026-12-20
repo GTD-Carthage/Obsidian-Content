@@ -969,6 +969,11 @@ function ZDOOM_SPECIALS.do_special_stuff()
       info.fog_color = ""
     end
 
+    SCRIPTS.mapinfolump = ScriptMan_combine_script(SCRIPTS.mapinfolump,
+      "defaultmap\n"..
+      "{\n"..
+      "  ForceFakeContrast\n"..
+      "}\n")
     SCRIPTS.mapinfolump = ScriptMan_combine_script(SCRIPTS.mapinfolump, add_mapinfo(info))
 
   end

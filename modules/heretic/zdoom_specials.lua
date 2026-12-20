@@ -901,6 +901,12 @@ function ZDOOM_SPECIALS_HERETIC.do_special_stuff()
     end
 
     local mapinfo_lines = add_mapinfo(info)
+    table.insert(PARAM.mapinfolump,
+"defaultmap\n"..
+"{\n"..
+"  ForceFakeContrast\n"..
+"}\n"
+)
     for _,line in pairs(mapinfo_lines) do
       table.insert(PARAM.mapinfolump,line)
     end
