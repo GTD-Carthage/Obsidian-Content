@@ -9,7 +9,7 @@ PREFABS.Joiner_ducts_room_to_room_joiner =
 
   texture_pack = "armaetus",
 
-  style  = "traps",
+  style  = "squeezes",
 
   where  = "seeds",
   shape  = "I",
