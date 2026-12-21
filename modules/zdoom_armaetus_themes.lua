@@ -9427,7 +9427,9 @@ OBS_RESOURCE_PACK_THEMES =
       --
       gtd_wall_computers_in_catacombs = 10,
       --
-      gtd_natural_enclosure = 50
+      gtd_natural_enclosure = 50,
+      --
+      gtd_wall_medicine_waster = 50
     },
 
     window_groups =
@@ -10084,7 +10086,9 @@ OBS_RESOURCE_PACK_THEMES =
       --
       gtd_wall_computers_in_catacombs = 20,
       --
-      gtd_natural_enclosure = 50
+      gtd_natural_enclosure = 50,
+      --
+      gtd_wall_medicine_waster = 50
     },
 
     window_groups =

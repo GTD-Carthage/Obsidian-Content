@@ -66,3 +66,42 @@ PREFABS.Wall_sewer_diagonal =
 
   z_fit = "top",
 }
+
+PREFABS.Wall_medicine_waster =
+{
+  file = "wall/gtd_wall_sewer_set.wad",
+  map  = "MAP10",
+
+  prob = 50,
+
+  height = 96,
+  deep = 16,
+
+  group = "gtd_wall_medicine_waster",
+  where = "edge",
+
+  bound_z1 = 0,
+  bound_z2 = 96,
+
+  z_fit = {55,56},
+
+  tex_SFALL1 =
+  {
+    SFALL1 = 1,
+    PILLZ = 1
+  }
+}
+
+PREFABS.Wall_medicine_waster_2 =
+{
+  template = "Wall_medicine_waster",
+  map  = "MAP11"
+}
+
+PREFABS.Wall_medicine_waster_diag =
+{
+  template = "Wall_medicine_waster",
+  map  = "MAP12",
+
+  where = "diagonal"
+}

@@ -1581,6 +1581,7 @@ OBS_RESOURCE_PACK_MATERIALS = {
   NAHIDA = { t="NAHIDA", f="FLAT23"},
   BATHWTR1 = { t="BATHWTR1", f="FLAT23"},
   BATHWTR2 = { t="BATHWTR2", f="FLAT23"},
+  PILLZ = {t="PILLZ", f="PILLZ"},
 
   -- techy grey walls
   G_OM_WL1 = { t="G_OM_WL1", f="G_OM_FT1"},

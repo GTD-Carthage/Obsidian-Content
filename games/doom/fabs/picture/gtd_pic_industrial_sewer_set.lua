@@ -42,3 +42,29 @@ PREFABS.Pic_sewer_set_plain =
 
   x_fit = "frame",
 }
+
+--
+
+PREFABS.Pic_medicine_waster =
+{
+  file   = "picture/gtd_pic_industrial_sewer_set.wad",
+  map    = "MAP05",
+
+  prob   = 5000,
+
+  group = "gtd_wall_medicine_waster",
+
+  where  = "seeds",
+  height = 128,
+
+  seed_w = 2,
+  seed_h = 1,
+
+  deep = 16,
+
+  bound_z1 = 0,
+  bound_z2 = 128,
+
+  x_fit = "frame",
+  y_fit = {87,88}
+}
