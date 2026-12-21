@@ -61,3 +61,18 @@ PREFABS.Item_gtd_secret_version_of_hell_lavafalls =
 
   bound_z2 = 128
 }
+
+PREFABS.Item_gtd_secret_version_of_hell_alcove_furnace =
+{
+  template = "Item_gtd_secret_version_of_armaetus_impaled_guys",
+  map = "MAP04",
+
+  prob = 50,
+
+  seed_w = 2,
+  seed_h = 2,
+
+  height = 128,
+
+  bound_z2 = 128
+}

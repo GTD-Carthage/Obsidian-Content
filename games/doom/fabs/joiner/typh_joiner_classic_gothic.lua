@@ -2,9 +2,10 @@ PREFABS.Joiner_classic_gothic =
 {
   file   = "joiner/typh_joiner_classic_gothic.wad",
 
-  prob   = 200, --200,
+  prob   = 400, --200,
   theme  = "!tech",
 
+  height = 256,
   where  = "seeds",
   shape  = "I",
 
@@ -17,6 +18,5 @@ PREFABS.Joiner_classic_gothic =
   x_fit  = "frame",
   y_fit  = "frame",
 
-  delta_h = 0,
   nearby_h = 256,
 }
