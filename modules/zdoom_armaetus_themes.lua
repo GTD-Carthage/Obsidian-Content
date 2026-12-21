@@ -1854,12 +1854,12 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     floors =
     {
-      GO_GRTF1 = 40,
-      GO_GRTF2 = 40,
-      GO_GRTF3 = 40,
-      GO_GRTF4 = 40,
-      GO_GRTF5 = 40,
-      GO_GRTF6 = 40,
+      GO_GRTF1 = 80,
+      GO_GRTF2 = 80,
+      GO_GRTF3 = 80,
+      GO_GRTF4 = 80,
+      GO_GRTF5 = 80,
+      GO_GRTF6 = 80,
 
       FLAT1 = 10,
       FLAT20 = 10,
@@ -1919,12 +1919,12 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     ceilings =
     {
-      GO_GRTF1 = 40,
-      GO_GRTF2 = 40,
-      GO_GRTF3 = 40,
-      GO_GRTF4 = 40,
-      GO_GRTF5 = 40,
-      GO_GRTF6 = 40,
+      GO_GRTF1 = 80,
+      GO_GRTF2 = 80,
+      GO_GRTF3 = 80,
+      GO_GRTF4 = 80,
+      GO_GRTF5 = 80,
+      GO_GRTF6 = 80,
 
       FLAT1 = 10,
       FLAT20 = 10,
@@ -7394,12 +7394,12 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     floors =
     {
-      GO_GRTF1 = 40,
-      GO_GRTF2 = 40,
-      GO_GRTF3 = 40,
-      GO_GRTF4 = 40,
-      GO_GRTF5 = 40,
-      GO_GRTF6 = 40,
+      GO_GRTF1 = 80,
+      GO_GRTF2 = 80,
+      GO_GRTF3 = 80,
+      GO_GRTF4 = 80,
+      GO_GRTF5 = 80,
+      GO_GRTF6 = 80,
 
       FLAT1 = 10,
       FLAT20 = 10,
@@ -7459,12 +7459,12 @@ OBS_RESOURCE_PACK_ROOM_THEMES =
 
     ceilings =
     {
-      GO_GRTF1 = 40,
-      GO_GRTF2 = 40,
-      GO_GRTF3 = 40,
-      GO_GRTF4 = 40,
-      GO_GRTF5 = 40,
-      GO_GRTF6 = 40,
+      GO_GRTF1 = 80,
+      GO_GRTF2 = 80,
+      GO_GRTF3 = 80,
+      GO_GRTF4 = 80,
+      GO_GRTF5 = 80,
+      GO_GRTF6 = 80,
 
       FLAT1 = 10,
       FLAT20 = 10,
