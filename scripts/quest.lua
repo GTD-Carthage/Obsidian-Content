@@ -526,7 +526,7 @@ function Quest_create_initial_quest(LEVEL)
   assert(LEVEL.start_room)
   assert(LEVEL.exit_room)
   if #LEVEL.rooms > 1 then
-    assert(LEVEL.start_room ~= LEVEL.exit_room)
+    assert(LEVEL.start_room ~= LEVEL.exit_room, "Exit room is the same as start room! Everyone is going to get mad ohno!")
   end
 end
 
