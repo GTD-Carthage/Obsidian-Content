@@ -973,6 +973,8 @@ function ZDOOM_SPECIALS.do_special_stuff()
       "defaultmap\n"..
       "{\n"..
       "  ForceFakeContrast\n"..
+      "  VertWallShade = 32\n"..
+      "  HorizWallShade = -32\n"..
       "}\n")
     SCRIPTS.mapinfolump = ScriptMan_combine_script(SCRIPTS.mapinfolump, add_mapinfo(info))
 
