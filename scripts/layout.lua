@@ -2820,7 +2820,12 @@ function Layout_handle_corners(LEVEL)
       local closed_to_sky = false
 
       for _, A in pairs(corner.areas) do
-        tallest_floor = math.max(tallest_floor, A.floor_h)
+        -- simple_fence areas have artificially raised floors.
+        -- Only consider their floor height when they actually have a railing.
+        if A.border_type ~= "simple_fence" or A.fence_type == "railing" then
+          tallest_floor = math.max(tallest_floor, A.floor_h)
+        end
+
         tallest_ceil = math.max(tallest_ceil, A.ceil_h)
         lowest_ceil = math.min(lowest_ceil, A.ceil_h)
 
