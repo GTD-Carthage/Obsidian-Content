@@ -10705,7 +10705,9 @@ OBS_RESOURCE_PACK_THEMES =
       gtd_wall_tech_gothic_inset_engine = 20,
       gtd_wall_tech_gothic_inset_red_lite = 20,
       --
-      gtd_wall_computers_in_catacombs = 50
+      gtd_wall_computers_in_catacombs = 50,
+      --
+      gtd_natural_enclosure = 50
     },
 
     window_groups =

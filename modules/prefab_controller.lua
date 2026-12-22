@@ -204,7 +204,7 @@ function PREFAB_CONTROL.fine_tune_filters()
     gtd_wall_hell_engraving_top_band = 8,
 
     gtd_wall_computers_in_catacombs = 8]]
-    gtd_natural_enclosure = 4,
+    gtd_natural_enclosure = 8,
 
     gtd_wall_medicine_waster = 12
   }

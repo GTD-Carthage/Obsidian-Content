@@ -3,6 +3,8 @@ PREFABS.Joiner_public_toilet_room =
   file   = "joiner/gtd_urban_immersive_joiners.wad",
   map    = "MAP01",
 
+  style = "squeezes",
+
   port = "!zdoom",
 
   prob   = 650,
@@ -28,7 +30,7 @@ PREFABS.Joiner_gtd_stairwell_up =
   template = "Joiner_public_toilet_room",
   map = "MAP02",
 
-  style = "steepness",
+  style = "squeezes",
 
   port = "any",
 
@@ -54,6 +56,8 @@ PREFABS.Joiner_gtd_stairwell_flat =
 {
   template = "Joiner_public_toilet_room",
   map = "MAP03",
+
+  style = "squeezes",
 
   port = "any",
 

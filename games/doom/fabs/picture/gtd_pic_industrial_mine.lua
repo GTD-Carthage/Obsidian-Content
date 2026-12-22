@@ -116,6 +116,7 @@ PREFABS.Pic_natural_enclosure =
   file = "picture/gtd_pic_industrial_mine.wad",
   map = "MAP05",
 
+  theme = "!hell",
   prob = 50,
   group = "gtd_natural_enclosure",
 
@@ -139,4 +140,26 @@ PREFABS.Pic_natural_enclosure_B =
 {
   template = "Pic_natural_enclosure",
   map = "MAP06"
+}
+
+PREFABS.Pic_natural_enclosure_hell =
+{
+  template = "Pic_natural_enclosure",
+  map = "MAP05",
+
+  theme = "hell",
+
+  tex_SP_ROCK1 = "ROCKRED1",
+  flat_GRASS1 = "FLOOR6_1"
+}
+
+PREFABS.Pic_natural_enclosure_B_hell =
+{
+  template = "Pic_natural_enclosure",
+  map = "MAP06",
+
+  theme = "hell",
+
+  tex_SP_ROCK1 = "ROCKRED1",
+  flat_GRASS1 = "FLOOR6_1"
 }
