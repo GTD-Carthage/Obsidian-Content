@@ -3063,8 +3063,7 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
   local function group_ceilings(R)
     for _, A in pairs(R.areas) do
       if (A.mode == "floor")
-          or (A.chunk and A.chunk.kind == "stair" and not A.chunk.plain_ceiling == true)
-          or (A.is_porch or A.is_porch_neighbor)
+      or (R:get_env() == "outdoor" and (A.is_porch or A.is_porch_neighbor))
       then
         A:set_ceil_group(
         { id = alloc_id(LEVEL, "ceil_group") }
@@ -3081,22 +3080,6 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
     end
 
     for _, A in pairs(R.areas) do
-      -- handle stairs
-      if R:get_env() == "building" then
-        if A.neighbors then
-          for _,N in pairs(A.neighbors) do
-
-            if N.chunk and N.chunk.kind == "stair" and N.chunk.plain_ceiling == false then
-              if N.chunk.from_area == A and R.stair_ceil_mode == "use_dest" then
-                N:set_ceil_group(N.chunk.dest_area.ceil_group)
-              elseif N.chunk.dest_area == A and R.stair_ceil_mode == "use_from" then
-                N:set_ceil_group(N.chunk.from_area.ceil_group)
-              end
-            end
-          end
-        end
-      end
-
       -- record ceiling groups
       if A.ceil_group then
         table.add_unique(R.ceil_groups, A.ceil_group)
@@ -3674,7 +3657,7 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
       end
 
       if R.stair_ceil_mode == "use_dest" then
-        if R:get_env() == "buiding" then
+        if R:get_env() == "building" then
           A:set_ceil_group(destA.ceil_group)
         end
         A:set_ceil(destA.ceil_group.h)
