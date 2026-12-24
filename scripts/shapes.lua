@@ -9523,7 +9523,7 @@ GROW_SQUEEZE_CURVE_LIQUID_SIDE_ALT =
        ".A","A.",
     ".A",     "A.",
     "A~",     "~A",
-    "~.",     "~."
+    "~.",     ".~"
   }
 },
 
