@@ -1532,7 +1532,7 @@ OB_MODULES["otex_proc_module"] =
 
   port = "zdoom",
 
-  game = "doomish",
+  game = "doom2",
 
   hooks =
   {
