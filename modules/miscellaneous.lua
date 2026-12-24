@@ -538,15 +538,18 @@ OB_MODULES["misc"] =
     { name="doors",
     label=_("Doors"),
     tooltip = _("Control the number of doors."),
-    choices=STYLE_CHOICES, priority = 69, randomize_group="architecture", },
+    choices=STYLE_CHOICES, priority = 69, randomize_group="architecture"
+    },
     { name="squeezes",
     label=_("Squeezes"),
     tooltip = _("Control the number of connectors with tight, funneling layouts."),
-    choices=STYLE_CHOICES, priority = 69, randomize_group="architecture", },
+    choices=STYLE_CHOICES, priority = 68.5, randomize_group="architecture"
+    },
     { name="keys",
     label=_("Keyed Doors"),
     tooltip = _("Control the number of keyed doors."),
-    choices=STYLE_CHOICES, priority = 68, randomize_group="architecture", },
+    choices=STYLE_CHOICES, priority = 68, randomize_group="architecture"
+    },
     { name="trikeys",
     label=_("Triple-Keyed Doors"),
     choices=STYLE_CHOICES,

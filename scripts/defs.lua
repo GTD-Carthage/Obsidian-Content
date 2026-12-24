@@ -523,7 +523,9 @@ GLOBAL_STYLE_LIST =
 
   beams       = { none=10, few=10, some=20, heaps=5  },
   porches     = { none=0,  few=10, some=60, heaps=30 },
-  fences      = { none=10, few=20, some=30, heaps=15 }
+  fences      = { none=10, few=20, some=30, heaps=15 },
+
+  squeezes    = { none=60, few=25, some=10, heaps=5 },
   -- PLANNED or UNFINISHED stuff --
 
   --[[
