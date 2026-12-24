@@ -14,7 +14,6 @@ PREFABS.Item_gtd_gameshow_doors_1 =
   seed_w = 3,
   seed_h = 2,
 
-  over = 16,
   deep = 16,
 
   x_fit = "frame",

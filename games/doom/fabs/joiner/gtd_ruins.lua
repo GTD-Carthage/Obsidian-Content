@@ -4,6 +4,7 @@ PREFABS.Joiner_pillaged_shop =
   map    = "MAP01",
 
   prob   = 850,
+  style = "squeezes",
 
   theme  = "urban",
 
