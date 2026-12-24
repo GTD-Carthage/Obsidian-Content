@@ -66,6 +66,6 @@ PREFABS.Pic_medicine_waster =
   bound_z2 = 128,
 
   x_fit = "frame",
-  y_fit = "frame",
+  y_fit = "top",
   z_fit = {87,88}
 }
