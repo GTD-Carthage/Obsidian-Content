@@ -39,6 +39,7 @@ PREFABS.Wall_natural_enclosure =
   file = "wall/gtd_wall_industrial_mine.wad",
   map = "MAP05",
 
+  theme = "!hell",
   prob = 50,
   group = "gtd_natural_enclosure",
 
@@ -66,4 +67,36 @@ PREFABS.Wall_natural_enclosure_diag =
   map = "MAP07",
 
   where = "diagonal"
+}
+
+PREFABS.Wall_natural_enclosure_hell =
+{
+  template = "Wall_natural_enclosure",
+
+  theme = "hell",
+
+  tex_SP_ROCK1 = "ROCKRED1"
+}
+
+PREFABS.Wall_natural_enclosure_pillar_hell =
+{
+  template = "Wall_natural_enclosure",
+  map = "MAP06",
+
+  theme = "hell",
+  prob = 8,
+
+  tex_SP_ROCK1 = "ROCKRED1"
+}
+
+PREFABS.Wall_natural_enclosure_diag_hell =
+{
+  template = "Wall_natural_enclosure",
+  map = "MAP07",
+
+  theme = "hell",
+
+  where = "diagonal",
+
+  tex_SP_ROCK1 = "ROCKRED1"
 }
