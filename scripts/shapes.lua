@@ -17360,6 +17360,50 @@ GROW_3x_S_LIQUID =
   },
 },
 
+GROW_S_CHOPPED =
+{
+  prob = 20,
+  skip_prob = 75,
+
+  structure =
+  {
+    "x........","x/BBBBBBB",
+    "x........","xBBBBBBBB",
+    "x........","xBB<AA<11",
+    "x........","xBB<AA<11",
+    "1........","111111111",
+    "1........","11111111/"
+  },
+
+  diagonals =
+  {
+    ".B",
+    "1."
+  }
+},
+
+GROW_S_CHOPPED_V2 =
+{
+  prob = 20,
+  skip_prob = 75,
+
+  structure =
+  {
+    "x.........","x/B>DDDDDD",
+    "x.........","xBB>DDDDDD",
+    "x.......xx","xBBB<AAAxx",
+    "x.......xx","xBBB<AAAxx",
+    "1.......xx","11111>AAxx",
+    "1.......xx","11111>A/xx"
+  },
+
+  diagonals =
+  {
+    ".B",
+    "A."
+  }
+},
+
 GROW_3x_S_STAIRS =
 {
   prob = 20,
