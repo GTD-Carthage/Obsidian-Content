@@ -14,6 +14,14 @@
 
 MARINE_CLOSET_TUNE = {}
 
+local MARINE_CLOSET_STATE =
+{
+  has_closets = false,
+  closet_count = 0,
+  marines_per_closet = 0,
+  tech_level = 1,
+}
+
 MARINE_CLOSET_TUNE.TECH =
 {
   "vlow",    _("Very Low Tech"),
@@ -1423,14 +1431,28 @@ MARINE_CLOSET_OBIT =
 }
 
 function MARINE_CLOSET_TUNE.setup(self)
-  PARAM.marine_closets = 0
-  PARAM.marine_marines = 0
-  PARAM.marine_tech = 1
+  MARINE_CLOSET_STATE =
+  {
+    has_closets = false,
+    closet_count = 0,
+    marines_per_closet = 0,
+    tech_level = 1,
+  }
 
   module_param_up(self)
 end
 
 function MARINE_CLOSET_TUNE.calc_closets(self, LEVEL)
+   MARINE_CLOSET_STATE =
+  {
+    has_closets = false,
+    closet_count = 0,
+    marines_per_closet = 0,
+    tech_level = 1,
+  }
+
+  local state = MARINE_CLOSET_STATE
+
   LEVEL.required_prefab_groups = LEVEL.required_prefab_groups or {}
   table.insert(LEVEL.required_prefab_groups, "marine_closet")
 
@@ -1440,7 +1462,7 @@ function MARINE_CLOSET_TUNE.calc_closets(self, LEVEL)
     local rngmin
     local rngmax
 
-    PARAM.level_has_marine_closets = true
+    state.has_closets = true
 
     rngmin = math.min(PARAM.float_m_c_min,PARAM.float_m_c_max)
     rngmax = math.max(PARAM.float_m_c_min,PARAM.float_m_c_max)
@@ -1452,55 +1474,52 @@ function MARINE_CLOSET_TUNE.calc_closets(self, LEVEL)
     local ep_along_jitter = LEVEL.ep_along + rand.range(0.2, -0.2)
     
     if PARAM.m_c_type == "default" then
-      PARAM.marine_closets = rand.irange(rngmin,rngmax)
+      state.closet_count = rand.irange(rngmin,rngmax)
     elseif PARAM.m_c_type == "prog" or PARAM.m_c_type == "reg" then
-      PARAM.marine_closets = rngmin + math.round((rngmax - rngmin) * game_along_jitter)
+      state.closet_count = rngmin + math.round((rngmax - rngmin) * game_along_jitter)
     elseif PARAM.m_c_type == "epi" or PARAM.m_c_type == "epi2" then
-      PARAM.marine_closets = rngmax - math.round((rngmax - rngmin) * ep_along_jitter)
+      state.closet_count = rngmax - math.round((rngmax - rngmin) * ep_along_jitter)
     end
 
     rngmin = math.min(PARAM.float_m_c_m_min,PARAM.float_m_c_m_max)
     rngmax = math.max(PARAM.float_m_c_m_min,PARAM.float_m_c_m_max)
 
     if PARAM.m_c_m_type == "default" then
-      PARAM.marine_marines = rand.irange(rngmin,rngmax)
+      state.marines_per_closet = rand.irange(rngmin,rngmax)
     elseif PARAM.m_c_m_type == "prog" or PARAM.m_c_m_type == "reg" then
-      PARAM.marine_marines = rngmin + math.round((rngmax - rngmin) * game_along_jitter)
+      state.marines_per_closet = rngmin + math.round((rngmax - rngmin) * game_along_jitter)
     elseif PARAM.m_c_m_type == "epi" or PARAM.m_c_m_type == "epi2" then
-      PARAM.marine_marines = rngmin + math.round((rngmax - rngmin) * ep_along_jitter)
+      state.marines_per_closet = rngmin + math.round((rngmax - rngmin) * ep_along_jitter)
     end
 
     if PARAM.m_c_tech == "vlow" then
-      PARAM.marine_tech = 1
+      state.tech_level = 1
     elseif PARAM.m_c_tech == "low" then
-      PARAM.marine_tech = rand.irange(1,3)
+      state.tech_level = rand.irange(1,3)
     elseif PARAM.m_c_tech == "mid" then
-      PARAM.marine_tech = rand.irange(5,7)
+      state.tech_level = rand.irange(5,7)
     elseif PARAM.m_c_tech == "high" then
-      PARAM.marine_tech = rand.irange(8,9)
+      state.tech_level = rand.irange(8,9)
     elseif PARAM.m_c_tech == "rng" then
-      PARAM.marine_tech = 99
+      state.tech_level = 99
     elseif PARAM.m_c_tech == "bfg" then
-      PARAM.marine_tech = 66
+      state.tech_level = 66
     elseif PARAM.m_c_tech == "prog"
     or PARAM.m_c_tech == "prog_no_bfg"
     or PARAM.m_c_tech == "prog_no_bfg_no_pistol" then
       if LEVEL.game_along < 1.0 then
-        PARAM.marine_tech = math.ceil(LEVEL.game_along * 10)
+        state.tech_level = math.ceil(LEVEL.game_along * 10)
       else
-        PARAM.marine_tech = 10
+        state.tech_level = 10
       end
     end
-
-  else
-    PARAM.level_has_marine_closets = false
   end
 
   local info =
   {
     kind = "marine_closet",
     min_count = 1,
-    max_count = PARAM.marine_closets,
+    max_count = state.closet_count,
     min_prog = PARAM.float_m_c_level_min_pos,
     max_prog = PARAM.float_m_c_level_max_pos,
     level_prob = 100,
@@ -1528,7 +1547,7 @@ function MARINE_CLOSET_TUNE.calc_closets(self, LEVEL)
     info.not_secret = true
   end
 
-  if PARAM.level_has_marine_closets then
+  if state.has_closets then
     table.insert(LEVEL.secondary_importants, info)
   end
 end
@@ -1550,18 +1569,20 @@ function MARINE_CLOSET_TUNE.grab_type()
     tech_level[7] = { 31003, 31002, 31003, 31004, 31002, 31005, 31006, 31004, 31003, 31003, 31002, 31002, 31002 }
   end
 
-  return rand.pick(tech_level[PARAM.marine_tech])
+  return rand.pick(tech_level[MARINE_CLOSET_STATE.tech_level])
 end
 
 function MARINE_CLOSET_TUNE.process_prefab(self, fab)
-  if not PARAM.level_has_marine_closets
+  local state = MARINE_CLOSET_STATE
+
+  if not state.has_closets
   or fab.group ~= "marine_closet" then
     return
   end
 
   MARINE_CLOSET_TUNE.randomize_count()
 
-  local marines = PARAM.marine_marines
+  local marines = state.marines_per_closet
 
   for _,E in pairs(fab.entities) do
     if E.id == 8001 then
@@ -1577,6 +1598,22 @@ function MARINE_CLOSET_TUNE.process_prefab(self, fab)
   if marines > 0 then
     error("Failed to spawn marine in marine closet prefab.")
   end
+end
+
+function MARINE_CLOSET_TUNE.randomize_count()
+  if PARAM.m_c_m_type ~= "default" then return end
+
+  local rngmin = math.min(
+    PARAM.float_m_c_m_min,
+    PARAM.float_m_c_m_max
+  )
+
+  local rngmax = math.max(
+    PARAM.float_m_c_m_min,
+    PARAM.float_m_c_m_max
+  )
+
+  MARINE_CLOSET_STATE.marines_per_closet = rand.irange(rngmin, rngmax)
 end
 
 function MARINE_CLOSET_TUNE.all_done()
