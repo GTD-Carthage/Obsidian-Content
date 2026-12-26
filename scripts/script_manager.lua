@@ -393,8 +393,8 @@ end
 function ScriptMan_assemble_trnslate_lump()
   local trnslate_lines = ""
 
-  if PARAM.MARINETRNSLATE then
-    trnslate_lines = trnslate_lines .. PARAM.MARINETRNSLATE .. "\n"
+  if SCRIPTS.trnslate then
+    trnslate_lines = trnslate_lines .. SCRIPTS.trnslate .. "\n"
   end
 
   if trnslate_lines ~= "" then

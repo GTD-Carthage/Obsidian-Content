@@ -3663,9 +3663,13 @@ function Quest_trim_prefabs(LEVEL)
   -- not necessarily unused, but if the level has parks, this'll be
   -- required
   used_groups["natural_walls"] = 1
-  used_groups["marine_closet"] = 1
   used_groups["wall_stair_1"] = 1
   used_groups["wall_stair_2"] = 1
+
+  -- preserve prefab groups requested by modules
+  for _,group in pairs(LEVEL.required_prefab_groups or {}) do
+    used_groups[group] = 1
+  end
 
   -- just because we have outdoors style does not mean
   -- we actually have outdoor rooms

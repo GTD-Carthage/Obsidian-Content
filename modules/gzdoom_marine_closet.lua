@@ -1432,6 +1432,9 @@ function MARINE_CLOSET_TUNE.setup(self)
 end
 
 function MARINE_CLOSET_TUNE.calc_closets(self, LEVEL)
+  LEVEL.required_prefab_groups = LEVEL.required_prefab_groups or {}
+  table.insert(LEVEL.required_prefab_groups, "marine_closet")
+
   if rand.odds(PARAM.float_m_c_chance)
   and not LEVEL.prebuilt
   and not (PARAM.bool_m_c_boss == 0 and LEVEL.is_procedural_gotcha) then
@@ -1658,7 +1661,10 @@ else
     MARINE_CLOSET_TUNE.MAPINFO)
 
   if PARAM.m_c_color ~= "MarAI1" then
-    PARAM.MARINETRNSLATE = MARINE_CLOSET_TUNE.TRNSLATE
+    SCRIPTS.trnslate = ScriptMan_combine_script(
+      SCRIPTS.trnslate,
+      MARINE_CLOSET_TUNE.TRNSLATE
+    )
   end
 end
 
