@@ -1750,7 +1750,8 @@ DOOM.THEMES =
       gtd_window_half_chamfer_techy = 30,
       gtd_window_cubby_holes = 20,
       gtd_window_bunker_terrace = 20,
-      gtd_window_staggered_square = 10
+      gtd_window_staggered_square = 10,
+      gtd_window_llm_1 = 30
     },
 
     fence_groups =
@@ -2268,7 +2269,8 @@ DOOM.THEMES =
       gtd_window_half_chamfer_techy = 30,
       gtd_window_cubby_holes = 20,
       gtd_window_bunker_terrace = 35,
-      gtd_window_staggered_square = 20
+      gtd_window_staggered_square = 20,
+      gtd_window_llm_1 = 20
     },
 
     fence_groups =
@@ -2867,7 +2869,8 @@ DOOM.THEMES =
       gtd_window_low_gap_closed = 25,
       gtd_window_cubby_holes = 30,
       gtd_window_bunker_terrace = 45,
-      gtd_window_staggered_square = 25
+      gtd_window_staggered_square = 25,
+      gtd_window_llm_1 = 25
     },
 
     fence_groups =

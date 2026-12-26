@@ -203,10 +203,12 @@ function PREFAB_CONTROL.fine_tune_filters()
     gtd_wall_hell_engraving_3 = 8,
     gtd_wall_hell_engraving_top_band = 8,
 
-    gtd_wall_computers_in_catacombs = 8]]
+    gtd_wall_computers_in_catacombs = 8
     gtd_natural_enclosure = 8,
 
-    gtd_wall_medicine_waster = 12
+    gtd_wall_medicine_waster = 12]]
+
+    gtd_window_llm_1 = 6
   }
 
   local new_themes_multipliers =
@@ -254,8 +256,8 @@ function PREFAB_CONTROL.fine_tune_filters()
 
     tech_bumblebee = 16,]]
 
-    tech_grayTallHD = 192,
-    urban_grayTallHD = 192
+    tech_grayTallHD = 64,
+    urban_grayTallHD = 64
   }
 
   local themes =
@@ -281,6 +283,12 @@ function PREFAB_CONTROL.fine_tune_filters()
           GAME.THEMES[theme_name].wall_groups[WG] then
             GAME.THEMES[theme_name].wall_groups[WG] =
             GAME.THEMES[theme_name].wall_groups[WG] * mult
+          end
+
+          if GAME.THEMES[theme_name].window_groups and
+          GAME.THEMES[theme_name].window_groups[WG] then
+            GAME.THEMES[theme_name].window_groups[WG] =
+            GAME.THEMES[theme_name].window_groups[WG] * mult
           end
 
           if GAME.THEMES[theme_name].outdoor_wall_groups
