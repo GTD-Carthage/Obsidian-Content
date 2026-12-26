@@ -743,6 +743,7 @@ function Render_edge(LEVEL, E, SEEDS)
       def = PREFABS[rand.pick(THEME.generic_connectors.doors)]
     end
 
+    if not def then E.S.error = true end
     assert(def, "No " .. E.kind .. " found for " ..
     table.tostr(E,1) .. "\nin\n" .. (E.area.room.id or E.area.id))
 

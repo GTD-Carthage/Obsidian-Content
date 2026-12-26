@@ -74,6 +74,7 @@ PREFABS.Window_gtd_llm_contest_2_hell =
   map = "MAP02",
 
   rank = 3,
+  seed_w = 2,
   theme = "hell",
 
   tex_MIDSPACE = "MIDGRATE",
@@ -89,6 +90,7 @@ PREFABS.Window_gtd_llm_contest_3_hell =
   map = "MAP03",
 
   rank = 3,
+  seed_w = 3,
   theme = "hell",
 
   tex_MIDSPACE = "MIDGRATE",
@@ -109,6 +111,7 @@ PREFABS.Window_gtd_llm_contest_4_hell =
   map = "MAP04",
 
   rank = 3,
+  seed_W = 4,
   theme = "hell",
 
   tex_MIDSPACE = "MIDGRATE",
