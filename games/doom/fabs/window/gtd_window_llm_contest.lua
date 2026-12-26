@@ -58,6 +58,7 @@ PREFABS.Window_gtd_llm_contest_1_hell =
   template = "Window_gtd_llm_contest",
   map = "MAP01",
 
+  rank = 3,
   theme = "hell",
 
   tex_MIDSPACE = "MIDGRATE",
@@ -72,6 +73,7 @@ PREFABS.Window_gtd_llm_contest_2_hell =
   template = "Window_gtd_llm_contest",
   map = "MAP02",
 
+  rank = 3,
   theme = "hell",
 
   tex_MIDSPACE = "MIDGRATE",
@@ -86,6 +88,7 @@ PREFABS.Window_gtd_llm_contest_3_hell =
   template = "Window_gtd_llm_contest",
   map = "MAP03",
 
+  rank = 3,
   theme = "hell",
 
   tex_MIDSPACE = "MIDGRATE",
@@ -105,6 +108,7 @@ PREFABS.Window_gtd_llm_contest_4_hell =
   template = "Window_gtd_llm_contest",
   map = "MAP04",
 
+  rank = 3,
   theme = "hell",
 
   tex_MIDSPACE = "MIDGRATE",
@@ -124,6 +128,7 @@ PREFABS.Window_gtd_llm_contest_diag_hell =
   template = "Window_gtd_llm_contest",
   map = "MAP11",
 
+  rank = 3,
   theme = "hell",
   where = "diagonal",
 
