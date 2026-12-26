@@ -971,15 +971,10 @@ function Monster_fill_room(LEVEL, R, SEEDS)
 
     end
 
-    if PARAM.marine_gen and PARAM.level_has_marine_closets
-    and R.secondary_important and R.secondary_important.kind == "marine_closet" then
-      if PARAM.m_c_quantity == "more" then
-        qty = qty * 1.5
-      elseif PARAM.m_c_quantity == "lot" then
-        qty = qty * 2.0
-      elseif PARAM.m_c_quantity == "horde" then
-        qty = qty * 3.0
-      end
+    local secondary = R.secondary_important
+
+    if secondary and secondary.monster_quantity_factor then
+      qty = qty * secondary.monster_quantity_factor
     end
 
   --hallway edits Reisal
@@ -1264,14 +1259,10 @@ function Monster_fill_room(LEVEL, R, SEEDS)
 
     local factor = default_level(info)
 
-    if PARAM.marine_gen and PARAM.level_has_marine_closets and R.secondary_important and R.secondary_important.kind == "marine_closet" then
-      if PARAM.m_c_strength == "harder" then
-        return 1.3 ^ factor
-      elseif PARAM.m_c_strength == "tough" then
-        return 1.7 ^ factor
-      elseif PARAM.m_c_strength == "fierce" then
-        return 2.5 ^ factor
-      end
+    local secondary = R.secondary_important
+
+    if secondary and secondary.monster_strength_scale then
+      return secondary.monster_strength_scale ^ factor
     end
 
     local mon_strength = PARAM.float_strength

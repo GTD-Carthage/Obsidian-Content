@@ -1423,7 +1423,6 @@ MARINE_CLOSET_OBIT =
 }
 
 function MARINE_CLOSET_TUNE.setup(self)
-  PARAM.marine_gen = true
   PARAM.marine_closets = 0
   PARAM.marine_marines = 0
   PARAM.marine_tech = 1
@@ -1506,6 +1505,24 @@ function MARINE_CLOSET_TUNE.calc_closets(self, LEVEL)
     max_prog = PARAM.float_m_c_level_max_pos,
     level_prob = 100,
   }
+
+  -- monster quantity multiplier
+  if PARAM.m_c_quantity == "more" then
+    info.monster_quantity_factor = 1.5
+  elseif PARAM.m_c_quantity == "lot" then
+    info.monster_quantity_factor = 2.0
+  elseif PARAM.m_c_quantity == "horde" then
+    info.monster_quantity_factor = 3.0
+  end
+
+  -- monster strength modifier
+  if PARAM.m_c_strength == "harder" then
+    info.monster_strength_scale = 1.3
+  elseif PARAM.m_c_strength == "tough" then
+    info.monster_strength_scale = 1.7
+  elseif PARAM.m_c_strength == "fierce" then
+    info.monster_strength_scale = 2.5
+  end
 
   if PARAM.bool_m_c_in_secret then
     info.not_secret = true

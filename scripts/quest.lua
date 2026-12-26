@@ -2769,10 +2769,7 @@ function Quest_nice_items(LEVEL)
           end
         end
 
-        best_room.secondary_important =
-        {
-          kind = info.kind
-        }
+        best_room.secondary_important = table.copy(info)
 
         -- prevent picking the same room if there are
         -- still other rooms available
