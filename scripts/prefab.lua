@@ -2662,22 +2662,7 @@ function Fabricate(LEVEL, room, def, T, skins)
   end
 
   Fab_replacements (LEVEL, fab)
-
-  if PARAM.marine_gen and PARAM.level_has_marine_closets and fab.group == "marine_closet" then
-    MARINE_CLOSET_TUNE.randomize_count()
-    local marines = PARAM.marine_marines
-    for _,E in pairs(fab.entities) do
-      if E.id and E.id == 8001 then
-        if marines > 0 then
-          E.id = MARINE_CLOSET_TUNE.grab_type()
-          marines = marines - 1
-        else
-          E.id = 0
-       end
-      end
-    end
-    if marines > 0 then warning("Failed to spawn marine") end
-  end
+  ob_invoke_hook_with_table("prefab_fabricated", fab)
 
   fab.state = "skinned"
 

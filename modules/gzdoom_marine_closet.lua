@@ -1536,11 +1536,30 @@ function MARINE_CLOSET_TUNE.grab_type()
   return rand.pick(tech_level[PARAM.marine_tech])
 end
 
-function MARINE_CLOSET_TUNE.randomize_count()
-   if PARAM.m_c_m_type ~= "default" then return end
-   local rngmin = math.min(PARAM.float_m_c_m_min,PARAM.float_m_c_m_max)
-   local rngmax = math.max(PARAM.float_m_c_m_min,PARAM.float_m_c_m_max)
-   PARAM.marine_marines = rand.irange(rngmin,rngmax)
+function MARINE_CLOSET_TUNE.process_prefab(self, fab)
+  if not PARAM.level_has_marine_closets
+  or fab.group ~= "marine_closet" then
+    return
+  end
+
+  MARINE_CLOSET_TUNE.randomize_count()
+
+  local marines = PARAM.marine_marines
+
+  for _,E in pairs(fab.entities) do
+    if E.id == 8001 then
+      if marines > 0 then
+        E.id = MARINE_CLOSET_TUNE.grab_type()
+        marines = marines - 1
+      else
+        E.id = 0
+      end
+    end
+  end
+
+  if marines > 0 then
+    error("Failed to spawn marine in marine closet prefab.")
+  end
 end
 
 function MARINE_CLOSET_TUNE.all_done()
@@ -1685,6 +1704,7 @@ OB_MODULES["gzdoom_marine_closets"] =
   {
     setup = MARINE_CLOSET_TUNE.setup,
     begin_level = MARINE_CLOSET_TUNE.calc_closets,
+    prefab_fabricated = MARINE_CLOSET_TUNE.process_prefab,
     all_done = MARINE_CLOSET_TUNE.all_done
   },
 
