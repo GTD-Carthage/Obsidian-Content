@@ -19783,8 +19783,8 @@ GROW_ELEVATED_O_QUARTER =
   diagonals =
   {
     ".1",
-    "1A","AB",
-         "AB"
+    "1A","A.",
+         "A."
   },
 },
 
