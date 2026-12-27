@@ -944,9 +944,7 @@ function Layout_add_traps(LEVEL)
 
       local is_same = (info.room == R)
 
-      --default Oblige actions when Trap Styles isn't used.
-
-      if OB_CONFIG.trap_style == "default" or OB_CONFIG.trap_style == nil then
+      if OB_CONFIG.ambushes and OB_CONFIG.ambushes ~= "none" then
 
         if closet_dice(info.room, is_same) then
           closet_locs = locs_for_room(info.room, "closet")
@@ -972,7 +970,7 @@ function Layout_add_traps(LEVEL)
         teleports = 100
       }
 
-      if OB_CONFIG.trap_style ~= nil and OB_CONFIG.trap_style ~= "default" then
+      if OB_CONFIG.ambushes and OB_CONFIG.ambushes ~= "none" then
         if rand.odds(prob_tab[OB_CONFIG.trap_style]) then
           if teleport_dice(info.room, is_same) then
             telep_locs = locs_for_room(info.room, "teleport")
