@@ -246,7 +246,7 @@ OB_MODULES["ui_mons"] =
       choices=STYLE_CHOICES, randomize_group="monsters"
     },
     {
-      name="trap_style",
+      name="ambushes_style",
       label=_("Ambushes Style"),
       choices=UI_MONS.TRAP_STYLE,
       default="default",
@@ -255,7 +255,7 @@ OB_MODULES["ui_mons"] =
 
     },
     {
-      name="trap_qty",
+      name="ambushes_qty",
       label=_("Ambush Monsters"),
       choices=UI_MONS.CAGE_STRENGTH,
       default="default",

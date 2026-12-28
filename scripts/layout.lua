@@ -957,21 +957,21 @@ function Layout_add_traps(LEVEL)
 
 
       --selecting based on ratio
-
       local prob_tab =
       {
         closets = 0,
         ["90"] = 10,
         ["80"] = 20,
         ["60"] = 40,
+        defaults = 50
         ["40"] = 60,
         ["20"] = 80,
         ["10"] = 90,
-        teleports = 100
+        teleports = 100,
       }
 
       if OB_CONFIG.ambushes and OB_CONFIG.ambushes ~= "none" then
-        if rand.odds(prob_tab[OB_CONFIG.trap_style]) then
+        if rand.odds(prob_tab[OB_CONFIG.ambushes_style]) then
           if teleport_dice(info.room, is_same) then
             telep_locs = locs_for_room(info.room, "teleport")
           end

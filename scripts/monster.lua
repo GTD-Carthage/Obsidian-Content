@@ -2177,7 +2177,7 @@ gui.debugf("wants =\n%s\n\n", table.tostr(wants))
       elseif what == "cage" then
         choice = OB_CONFIG.cage_qty
       elseif what == "trap" then
-        choice = OB_CONFIG.trap_qty
+        choice = OB_CONFIG.ambushes_qty
       end
 
       if choice == "weaker" then
