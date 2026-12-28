@@ -963,11 +963,11 @@ function Layout_add_traps(LEVEL)
         ["90"] = 10,
         ["80"] = 20,
         ["60"] = 40,
-        defaults = 50
+        default = 50,
         ["40"] = 60,
         ["20"] = 80,
         ["10"] = 90,
-        teleports = 100,
+        teleports = 100
       }
 
       if OB_CONFIG.ambushes and OB_CONFIG.ambushes ~= "none" then
