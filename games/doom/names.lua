@@ -1835,7 +1835,7 @@ DOOM.NAMES =
         -- abandonment/disrepair/negligence
         Detested=5, Ruined=5, Barren=5, Feeble=3, Dilapidated=5,
         Flimsy=3, Corroded=5, Derelict=5, Frail=3, Crumbling=4,
-        Decrepid=3, Desolate=10, Forgotten=10, Rickety=5, Dusty=3,
+        Decrepit=3, Desolate=10, Forgotten=10, Rickety=5, Dusty=3,
         Decaying=3,
 
         -- holy
@@ -2835,7 +2835,7 @@ DOOM.NAMES =
         Timeworn=5,
 
         --+ state of repair/damage
-        Decrepid=20, Lost=10, Forgotten=10, Battered=5,
+        Decrepit=20, Lost=10, Forgotten=10, Battered=5,
         Ravished=10, Barren=20, Deadly=5, Rickety=5,
         Flooded=5, Bombarded=2, Corrosive=2, Unsteady=3,
         Ruined=3, Charred=10, Neglected=5, Decaying=5,
@@ -4642,7 +4642,7 @@ DOOM.NAMES =
         Blasted = 10,
         Bleak = 10,
         Broken = 10,
-        Decrepid = 10,
+        Decrepit = 10,
         Derelict = 10,
         Deserted = 10,
         Desolate = 10,
