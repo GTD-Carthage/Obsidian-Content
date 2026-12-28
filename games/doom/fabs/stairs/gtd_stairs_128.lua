@@ -3,8 +3,7 @@ PREFABS.Stairs_128 =
   file   = "stairs/gtd_stairs_128.wad",
   map    = "MAP01",
 
-  prob   = 25,
-  prob_skew = 5,
+  prob   = 15,
 
   style  = "steepness",
 

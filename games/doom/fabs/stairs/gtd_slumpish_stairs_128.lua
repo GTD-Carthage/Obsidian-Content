@@ -3,10 +3,9 @@ PREFABS.Lift_gtd_slumpish_128 =
   file = "stairs/gtd_slumpish_stairs_128.wad",
   map = "MAP01",
 
-  prob = 5,
-  prob_skew = 2.5,
+  prob = 10,
   style = "steepness",
-  
+
   port = "zdoom",
 
   where = "seeds",
@@ -37,7 +36,7 @@ PREFABS.Lift_gtd_slumpish_128_limit =
   template = "Lift_gtd_slumpish_128",
 
   port = "!zdoom",
-  
+
   line_261 = 0
 }
 
