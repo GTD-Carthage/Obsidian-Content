@@ -345,15 +345,11 @@ static void ShowVersion()
 
 void Determine_WorkingPath()
 {
-    const char *pref_dir = PHYSFS_getPrefDir("Obsidian Team", "Obsidian");
-
-    if (!pref_dir || !*pref_dir)
-    {
-        FatalError("Failed to determine user data directory:\n%s\n",
-                   PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
-    }
-
-    home_dir = pref_dir;
+#ifdef _WIN32
+    home_dir = PHYSFS_getBaseDir();
+#else
+    home_dir = PHYSFS_getPrefDir("Obsidian Team", "Obsidian");
+#endif
 }
 
 std::string Resolve_DefaultOutputPath()
@@ -382,19 +378,7 @@ static bool Verify_InstallDir(const std::string &path)
 
 void Determine_InstallDir()
 {
-    const char *base_dir = PHYSFS_getBaseDir();
-
-    if (base_dir && *base_dir)
-    {
-        install_dir = base_dir;
-    }
-
-    if (!Verify_InstallDir(install_dir))
-    {
-        FatalError("Unable to locate Obsidian installation directory.\n"
-                   "Expected to find scripts/obsidian.lua under:\n%s\n",
-                   install_dir.c_str());
-    }
+    install_dir = PHYSFS_getBaseDir();
 }
 
 void Determine_ConfigFile()
@@ -1235,9 +1219,8 @@ hardrestart:;
 
     Determine_WorkingPath();
     Determine_InstallDir();
-
+    Verify_InstallDir(install_dir);
     Trans_Init();
-
     Determine_ConfigFile();
     Determine_OptionsFile();
 #ifndef OBSIDIAN_CONSOLE_ONLY
@@ -1251,14 +1234,6 @@ hardrestart:;
     Options_ParseArguments();
 
     LogInit(logging_file);
-
-    if (!Verify_InstallDir(install_dir))
-    {
-        FatalError(
-            "Unable to locate Obsidian installation resources.\n"
-            "Expected scripts/obsidian.lua under:\n%s\n",
-            install_dir.c_str());
-    }
 
     if (argv::Find('p', "printref") >= 0)
     {
