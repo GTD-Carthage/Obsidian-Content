@@ -345,15 +345,7 @@ static void ShowVersion()
 
 void Determine_WorkingPath()
 {
-    const char *pref_dir = PHYSFS_getPrefDir("Obsidian Team", "Obsidian");
-
-    if (!pref_dir || !*pref_dir)
-    {
-        FatalError("Failed to determine user data directory:\n%s\n",
-                   PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
-    }
-
-    home_dir = pref_dir;
+    home_dir = PHYSFS_getBaseDir();
 }
 
 std::string Resolve_DefaultOutputPath()
@@ -382,19 +374,7 @@ static bool Verify_InstallDir(const std::string &path)
 
 void Determine_InstallDir()
 {
-    const char *base_dir = PHYSFS_getBaseDir();
-
-    if (base_dir && *base_dir)
-    {
-        install_dir = base_dir;
-    }
-
-    if (!Verify_InstallDir(install_dir))
-    {
-        FatalError("Unable to locate Obsidian installation directory.\n"
-                   "Expected to find scripts/obsidian.lua under:\n%s\n",
-                   install_dir.c_str());
-    }
+    install_dir = PHYSFS_getBaseDir();
 }
 
 void Determine_ConfigFile()
