@@ -2,7 +2,7 @@
 -- 4TAK arch 1 arch (generated component)
 --
 
-PREFABS.TAK4_Arch_Arch_1 =
+PREFABS.TAK4_Arch_1 =
 {
   file   = "door/4TAK_arch_1.map",
   

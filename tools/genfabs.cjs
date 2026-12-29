@@ -135,7 +135,7 @@ function doorFab(name, openW, openH, o = {}) {
   const { keyed = true, colors = false } = o
   const [boxes, dents] = edgeFrame(openW, openH, { panelTex: METAL, ...o })
   writeFab('door', name, boxes, [...dents, lightEnt((o.width || 128) / 2, 16, (o.ceilZ || 128) - 18)])
-  const T = title(name)
+  const T = title(name).replace(/^Door_/, '')
   let lua = `--\n-- 4TAK ${name.replace(/_/g, ' ')} door (generated component)\n--\n\n`
   lua += luaDef('TAK4_Door_' + T, [fFile('door', name), '',
     'prob   = 400,', '', 'where  = "edge",', 'kind   = "door",', '',
@@ -193,7 +193,7 @@ function archFab(name, openW, openH, o = {}) {
   }
   writeFab('door', name, boxes, [lightEnt(width / 2, 16, ceilZ - 18)])
   let lua = `--\n-- 4TAK ${name.replace(/_/g, ' ')} arch (generated component)\n--\n\n`
-  lua += luaDef('TAK4_Arch_' + title(name), [fFile('door', name), '',
+  lua += luaDef('TAK4_Arch_' + title(name).replace(/^Arch_/, ''), [fFile('door', name), '',
     'prob   = 400,', '', 'where  = "edge",', 'kind   = "arch",', '',
     `seed_w = ${seedW},`, '', 'deep = 16,', 'over = 16,', '',
     'x_fit  = "stretch",', '', 'bound_z1 = 0,', `bound_z2 = ${ceilZ},`])

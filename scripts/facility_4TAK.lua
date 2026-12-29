@@ -313,7 +313,14 @@ function TAK4_FACILITY.connect(LEVEL,SEEDS)
   if not best then gui.printf("4TAK bypass: kept original route\n") ; return end
   local C = Connect_directly(best,LEVEL,SEEDS)
   C.is_cycle, C.tak4_bypass, C.door_h = true,true,C.A1.floor_h
-  C.E1.prefab_def = assert(PREFABS.TAK4_Arch_1)
+  local arch_def = PREFABS.TAK4_Arch_1
+  if not arch_def or (arch_def.use_prob or 0) == 0 then
+    -- fallback: any enabled arch fab (name changed / checker-disabled)
+    for _, d in pairs(PREFABS) do
+      if d.kind == "arch" and (d.use_prob or 0) > 0 then arch_def = d ; break end
+    end
+  end
+  C.E1.prefab_def = assert(arch_def, "no enabled arch prefab for bypass")
   C.E1.wall_mat = Junction_calc_wall_tex(C.A1,C.A2)
   C.E2.wall_mat = Junction_calc_wall_tex(C.A2,C.A1)
   for _,edge in ipairs(best.path) do edge.tak4_loop = true end

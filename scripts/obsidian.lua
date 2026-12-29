@@ -639,7 +639,7 @@ function ob_set_mod_option(name, option, value)
   -- this can only happen while parsing the CONFIG.TXT file
   -- (containing some no-longer-used value).
   if not opt.valuator then
-    if not opt.avail_choices[value] then
+    if opt.avail_choices and not opt.avail_choices[value] then
       warning("invalid choice: %s (for option %s.%s)\n", value, name, option)
       return
     end
