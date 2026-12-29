@@ -520,6 +520,31 @@ FaceKey OutputFace(const csg_brush_c *B, const csg_property_set_c &face,
     {
         std::copy_n(uv->s, 4, axes.begin());
         std::copy_n(uv->t, 4, axes.begin() + 4);
+
+        // Offset-insensitive style matching for tiling textures:
+        // when both axes are unit axis-aligned, reduce UV offsets
+        // modulo the 128 texture period.  Boxes whose offsets differ
+        // by a whole period already tile identically, so merging
+        // them (emission reuses the first box's UVs) is invisible.
+        auto axis_aligned = [](float a, float b, float c) {
+            int n = 0;
+            for (float x : {a, b, c})
+            {
+                if (std::fabs(std::fabs(x) - 1.0f) < 1e-4f) n++;
+                else if (std::fabs(x) > 1e-4f) return false;
+            }
+            return n == 1;
+        };
+        if (axis_aligned(axes[0], axes[1], axes[2]) &&
+            axis_aligned(axes[4], axes[5], axes[6]))
+        {
+            auto mod128 = [](float v) {
+                float r = std::fmod(v, 128.0f);
+                return r < 0 ? r + 128.0f : r;
+            };
+            axes[3] = mod128(axes[3]);
+            axes[7] = mod128(axes[7]);
+        }
     }
     return {FaceTexture(face, fallback), contents, surf, value, uv != nullptr, axes};
 }
@@ -530,7 +555,55 @@ struct WorldBox
     size_t style;
     std::array<double, 3> lo, hi;
     bool changed = false;
+    bool liquid = false;
 };
+
+// Delete boxes strictly contained inside a solid box: every point of
+// the deleted brush is inside solid, so none of its faces can ever be
+// visible (fillers, nested caps, double slab layers).  Strict inset
+// keeps coplanar-face texture ownership unambiguous.
+size_t DeleteContained(std::vector<WorldBox> &boxes, std::vector<bool> &removed)
+{
+    const double eps = 0.01;
+    std::vector<bool> dead(boxes.size(), false);
+    size_t deleted = 0;
+
+    for (size_t i = 0; i < boxes.size(); ++i)
+    {
+        for (size_t j = 0; j < boxes.size(); ++j)
+        {
+            if (i == j || boxes[j].liquid) continue;
+            bool inside = true;
+            for (int k = 0; k < 3; ++k)
+            {
+                if (!(boxes[i].lo[k] > boxes[j].lo[k] + eps &&
+                      boxes[i].hi[k] < boxes[j].hi[k] - eps))
+                {
+                    inside = false;
+                    break;
+                }
+            }
+            if (inside)
+            {
+                dead[i] = true;
+                deleted++;
+                break;
+            }
+        }
+    }
+
+    if (!deleted) return 0;
+
+    std::vector<WorldBox> keep;
+    keep.reserve(boxes.size() - deleted);
+    for (size_t i = 0; i < boxes.size(); ++i)
+    {
+        if (dead[i]) removed[boxes[i].index] = true;
+        else keep.push_back(boxes[i]);
+    }
+    boxes.swap(keep);
+    return deleted;
+}
 
 // A union is a box only when both transverse spans match. Sweep all
 // three axes to a fixed point; a vertical join may enable a horizontal one.
@@ -594,10 +667,19 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
         key[5] = OutputFace(B, B->t.face, B->t.uv_mat, DEFAULT_FLOOR);
         const auto style = styles.emplace(key, styles.size()).first->second;
         if (style == style_keys.size()) style_keys.push_back(key);
-        boxes.push_back({i, style, {p[0].x,p[0].y,lo}, {p[2].x,p[2].y,hi}});
+        boxes.push_back({i, style, {p[0].x,p[0].y,lo}, {p[2].x,p[2].y,hi}, false,
+                         B->bkind == BKIND_Liquid});
     }
 
-    MergeBoxes(boxes, removed);
+    // Alternate merging and containment deletion to a fixpoint:
+    // deletion can unblock span matches, merging can expose nesting.
+    for (int round = 0; round < 4; ++round)
+    {
+        const size_t before = boxes.size();
+        MergeBoxes(boxes, removed);
+        DeleteContained(boxes, removed);
+        if (boxes.size() == before) break;
+    }
     std::vector<const WorldBox *> replacements(brushes.size());
     for (const auto &box : boxes)
         if (box.changed) replacements[box.index] = &box;
