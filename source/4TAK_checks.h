@@ -52,6 +52,7 @@ struct BuildChecks
         int depth = 0;
         long faces = 0, line_no = 0;
         bool density_reported = false;
+        std::map<std::string, int> texcounts;
         // Face planes (nx,ny,nz,d) of the brush being read; box corners
         // are recovered by intersecting plane triples (face points in
         // the file need not be box corners).
@@ -149,6 +150,7 @@ struct BuildChecks
                 else
                 {
                     ++faces;
+                    ++texcounts[tex];
                     // Match parse.js plane(): cross(p0-p1, p2-p1) gives
                     // outward normals for the writer's face winding.
                     const double e1x = ax - bx2, e1y = ay - by2, e1z = az - bz2;
@@ -464,6 +466,71 @@ struct BuildChecks
                      org[2] < mn[2] || org[2] > mx[2]))
                     Error(prefix + "rotating door origin outside its brushes");
             }
+        }
+        // --- Map quality metrics (informational; see tools/seed_sweep.ps1) ---
+        {
+            // sliver world brushes (any dimension under 4 units)
+            int slivers = 0;
+            for (const auto &bb : entities.front().brush_boxes)
+            {
+                const double dx = bb[3] - bb[0], dy = bb[4] - bb[1], dz = bb[5] - bb[2];
+                if (dx > 0 && dy > 0 && dz > 0 &&
+                    (dx < 4 || dy < 4 || dz < 4)) ++slivers;
+            }
+            // texture variety + dominant share
+            int dominant = 0;
+            for (const auto &kv : texcounts) dominant = std::max(dominant, kv.second);
+            const int domPct = faces > 0 ? (int)(100.0 * dominant / faces) : 0;
+            // lights: count and average intensity
+            int nlights = 0, lightSum = 0;
+            for (const auto &e : entities)
+                if (e.get("classname") == "light")
+                {
+                    ++nlights;
+                    lightSum += std::atoi(e.get("light").c_str());
+                }
+            const int avgLight = nlights ? lightSum / nlights : 0;
+            lines.push_back(prefix + "geometry: " + std::to_string(slivers) +
+                            " sliver brushes, " + std::to_string(texcounts.size()) +
+                            " textures (dominant " + std::to_string(domPct) + "%), " +
+                            std::to_string(nlights) + " lights avg " + std::to_string(avgLight));
+            lines.push_back(prefix + "machinery: trains=" + std::to_string(counts["func_train"]) +
+                            " conveyors=" + std::to_string(counts["func_conveyor"]) +
+                            " elevators=" + std::to_string(counts["trigger_elevator"]) +
+                            " doors=" + std::to_string(counts["func_door"] + counts["func_door_rotating"]) +
+                            " buttons=" + std::to_string(counts["func_button"] + counts["func_trainbutton"]) +
+                            " rotors=" + std::to_string(counts["func_rotating"] + counts["func_rotating_dh"]));
+            // Buried-entity audit: monster/item/key spots inside a
+            // world brush (placement should sit on a surface).
+            int buried = 0;
+            std::string first_buried;
+            for (const auto &e : entities)
+            {
+                const std::string c = e.get("classname");
+                if (c.rfind("monster_", 0) != 0 && c.rfind("item_", 0) != 0 &&
+                    c.rfind("key_", 0) != 0)
+                    continue;
+                double ox = 0, oy = 0, oz = 0;
+                {
+                    std::istringstream os(e.get("origin"));
+                    if (!(os >> ox >> oy >> oz)) continue;
+                }
+                for (const auto &bb : entities.front().brush_boxes)
+                {
+                    if (ox > bb[0] + 2 && ox < bb[3] - 2 &&
+                        oy > bb[1] + 2 && oy < bb[4] - 2 &&
+                        oz > bb[2] + 2 && oz < bb[5] - 2)
+                    {
+                        ++buried;
+                        if (first_buried.empty())
+                            first_buried = c + " at " + e.get("origin");
+                        break;
+                    }
+                }
+            }
+            if (buried)
+                Warn(prefix + std::to_string(buried) + " monster/item/key spots buried in world brushes (first: " +
+                     first_buried + ")");
         }
         std::string summary = prefix + std::to_string(counts["info_player_start"]) + " SP / " +
             std::to_string(counts["info_player_coop"]) + " co-op starts, " +

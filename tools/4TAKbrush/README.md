@@ -45,6 +45,15 @@ Start from a q2tool `.pts` leak path: probe the world brushes around
 each path point, then the entity brushes — a gap in either explains
 the leak route. Built during the 4TAK_01 pocket-leak hunt.
 
+### `topdown.js` — ASCII occupancy render
+
+`node tools/4TAKbrush/topdown.js <map> [cell] [z0] [z1]`
+
+Top-down grid of solid columns (optional z slice), with entities
+overlaid (`S` start, `E` exit, `K` key, `M` monster, `T` teleporter).
+Useful for eyeballing layout connectivity against a `.pts` leak path
+or a nav reachability failure.
+
 ### Rotating-brush checks (in the generator, no standalone script)
 
 `source/4TAK_checks.h` verifies every `func_rotating`: origin inside the

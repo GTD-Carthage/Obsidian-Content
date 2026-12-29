@@ -28,6 +28,8 @@ param(
     [int]$Stride = 7919,
     [int]$StartIndex = 1000,
     [switch]$Compile,
+    [switch]$Determinism,
+    [string]$FailDir = "",
     [string]$OutFile = ""
 )
 
@@ -119,19 +121,95 @@ try {
 
         $rerolls = ([regex]::Matches($logs, 'RETRYING MAP')).Count
         $metrics = ""
-        if ($logs -match '4TAK layout metrics: reachable=(\S+) bypass=(\d+) avoidable=([\d.]+)') {
-            $metrics = "reach=$($Matches[1]) bypass=$($Matches[2]) avoid=$($Matches[3])"
+        if ($logs -match '4TAK layout metrics: reachable=(\S+) bypass=(\d+) avoidable=([\d.]+) pathlen=(\d+) deadends=(\d+) loops=(\d+) blocked_doors=(\d+)') {
+            $metrics = "reach=$($Matches[1]) bypass=$($Matches[2]) avoid=$($Matches[3]) len=$($Matches[4]) dead=$($Matches[5]) loops=$($Matches[6]) blocked=$($Matches[7])"
+        }
+
+        # map hash (determinism check compares the first seed's rerun).
+        # Canonicalized over sorted lines: brush emission order varies
+        # run-to-run (Lua hash iteration), content must not.
+        $mapHash = ""
+        $mapFile = Get-ChildItem (Join-Path $Runner "leakcheck_build\maps\*.map") -ErrorAction SilentlyContinue |
+            Sort-Object Length -Descending | Select-Object -First 1
+        if ($mapFile) {
+            $sorted = (Get-Content $mapFile.FullName) | Sort-Object
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes($sorted -join "`n")
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            $mapHash = ([System.BitConverter]::ToString($sha.ComputeHash($bytes)) -replace '-','').Substring(0, 12)
+        }
+        if ($results.Count -eq 0) { $script:firstHash = $mapHash; $script:firstSeed = $seed }
+
+        # leak path summary from q2tool .pts (first -> last point)
+        $leakPts = ""
+        if ($class -eq "leak") {
+            $ptsFile = Get-ChildItem (Join-Path $Runner "leakcheck_build\maps\*.pts") -ErrorAction SilentlyContinue |
+                Sort-Object Length -Descending | Select-Object -First 1
+            if ($ptsFile) {
+                $pts = Get-Content $ptsFile.FullName | Where-Object { $_ -match '^-?[\d.]+\s' }
+                if ($pts.Count -ge 2) { $leakPts = "$($pts[0].Trim()) -> $($pts[-1].Trim()) ($($pts.Count) pts)" }
+                elseif ($pts.Count -eq 1) { $leakPts = $pts[0].Trim() }
+            }
+        }
+
+        # preserve failing artifacts for diagnosis
+        if ($class -ne "ok") {
+            $fd = if ($FailDir) { $FailDir } else { Join-Path $PSScriptRoot "sweep-failures" }
+            New-Item -ItemType Directory -Force $fd | Out-Null
+            Copy-Item $logsPath (Join-Path $fd "$seed.log") -Force -ErrorAction SilentlyContinue
+            Copy-Item (Join-Path $Runner "leakcheck.status.txt") (Join-Path $fd "$seed.status.txt") -Force -ErrorAction SilentlyContinue
+            if ($mapFile) { Copy-Item $mapFile.FullName (Join-Path $fd "$seed.map") -Force }
+            $ptsAll = Get-ChildItem (Join-Path $Runner "leakcheck_build\maps\*.pts") -ErrorAction SilentlyContinue
+            foreach ($pf in $ptsAll) { Copy-Item $pf.FullName (Join-Path $fd "$seed_$($pf.Name)") -Force }
         }
 
         $results += [pscustomobject]@{
             Seed = $seed; Phase = $phase; Errors = $errors; Class = $class
-            Rerolls = $rerolls; Elapsed = $elapsed; Metrics = $metrics
+            Rerolls = $rerolls; Elapsed = $elapsed; Metrics = $metrics; LeakPts = $leakPts
         }
-        Write-Host ("{0,-14} {1,-8} errors={2,-3} class={3,-10} rerolls={4} {5}" -f
-            $seed, $phase, $errors, $class, $rerolls, $metrics)
+        Write-Host ("{0,-14} {1,-8} errors={2,-3} class={3,-10} rerolls={4} {5} {6}" -f
+            $seed, $phase, $errors, $class, $rerolls, $metrics, $leakPts)
     }
 }
 finally {
+    [System.IO.File]::WriteAllBytes($obsidianLua, $origBytes)
+}
+
+if ($Determinism -and $Seeds.Count -gt 0) {
+    Write-Host ""
+    Write-Host "determinism check: rerunning $($Seeds[0]) ..."
+    $seed = $Seeds[0]
+    $script = $latin1.GetString($origBytes)
+    $lines = @($script -split "`r?`n")
+    while ($lines.Count -gt 0) {
+        $last = $lines[-1].Trim()
+        if ($last -match '^function ob_get_(random_words|password)\(\) return ' -or $last -eq "") {
+            $lines = $lines[0..($lines.Count - 2)]
+        } else { break }
+    }
+    $script = $lines -join "`r`n"
+    $script += "`r`nfunction ob_get_random_words() return '$seed' end`r`n"
+    $script += "function ob_get_password() return '$seed' end`r`n"
+    [System.IO.File]::WriteAllBytes($obsidianLua, $latin1.GetBytes($script))
+    Remove-Item (Join-Path $Runner "leakcheck.status.txt") -ErrorAction SilentlyContinue
+    $proc = Start-Process $exe -WorkingDirectory $Runner `
+        -ArgumentList '-b','leakcheck.pk3','-v' `
+        -RedirectStandardOutput (Join-Path $Runner "sweep-out.log") `
+        -RedirectStandardError (Join-Path $Runner "sweep-err.log") -PassThru
+    if (-not $proc.WaitForExit(300000)) { $proc.Kill(); $proc.WaitForExit() }
+    $mapFile2 = Get-ChildItem (Join-Path $Runner "leakcheck_build\maps\*.map") -ErrorAction SilentlyContinue |
+        Sort-Object Length -Descending | Select-Object -First 1
+    $hash2 = ""
+    if ($mapFile2) {
+        $sorted2 = (Get-Content $mapFile2.FullName) | Sort-Object
+        $bytes2 = [System.Text.Encoding]::UTF8.GetBytes($sorted2 -join "`n")
+        $sha2 = [System.Security.Cryptography.SHA256]::Create()
+        $hash2 = ([System.BitConverter]::ToString($sha2.ComputeHash($bytes2)) -replace '-','').Substring(0, 12)
+    }
+    if ($hash2 -eq $script:firstHash -and $hash2 -ne "") {
+        Write-Host "determinism: OK ($hash2)"
+    } else {
+        Write-Host "determinism: MISMATCH (first=$($script:firstHash) rerun=$hash2)"
+    }
     [System.IO.File]::WriteAllBytes($obsidianLua, $origBytes)
 }
 

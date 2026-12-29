@@ -3975,6 +3975,23 @@ function Quest_layout_metrics(LEVEL)
     return seen
   end
 
+  -- A doorway whose seed carries blocking chunk content (furniture
+  -- on the door seed) is passable in the graph but blocked in the
+  -- BSP; the C++ nav check then fails rooms the graph calls
+  -- reachable.  Treat such conns as blocked in progression checks.
+  local function door_blocked(C)
+    for _, E in ipairs({C.E1, C.E2}) do
+      local S = E and E.S
+      local Ch = S and S.chunk
+      if Ch and Ch.content and Ch.content ~= "NOTHING" then return true end
+    end
+    return false
+  end
+  m.blocked_doors = 0
+  for _, C in ipairs(LEVEL.conns or {}) do
+    if door_blocked(C) then m.blocked_doors = m.blocked_doors + 1 end
+  end
+
   -- layered progression reachability (same semantics as validate)
   local reach = {[start]=true}
   local keys, switches = {}, {}
@@ -4010,7 +4027,7 @@ function Quest_layout_metrics(LEVEL)
     end
     for _, C in ipairs(LEVEL.conns or {}) do
       local a, b = C.R1, C.R2
-      if a and b and (reach[a] ~= reach[b]) then
+      if a and b and (reach[a] ~= reach[b]) and not door_blocked(C) then
         local pass = true
         if C.lock then
           for _, G in ipairs(C.lock.goals or {}) do
@@ -4080,6 +4097,28 @@ function Quest_layout_metrics(LEVEL)
   end
   m.avoidable = tot > 0 and (1 - path_weight / tot) or 0
   m.pathlen = dist[finish] and (dist[finish] + 1) or 0
+
+  -- dead ends and loopiness of the room graph (secrets excluded):
+  -- cyclomatic number E - V + 1 (assumes one component)
+  local verts, edges = 0, 0
+  m.deadends = 0
+  for _, R in ipairs(LEVEL.rooms) do
+    if not R.is_secret then
+      verts = verts + 1
+      local deg = 0
+      for _, C in ipairs(R.conns or {}) do
+        if not C.is_secret then deg = deg + 1 end
+      end
+      if deg <= 1 and R ~= finish then m.deadends = m.deadends + 1 end
+    end
+  end
+  for _, C in ipairs(LEVEL.conns or {}) do
+    if not C.is_secret and C.R1 and C.R2 and
+       not C.R1.is_secret and not C.R2.is_secret then
+      edges = edges + 1
+    end
+  end
+  m.loops = edges - verts + 1
 
   if not m.reachable then table.insert(m.reasons, "exit unreachable") end
   if m.bypass > 0 then

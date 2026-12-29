@@ -2687,8 +2687,9 @@ function Level_build_it(LEVEL, SEEDS)
     if not LEVEL.is_procedural_gotcha then
       local lm = Quest_layout_metrics(LEVEL)
       LEVEL.tak4_layout_metrics = lm
-      gui.printf("4TAK layout metrics: reachable=%s bypass=%d avoidable=%.2f pathlen=%d\n",
-        tostring(lm.reachable), lm.bypass, lm.avoidable, lm.pathlen or 0)
+      gui.printf("4TAK layout metrics: reachable=%s bypass=%d avoidable=%.2f pathlen=%d deadends=%d loops=%d blocked_doors=%d\n",
+        tostring(lm.reachable), lm.bypass, lm.avoidable, lm.pathlen or 0,
+        lm.deadends or 0, lm.loops or 0, lm.blocked_doors or 0)
       if not lm.ok then
         LEVEL.is_dead = true
         LEVEL.dead_reason = "layout metrics: " .. table.concat(lm.reasons, "; ") .. "\n"

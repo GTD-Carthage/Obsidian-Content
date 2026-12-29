@@ -56,3 +56,6 @@ CMakeUserPresets.json
 # Locally built headless copy (build-console/ is the canonical output)
 /obsidian-headless.exe
 
+
+# Seed sweep failure artifacts
+tools/sweep-failures/
