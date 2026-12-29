@@ -22502,7 +22502,7 @@ GROW_MULTI_AREA_MANSION_STAIRS_CAGE_SPLIT =
 
   structure =
   {
-    "........","/B<AA>BB",
+    "........","/B<AA>B%",
     "........","BB<AA>BB",
     "........","BBCAACBB",
     "........","vvCAACvv",
@@ -22515,10 +22515,11 @@ GROW_MULTI_AREA_MANSION_STAIRS_CAGE_SPLIT =
 
   diagonals =
   {
-    ".A","A.",
+    ".B","B.",
     ".1","1."
   }
 },
+
 GROW_MULTI_AREA_MANSION_TIERS_TRIPLE =
 {
   prob = 20,
@@ -22543,7 +22544,7 @@ GROW_MULTI_AREA_MANSION_TIERS_TRIPLE =
   },
 },
 
-GROW_MULTI_AREA_RAMP_ARTS =
+GROW_MULTI_AREA_RAMPARTS =
 {
   prob = 10,
   skip_prob = 65,
