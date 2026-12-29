@@ -90,5 +90,5 @@ PREFABS.TAK4_Joiner_Door_AllKeys =
   prob = 500,
   key = "k_ALL",
   seed_w = 2,
-  seed_h = 3,
+  seed_h = 1,
 }

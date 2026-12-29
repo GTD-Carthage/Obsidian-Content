@@ -360,13 +360,28 @@ function NavTAK4_build(LEVEL)
             max_dz = MAX_STAIR_STEP
           end
 
+          -- a doorway junction between the areas: its panel blocks
+          -- traces while closed, but the door opens in play, so
+          -- link across it without a trace (same-room only here,
+          -- so no lock is bypassed; cross-room doors use anchors)
+          local through_door = false
+
           for _, id in ipairs(ids) do
             for _, other in ipairs(others) do
               if nodes[other].room == nodes[id].room then
                 local dz = math.abs(nodes[id].z - nodes[other].z)
 
-                if dz <= max_dz and link_ok(id, other) then
-                  add_link_once(id, other, link_type(dz), 0)
+                if dz <= max_dz then
+                  if link_ok(id, other) then
+                    add_link_once(id, other, link_type(dz), 0)
+                  elseif dz <= 64 and nodes[id].area and nodes[other].area
+                  and nodes[id].area ~= nodes[other].area then
+                    local junc = Junction_lookup(LEVEL, nodes[id].area, nodes[other].area)
+                    if junc and ((junc.E1 and junc.E1.kind == "doorway")
+                                 or (junc.E2 and junc.E2.kind == "doorway")) then
+                      add_link_once(id, other, link_type(dz), 0)
+                    end
+                  end
                 end
               end
             end

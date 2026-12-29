@@ -368,17 +368,18 @@ joinerFab('low', 256, 128, { axis: 'y', jamb: 32, ceilZ: 144, shape: 'I' })
 // triple-key corridor: three func_door panels in series, each
 // 192 wide x 128 high (the k_ALL lock gates on all three keys)
 function tripleDoorFab() {
-  const W = 256, D = 384, openH = 128, ceilZ = 144
+  // authored 1 seed deep; y_fit stretches panels apart for deeper chunks
+  const W = 256, D = 128, openH = 128, ceilZ = 144
   const boxes = [slabFloor(W, D), slabCeil(W, D, ceilZ)]
   boxes.push([0, 0, 0, 32, D, ceilZ, METAL])
   boxes.push([W - 32, 0, 0, W, D, ceilZ, METAL])
   boxes.push([32, 0, openH, W - 32, D, ceilZ, METAL])
   const ents = []
-  for (const cy of [64, 192, 320]) {
+  for (const cy of [21, 64, 107]) {
     ents.push(ent('func_door', [['angle', '-1'], ['speed', '200'], ['wait', '-1']],
                   [[32, cy - 4, 0, W - 32, cy + 4, openH, METAL21]]))
   }
-  ents.push(lightEnt(W / 2, 64, openH - 18), lightEnt(W / 2, 320, openH - 18))
+  ents.push(lightEnt(W / 2, 32, openH - 18), lightEnt(W / 2, 96, openH - 18))
   writeFab('joiner', 'triple_door', boxes, ents)
 }
 tripleDoorFab()
