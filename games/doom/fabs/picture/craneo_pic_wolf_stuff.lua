@@ -1,23 +1,19 @@
---
--- Waterfall for caves
---
-
 PREFABS.Picture_wolf_1 =
 {
-  file   = "decor/craneo_pic_wolf_stuff.wad",
+  file   = "picture/craneo_pic_wolf_stuff.wad",
   map    = "MAP01",
 
-  prob   = 5000,
+  prob   = 50000,
   env    = "building",
 
- secret_level_only = true,
+  secret_level_only = true,
 
   where  = "seeds",
 
   seed_w = 2,
   seed_h = 1,
 
-  over = 16,
+  deep = 16,
 
   x_fit = "frame",
   y_fit = "top",
