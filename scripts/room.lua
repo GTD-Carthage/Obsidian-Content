@@ -729,6 +729,59 @@ function Room_reckon_door_tex(LEVEL)
   end
 end
 
+-- A connection is secondary (non-critical) when removing it does
+-- not disconnect its two rooms: loops, dead-end branches and
+-- secret connections.  Bridge connections in the room graph are
+-- critical.  Used to gate 96-unit low-ceiling fabs (allow_low).
+function TAK4_conn_is_secondary(LEVEL, C)
+  if not C or not C.R1 or not C.R2 then return true end
+  if C.is_secret then return true end
+
+  if LEVEL._tak4_sec_cache then
+    local v = LEVEL._tak4_sec_cache[C]
+    if v ~= nil then return v end
+  else
+    LEVEL._tak4_sec_cache = {}
+  end
+
+  local adj = {}
+  for _, CC in pairs(LEVEL.conns or {}) do
+    if CC.R1 and CC.R2 and CC ~= C then
+      adj[CC.R1] = adj[CC.R1] or {}
+      adj[CC.R2] = adj[CC.R2] or {}
+      table.insert(adj[CC.R1], CC.R2)
+      table.insert(adj[CC.R2], CC.R1)
+    end
+  end
+
+  local seen = { [C.R1] = true }
+  local queue = { C.R1 }
+  local head = 1
+  while head <= #queue do
+    local R = queue[head]; head = head + 1
+    for _, N in ipairs(adj[R] or {}) do
+      if not seen[N] then
+        seen[N] = true
+        table.insert(queue, N)
+      end
+    end
+  end
+
+  local sec = seen[C.R2] == true
+  LEVEL._tak4_sec_cache[C] = sec
+  return sec
+end
+
+function TAK4_room_is_secondary(LEVEL, R)
+  -- a hallway room is secondary only if every connection touching
+  -- it is secondary (the whole hallway is an optional detour)
+  if not R then return true end
+  for _, C in pairs(R.conns or {}) do
+    if not TAK4_conn_is_secondary(LEVEL, C) then return false end
+  end
+  return true
+end
+
 function Room_pick_joiner_prefab(LEVEL, C, chunk)
   -- Note: this also used for hallway terminators
 
@@ -739,6 +792,7 @@ function Room_pick_joiner_prefab(LEVEL, C, chunk)
 
   reqs.kind     = C.kind
   reqs.shape    = assert(chunk.shape)
+  reqs.secondary = chunk.is_secret or TAK4_conn_is_secondary(LEVEL, C)
 
   if C.kind == "joiner" then
     local A1      = chunk.from_area
@@ -868,6 +922,7 @@ function Room_pick_edge_prefab(LEVEL, C)
 
   reqs.env      = R1:get_env()
   reqs.neighbor = R2:get_env()
+  reqs.secondary = C.is_secret or TAK4_conn_is_secondary(LEVEL, C)
 
 
   -- locked door?
@@ -2672,6 +2727,7 @@ function Room_prepare_hallways(LEVEL)
     reqs.kind        = "hall"
     reqs.shape       = chunk.shape
     reqs.group       = assert(chunk.area.room.hall_group)
+    reqs.secondary   = chunk.is_secret or TAK4_room_is_secondary(LEVEL, chunk.area.room)
 
     local def        = Fab_pick(LEVEL, reqs)
 
@@ -3426,7 +3482,7 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
           add_h = math.min(add_h, LEVEL.room_height_limit)
         end
 
-        A.ceil_h   = math.clamp(N2.floor_h + 96,
+        A.ceil_h   = math.clamp(N2.floor_h + (GAME.format == "4TAK" and 144 or 96),
           N2.ceil_h + add_h,
           EXTREME_H)
         A:set_ceil_mat(N2.ceil_mat)
@@ -3549,7 +3605,7 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
     -- set ceiling for cage (basically if indoors)
     if N.ceil_h then
       A:set_ceil(
-        math.max(A.floor_h + A.room.scenic_fences.rail_h, A.floor_h + 96, N.ceil_h)
+        math.max(A.floor_h + A.room.scenic_fences.rail_h, A.floor_h + (GAME.format == "4TAK" and 144 or 96), N.ceil_h)
       )
     end
 
@@ -3577,7 +3633,7 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
 
         if not R.is_outdoor then
           A:set_ceil(
-            math.max(A.floor_h + A.room.scenic_fences.rail_h, A.floor_h + 96)
+            math.max(A.floor_h + A.room.scenic_fences.rail_h, A.floor_h + (GAME.format == "4TAK" and 144 or 96))
           )
         end
       end
@@ -3660,7 +3716,7 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
 
       local higherA = A.chunk:higher_stair_floor()
       if higherA.ceil_h - higherA.floor_h < 96 then
-        A:set_ceil(destA.floor_h + 96)
+        A:set_ceil(destA.floor_h + (GAME.format == "4TAK" and 144 or 96))
       end
 
       if destA:is_open_to_sky() and fromA:is_closed_to_sky() then
@@ -3912,6 +3968,18 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
       add_h = math.min(add_h, LEVEL.room_height_limit)
     end
 
+    -- 4TAK: 128 minimum clear height everywhere; typical clear is
+    -- 144 (192 floor-to-floor pitch less the 48-unit slab).  Keep
+    -- floor-to-floor pitches on 64-unit increments: clear heights
+    -- are 144 + k*64 (pitch = clear + 48 slab = 192 + k*64).
+    if GAME.format == "4TAK" then
+      add_h = 144 + 64 * math.ceil(math.max(0, add_h - 144) / 64)
+      if LEVEL.room_height_limit and LEVEL.room_height_limit >= 144 then
+        add_h = math.min(add_h, LEVEL.room_height_limit)
+      end
+      if add_h < 144 then add_h = 144 end
+    end
+
     group.h = group.max_floor_h + add_h
   end
 
@@ -4017,8 +4085,9 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
         A.floor_h = (N.floor_h or N.chunk.floor_h) + 24
 
         local h_diff = A.ceil_h - A.floor_h
-        if h_diff < 72 then
-          A:set_ceil(A.floor_h + 72)
+        local min_h = (GAME.format == "4TAK") and 144 or 72
+        if h_diff < min_h then
+          A:set_ceil(A.floor_h + min_h)
         end
         A.cage_mode = "fancy"
       end
@@ -4352,6 +4421,124 @@ function Room_set_sky_heights(LEVEL)
     end
   end
 
+  -- 4TAK sky regions: connected open-to-sky areas share one logical
+  -- plane (like a mapper's yard sector), instead of the zone-wide
+  -- plane above.  Plane = max(highest floor + 192 jump allowance,
+  -- highest adjacent closed ceiling + 16), quantized to 64.  Zone
+  -- sky_h is resynced to the max region plane touching the zone for
+  -- legacy callers (Fab_render_sky, chunk fallbacks).  Other games
+  -- keep the zone behaviour above unchanged.
+  if GAME.format == "4TAK" then
+    local function region_open(A)
+      return A.floor_h and A:is_open_to_sky() and A.mode ~= "scenic"
+    end
+
+    local seen = {}
+    local regions = {}
+    local waste = 0
+    local gables = 0
+
+    for _, A in pairs(LEVEL.areas) do
+      if region_open(A) and not seen[A] then
+        local reg = { areas = {}, plane = nil }
+        local queue = { A }
+        seen[A] = true
+        local maxfloor = A.max_floor_h or A.floor_h
+        local adjceil = nil
+
+        for head = 1, #queue do
+          local B = queue[head]
+          table.insert(reg.areas, B)
+          maxfloor = math.max(maxfloor, B.max_floor_h or B.floor_h or 0)
+
+          for _, N in pairs(B.neighbors or {}) do
+            if region_open(N) then
+              if not seen[N] then
+                seen[N] = true
+                table.insert(queue, N)
+              end
+            elseif N.ceil_h then
+              adjceil = math.max(adjceil or N.ceil_h, N.ceil_h)
+            end
+          end
+        end
+
+        local plane = math.max(maxfloor + 192, (adjceil or maxfloor) + 16)
+        plane = math.ceil(plane / 64) * 64
+        reg.plane = plane
+        table.insert(regions, reg)
+
+        for _, B in ipairs(reg.areas) do
+          B:set_ceil(plane)
+          B:set_ceil_mat("_SKY")
+          B._tak4_sky_region = reg
+          waste = waste + math.max(0, plane - maxfloor) * #(B.seeds or {})
+        end
+      end
+    end
+
+    -- scenic areas visible from a region inherit its plane; other
+    -- scenic areas keep their existing (solid) ceilings
+    local unseen_scenic_seeds = 0
+    for _, A in pairs(LEVEL.areas) do
+      if A.mode == "scenic" and A.floor_h then
+        local reg = nil
+        for _, N in pairs(A.neighbors or {}) do
+          if N._tak4_sky_region then reg = N._tak4_sky_region ; break end
+        end
+        if reg then
+          A:set_ceil(reg.plane)
+          A:set_ceil_mat("_SKY")
+          A._tak4_sky_region = reg
+        else
+          unseen_scenic_seeds = unseen_scenic_seeds + #(A.seeds or {})
+        end
+      end
+    end
+
+    -- cap closed neighbours below their region plane, count gables
+    for _, A in pairs(LEVEL.areas) do
+      if A.floor_h and A.ceil_h and A:is_closed_to_sky() then
+        local adjplane = nil
+        for _, N in pairs(A.neighbors or {}) do
+          if N._tak4_sky_region then
+            local p = N._tak4_sky_region.plane
+            adjplane = adjplane and math.min(adjplane, p) or p
+          end
+        end
+        if adjplane then
+          if A.ceil_h < adjplane - 16 then gables = gables + 1 end
+          if A.ceil_h > adjplane - 16 then
+            A:set_ceil(adjplane - 16)
+          end
+        end
+      end
+    end
+
+    -- resync zone planes as max region plane touching the zone
+    for _, Z in pairs(LEVEL.zones or {}) do
+      local zp = nil
+      for _, A in pairs(LEVEL.areas) do
+        if A.zone == Z and A._tak4_sky_region then
+          zp = math.max(zp or 0, A._tak4_sky_region.plane)
+        end
+      end
+      if zp then Z.sky_h = zp end
+    end
+
+    if #regions > 0 then
+      local pmin, pmax = nil, nil
+      for _, reg in ipairs(regions) do
+        pmin = math.min(pmin or reg.plane, reg.plane)
+        pmax = math.max(pmax or reg.plane, reg.plane)
+      end
+      LEVEL._tak4_sky_diag = string.format(
+        " | skydiag regions=%d planes=%s..%s waste=%d unseen_scenic_seeds=%d gables=%d",
+        #regions, tostring(pmin), tostring(pmax), waste,
+        unseen_scenic_seeds, gables)
+    end
+  end
+
   -- handle locked and secret fences
   for _, R in pairs(LEVEL.rooms) do
     for _, E in pairs(R.locked_fences) do
@@ -4476,7 +4663,7 @@ function Room_cleanup_stairs_to_nowhere(LEVEL, R)
 
         N.floor_h = best_LN.floor_h - 16
 
-        N:set_ceil(best_LN.ceil_h or best_LN.floor_h + 96)
+        N:set_ceil(best_LN.ceil_h or best_LN.floor_h + (GAME.format == "4TAK" and 144 or 96))
       end
     end
   end

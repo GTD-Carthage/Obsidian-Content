@@ -277,6 +277,10 @@ function Connect_directly(P, LEVEL, SEEDS)
 
   -- error check from MSSP
   if C.A1.room ~= C.R1 or C.A2.room ~= C.R2 then
+    gui.printf("Invalid connection: R1=%s R2=%s A1room=%s A2room=%s E1=%s dir=%s long=%s E2=%s\n",
+      C.R1 and C.R1.id, C.R2 and C.R2.id,
+      C.A1.room and C.A1.room.id, C.A2.room and C.A2.room.id,
+      E1.S and E1.S.name, E1.dir, E1.long, E2.S and E2.S.name)
     gui.printf("Invalid connection between " .. "\n")
     if C.R1 then gui.printf(table.tostr(C.R1)) end
     if C.R2 then gui.printf(table.tostr(C.R2)) end

@@ -664,6 +664,11 @@ function NavTAK4_build(LEVEL)
   -- node gaps > max_dist between clusters of one room (the conn
   -- anchor then reaches only its own cluster).  Repeatedly link
   -- the closest trace-valid pair across components of each room.
+  -- Run again after mezzanine nodes are added: a stair foot linked
+  -- to an island cluster must be re-bridged to the main graph.
+  local nav_diag = { frag = 0, topfail = 0, botfail = 0 }
+
+  local function bridge_room_fragments()
   for _, R in pairs(LEVEL.rooms) do
     local rnodes = nodes_by_room[R] or {}
 
@@ -687,13 +692,18 @@ function NavTAK4_build(LEVEL)
           for _, b in ipairs(rnodes) do
             if comp[a] ~= comp[b] then
               local A, B = nodes[a], nodes[b]
-              pairs_list[#pairs_list + 1] = {(A.x - B.x) ^ 2 + (A.y - B.y) ^ 2, a, b}
+
+              -- mezzanine ring nodes must connect via the stairs,
+              -- never directly across the slab edge
+              if not ((A.ring or B.ring) and A.ring ~= B.ring) then
+                pairs_list[#pairs_list + 1] = {(A.x - B.x) ^ 2 + (A.y - B.y) ^ 2, a, b}
+              end
             end
           end
         end
         table.sort(pairs_list, function(p, q) return p[1] < q[1] end)
         local linked = false
-        for i = 1, math.min(8, #pairs_list) do
+        for i = 1, math.min(24, #pairs_list) do
           local _, ba, bb = pairs_list[i][1], pairs_list[i][2], pairs_list[i][3]
           local dz = math.abs(nodes[ba].z - nodes[bb].z)
           if dz <= 256 and link_ok(ba, bb) then
@@ -702,10 +712,16 @@ function NavTAK4_build(LEVEL)
             break
           end
         end
-        if not linked then break end
+        if not linked then
+          nav_diag.frag = nav_diag.frag + 1
+          break
+        end
       end
     end
   end
+  end
+
+  bridge_room_fragments()
 
   ----------------------------------------------------------------
   -- mezzanine upper floors (4TAK two-level rooms)
@@ -867,11 +883,18 @@ function NavTAK4_build(LEVEL)
 
         table.sort(cands, function (P, Q) return P.d2 < Q.d2 end)
 
+        local linked_top = false
         for _, C in ipairs(cands) do
           if link_ok(top, C.id) then
             add_link(top, C.id, LINK_WALK, 0)
+            linked_top = true
             break
           end
+        end
+        if not linked_top then
+          nav_diag.topfail = nav_diag.topfail + 1
+          gui.printf("NAV: mezzanine %s stair dir=%d top step at %.0f,%.0f,%.0f found no walkable ring link (%d candidates)\n",
+            tostring(MEZ.name), dir, N.x, N.y, N.z, #cands)
         end
       end
 
@@ -905,10 +928,12 @@ function NavTAK4_build(LEVEL)
         end)
 
         local used_comp = {}
+        local linked_bottom = false
 
         for _, C in ipairs(candidates) do
           if not used_comp[C.comp] and link_ok(bottom, C.id) then
             used_comp[C.comp] = true
+            linked_bottom = true
             add_link(bottom, C.id, link_type(C.dz), 0)
 
 
@@ -916,6 +941,11 @@ function NavTAK4_build(LEVEL)
           end
         end
 
+        if not linked_bottom then
+          nav_diag.botfail = nav_diag.botfail + 1
+          gui.printf("NAV: mezzanine %s stair dir=%d bottom step at %.0f,%.0f,%.0f found no walkable lower link (%d candidates)\n",
+            tostring(MEZ.name), dir, N.x, N.y, N.z, #candidates)
+        end
       end
 
       gui.printf("NAV: mezzanine %s: %d upper nodes, %d steps dir=%d\n",
@@ -923,6 +953,10 @@ function NavTAK4_build(LEVEL)
       end
     end
   end
+
+  -- mezzanine stair feet may have linked to island clusters;
+  -- re-bridge room fragments now that stair nodes exist
+  bridge_room_fragments()
 
   local num_nodes = 0
   for _ in pairs(nodes) do num_nodes = num_nodes + 1 end
@@ -1263,13 +1297,38 @@ function NavTAK4_build(LEVEL)
       gui.printf("NAV: WARNING: %d mezzanine upper nodes unreachable\n", total - final)
     end
   end
+  -- clearance/bridging audit diagnostics (only emitted on problems)
+  do
+    local allcomp = components_of()
+    local roomcomps = {}
+    for id, N in pairs(nodes) do
+      if N.room then
+        roomcomps[N.room] = roomcomps[N.room] or {}
+        roomcomps[N.room][allcomp[id]] = true
+      end
+    end
+    local fragrooms = 0
+    for _, set in pairs(roomcomps) do
+      local n = 0
+      for _ in pairs(set) do n = n + 1 end
+      if n > 1 then fragrooms = fragrooms + 1 end
+    end
+    if fragrooms > 0 or nav_diag.topfail > 0 or nav_diag.botfail > 0
+    or nav_diag.frag > 0 or (LEVEL._tak4_low_count or 0) > 0 then
+      LEVEL._tak4_navdiag = string.format(
+        " | navdiag fragrooms=%d fragfail=%d mezz_topfail=%d mezz_botfail=%d lowfabs=%d",
+        fragrooms, nav_diag.frag, nav_diag.topfail, nav_diag.botfail,
+        LEVEL._tak4_low_count or 0)
+    end
+  end
+
   local result = not exit_node and "unmapped" or (reached_exit and "reachable" or "blocked")
   ArcTAK4_quality(LEVEL,{rooms=room_reached/math.max(1,room_total),
     nodes=reached_count/math.max(1,num_nodes), repairs=fix_count,issues=#issues,
     complete=start_node and exit_node and reached_exit and LEVEL.tak4_quest_reachable ~= false})
   gui.property("tak4_check_summary", string.format(
-    "exit %s, nodes %d/%d, rooms %d/%d%s, lock keys [%s], access pairs %d",
-    result, reached_count, num_nodes, room_reached, room_total, upper, table.concat(key_list, ", "), fix_count))
+    "exit %s, nodes %d/%d, rooms %d/%d%s, lock keys [%s], access pairs %d%s%s",
+    result, reached_count, num_nodes, room_reached, room_total, upper, table.concat(key_list, ", "), fix_count, LEVEL._tak4_navdiag or "", LEVEL._tak4_sky_diag or ""))
   -- signal Level_build_it to reroll layouts whose exit node ended
   -- up in a disconnected nav component (terrain fragmentation)
   if exit_node and not reached_exit then LEVEL.tak4_nav_exit_isolated = true end

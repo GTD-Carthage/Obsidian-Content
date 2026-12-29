@@ -573,6 +573,14 @@ function Render_edge(LEVEL, E, SEEDS, walls)
     local z1 = A.floor_h
     local z2 = resolved_ceil_h(A, E.S) or (z1 + 128)
 
+    -- 4TAK gable sealing: a wall beside an open sky region must
+    -- rise to that region's plane, not stop at this side's ceiling
+    -- (otherwise a gap opens above the indoor ceiling).
+    if GAME.format == "4TAK" and E.peer and E.peer.area then
+      local pz2 = resolved_ceil_h(E.peer.area, E.peer.S)
+      if pz2 and pz2 > z2 then z2 = pz2 end
+    end
+
     if A.room and A.room.is_park then
       if E.S.floor_h then
         z1 = E.S.floor_h
@@ -842,9 +850,15 @@ function Render_edge(LEVEL, E, SEEDS, walls)
     end
 
     -- A portal must divide two volumes, including the space above the frame.
-    if GAME.format == "4TAK" and (def.area_portal or (C and C.tak4_bypass)) then
-      T.skip_portal = def.area_portal and ((C and C.tak4_loop) or
-                      TAK4_GEOMETRY.shared_window(A.room, E.peer.area.room))
+    -- 4TAK clearance heights (ceilings now 144+) exceed most fab
+    -- frame heights, so extend every door/window/arch frame to the
+    -- higher adjoining ceiling; otherwise a gap opens above the
+    -- frame whenever the adjoining rooms are taller than the fab.
+    if GAME.format == "4TAK" then
+      if def.area_portal or (C and C.tak4_bypass) then
+        T.skip_portal = def.area_portal and ((C and C.tak4_loop) or
+                        TAK4_GEOMETRY.shared_window(A.room, E.peer.area.room))
+      end
       T.tak4_ceil = true
       T.tak4_lintel = math.max(resolved_ceil_h(A, E.S) or z,
                              resolved_ceil_h(E.peer.area, E.peer.S) or z)
@@ -922,6 +936,68 @@ function Render_junction(LEVEL, A, S, dir, SEEDS, walls)
     local x1,y1, x2,y2 = S:line_coords(dir)
 
     table.insert(A.side_edges, { x1=x1, y1=y1, x2=x2, y2=y2 })
+  end
+
+  -- 4TAK threshold seal: openings between areas whose floors differ
+  -- by <=64 leave an 8-unit slot between the floor slabs (wall
+  -- backing depth) open below the lower floor, connecting the
+  -- under-floor void to the room.  Fill the strip, top at the lower
+  -- area floor, deduped by segment.  Runs before the proper-edge
+  -- return below because doorway fabs sit at the area floor while
+  -- seed surfaces can be higher, leaving the same slot under them.
+  if GAME.format == "4TAK" and N and N.area and N.area ~= A
+  and A.floor_h and N.area.floor_h
+  and not ((A.mode == "nature" or A.mode == "scenic")
+           and (N.area.mode == "nature" or N.area.mode == "scenic"))
+  and not (S.tak4_route_open and S.tak4_route_open[dir]) then
+    -- Seal when area floors differ by <=64, or when either side's
+    -- walking surface is uncertain (chunk fabs inset their slabs,
+    -- nature/scenic blob heights exceed area floors): in all cases
+    -- an 8-unit slot can remain between the floor slabs.  The
+    -- filler top sits at the lower area floor, below every walking
+    -- surface, so nav traces are unaffected.
+    local uncertain = A.mode == "chunk" or N.area.mode == "chunk"
+      or A.mode == "nature" or A.mode == "scenic"
+      or N.area.mode == "nature" or N.area.mode == "scenic"
+      or A.mode == "liquid" or N.area.mode == "liquid"
+    if A.floor_h ~= N.area.floor_h
+    and math.abs(A.floor_h - N.area.floor_h) > 64 then
+      uncertain = false
+    end
+    if A.floor_h ~= N.area.floor_h or uncertain then
+    local x1, y1, x2, y2 = S:line_coords(dir)
+    -- no dedupe: segments overlap by 64 at both ends so the slot
+    -- stays sealed where the trigger condition flips between
+    -- neighbouring segments (area changes along the boundary)
+    local sideA = math.max(A.floor_h, A.max_floor_h or A.floor_h,
+                           S.floor_h or A.floor_h)
+    local sideB = math.max(N.area.floor_h, N.area.max_floor_h or N.area.floor_h,
+                           N.floor_h or N.area.floor_h)
+    if math.abs(sideA - sideB) <= 64 then
+      local ztop = math.min(sideA, sideB)
+      local bx1, by1, bx2, by2 = x1, y1, x2, y2
+      if dir == 2 or dir == 8 then
+        by1, by2 = y1 - 8, y1 + 8
+        bx1, bx2 = math.min(bx1, bx2) - 64, math.max(bx1, bx2) + 64
+      elseif dir == 4 or dir == 6 then
+        bx1, bx2 = x1 - 8, x1 + 8
+        by1, by2 = math.min(by1, by2) - 64, math.max(by1, by2) + 64
+      end
+      if bx1 > bx2 then bx1, bx2 = bx2, bx1 end
+      if by1 > by2 then by1, by2 = by2, by1 end
+      local mat = A.floor_mat or N.area.floor_mat or "e1u1/floor3_1"
+      -- liquid boundaries: seal down to the bed (the liquid face
+      -- itself is flood-transparent, so the gap between bed top
+      -- and the neighbouring floor slab must be solid)
+      local zbot = ztop - 16
+      if A.mode == "liquid" or N.area.mode == "liquid" then
+        zbot = ztop - (tonumber(PARAM.tak4_liquid_depth) or 256)
+      end
+      local brush = brushlib.quad(bx1, by1, bx2, by2, zbot, ztop)
+      brushlib.set_mat(LEVEL, brush, mat, mat)
+      Trans.brush(brush)
+    end
+    end
   end
 
   -- proper EDGE objects are handled elsewhere (so don't clobber them here)
@@ -2290,9 +2366,22 @@ function Render_chunk(LEVEL, chunk, SEEDS)
       height = z2 - z1,
     }
 
+    -- 4TAK start fabs are seed-sized (see content_exit note)
+    local tak4_seeds = (GAME.format == "4TAK")
+    if tak4_seeds then
+      reqs.where = "seeds"
+      reqs.seed_w = chunk.sw
+      reqs.seed_h = chunk.sh
+    end
+
     local def = Fab_pick(LEVEL, reqs)
 
-    local T = Trans.spot_transform(chunk.mx, chunk.my, z1, dir)
+    local T
+    if tak4_seeds then
+      T = Trans.box_transform(chunk.x1, chunk.y1, chunk.x2, chunk.y2, z1, dir)
+    else
+      T = Trans.spot_transform(chunk.mx, chunk.my, z1, dir)
+    end
 
     Fabricate(LEVEL, R, def, T, { })
   end
@@ -2365,11 +2454,29 @@ function Render_chunk(LEVEL, chunk, SEEDS)
       reqs.kind = "secret_exit"
     end
 
+    -- 4TAK exit fabs are seed-sized (where="seeds", like the
+    -- layout-preset path): a point request can never match them,
+    -- which crashed generation whenever an exit chunk had no
+    -- preset prefab.  Ask for a seeds fab and place it with the
+    -- chunk box transform, exactly like the preset path.
+    local tak4_seeds_exit = (GAME.format == "4TAK")
+
+    if tak4_seeds_exit then
+      reqs.where = "seeds"
+      reqs.seed_w = chunk.sw
+      reqs.seed_h = chunk.sh
+    end
+
     local def = Fab_pick(LEVEL, reqs)
 
     local skin1 = { }
 
-    local T = Trans.spot_transform(chunk.mx, chunk.my, z1, dir)
+    local T
+    if tak4_seeds_exit then
+      T = Trans.box_transform(chunk.x1, chunk.y1, chunk.x2, chunk.y2, z1, dir)
+    else
+      T = Trans.spot_transform(chunk.mx, chunk.my, z1, dir)
+    end
 
     Fabricate(LEVEL, R, def, T, { skin1 })
 
@@ -3107,6 +3214,13 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
 
   --- pick the prefab ---
 
+  if GAME.format == "4TAK" then
+    reqs.secondary = chunk.is_secret
+      or (chunk.conn and TAK4_conn_is_secondary(LEVEL, chunk.conn))
+      or (chunk.kind == "hallway" and chunk.area
+          and TAK4_room_is_secondary(LEVEL, chunk.area.room))
+  end
+
   local def = chunk.prefab_def or Fab_pick(LEVEL, reqs, "none_ok")
 
   if not def then
@@ -3256,8 +3370,24 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
     end
     T.tak4_floor = chunk.occupy == "whole" or (chunk.occupy == "floor" and not def.needs_floor)
     T.tak4_ceil = chunk.occupy == "whole"
+    -- Seal above joiner/hallway frames whose authored height is
+    -- below the adjoining ceilings (see straddle_door note).
+    if chunk.kind == "joiner" or chunk.kind == "hallway" then
+      local lintel = z2 or z1
+      if chunk.from_area and chunk.from_area.ceil_h then
+        lintel = math.max(lintel, chunk.from_area.ceil_h)
+      end
+      if chunk.dest_area and chunk.dest_area.ceil_h then
+        lintel = math.max(lintel, chunk.dest_area.ceil_h)
+      end
+      T.tak4_lintel = lintel
+    end
   end
   Fabricate(LEVEL, A.room, def, T, { skin })
+
+  if def.allow_low then
+    LEVEL._tak4_low_count = (LEVEL._tak4_low_count or 0) + 1
+  end
 
   -- a KEY goal inside a closet is rendered here (floor chunks go through
   -- build_important), so the key entity needs placing in both paths
@@ -3459,6 +3589,7 @@ end
 
 
 function Render_all_areas(LEVEL, SEEDS)
+  LEVEL._tak4_filler_done = {}  -- per-attempt dedupe (layout rerolls reuse LEVEL)
   for _,A in pairs(LEVEL.areas) do
     Render_area(LEVEL, A, SEEDS)
   end
@@ -4167,7 +4298,15 @@ function Render_properties_for_area(LEVEL, A)
   end
 
   if A:is_open_to_sky() then
-    A:set_ceil_mat("_SKY")
+    if GAME.format == "4TAK" and A.mode == "scenic"
+    and not A._tak4_sky_region then
+      -- unseen scenic backdrop: solid cap, no sky face
+      local m = nil
+      if A.room and A.room.ceil_mats then m = next(A.room.ceil_mats) end
+      if m then A:set_ceil_mat(m) end
+    else
+      A:set_ceil_mat("_SKY")
+    end
   end
 
   if A.chunk then

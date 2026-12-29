@@ -283,11 +283,15 @@ function TAK4_FACILITY.connect(LEVEL,SEEDS)
             if dist < 2 then goto skip end
             score = score + math.min(5,dist)
           end
+          -- 192 clearance: the bypass arch needs a 2-seed wall run.
+          local S2 = S:raw_neighbor(geom.RIGHT[dir],1,SEEDS)
+          local N2 = S2 and landing(S2:raw_neighbor(dir,1,SEEDS),10-dir)
+          if not S2 or not N2 or N2 ~= N or S2.no_assignment then goto skip end
           -- Long shared walls get one vote, not one per seed.
           local id = math.min(R.id,N.id)..":"..math.max(R.id,N.id)
           local option = pairs_seen[id]
           if not option then
-            option = {long=1,kind="edge",score=0}
+            option = {long=2,kind="edge",score=0}
             pairs_seen[id] = option
             table.insert(options,option)
           end
