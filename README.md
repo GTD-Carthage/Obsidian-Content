@@ -1,13 +1,4 @@
-# IF YOU JUST WANT THE PROGRAM
-https://github.com/GTD-Carthage/Obsidian-Content/releases
-### V20 Version can be found in the main repository. No longer supported.
-https://github.com/obsidian-level-maker/Obsidian/releases
-
-# DISCORD SERVER FOR QUESTIONS, ADDONS, HELP, ETC
-https://discord.gg/dfqCt9v
-
-# OBSIDIAN
-by the ObAddon Community.
+# Unmaintained unstable experimental fork for 4TAK + q2 v220 format. 
 
 ## INTRODUCTION
 
