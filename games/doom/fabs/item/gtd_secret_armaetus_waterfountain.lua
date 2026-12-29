@@ -22,7 +22,7 @@ PREFABS.Item_gtd_secret_version_of_armaetus_waterfountain =
   x_fit = "frame",
   y_fit = "top",
 
-  sound = "Water_Streaming",
+  sound = "Water_Streaming"
 }
 
 PREFABS.Item_gtd_secret_version_of_armaetus_impaled_guys =
