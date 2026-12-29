@@ -734,7 +734,7 @@ local function reserve_route(route, top, name)
       for _, d in ipairs({2, 4, 6, 8}) do route.seeds[i].tak4_route_open[d] = true end
       for _, j in ipairs({i - 1, i + 1}) do
         local S = route.seeds[j]
-        local horiz = route.seeds[j].sy == route.seeds[j - 1].sy or
+        local horiz = (j > 1 and route.seeds[j].sy == route.seeds[j - 1].sy) or
                       (route.seeds[j + 1] and route.seeds[j].sy == route.seeds[j + 1].sy)
         if horiz then
           S.tak4_route_open[2] = true
