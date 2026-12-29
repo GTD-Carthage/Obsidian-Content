@@ -358,6 +358,14 @@ bool TopUncapped(const csg_brush_c *B, double bottom_cap)
     return B->t.z >= EXTREME_H - 1 || B->t.z <= bottom_cap + 1;
 }
 
+// Level brush faces to a 16u grid (the thinnest intentional slab:
+// sky planes and footings).  Snapping OUTWARD only (tops up,
+// bottoms down) can never open a seam, ragged near-coplanar faces
+// align, and exact span equality makes MergeBoxes join far more.
+constexpr double FACE_GRID = 16.0;
+double SnapUp(double z)   { return std::ceil(z / FACE_GRID) * FACE_GRID; }
+double SnapDown(double z) { return std::floor(z / FACE_GRID) * FACE_GRID; }
+
 // Produce three points whose order matches q2tool's plane convention:
 //   normal = cross(p0 - p1, p2 - p1)
 void PlanePoints(const std::vector<PolyVertex> &poly, const brush_plane_c &P, bool is_top, double bottom_cap,
@@ -402,6 +410,12 @@ void PlanePoints(const std::vector<PolyVertex> &poly, const brush_plane_c &P, bo
         {
             out[i][2] = P.CalcZ(V.x, V.y);
         }
+    }
+
+    for (int i = 0; i < 3; i++)
+    {
+        out[i][2] = is_top ? std::min(SnapUp(out[i][2]), top_cap)
+                           : std::max(SnapDown(out[i][2]), bottom_cap);
     }
 
     // normal of the triangle as given
@@ -830,6 +844,8 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
             p[2].y != p[3].y || p[3].x != p[0].x) continue;
         double lo = (B->b.z <= -EXTREME_H + 1 || B->b.z >= top_cap - 1) ? BottomCapFor(B) : B->b.z;
         double hi = (B->t.z >= EXTREME_H - 1 || B->t.z <= bottom_cap + 1) ? TopCapFor(B) : B->t.z;
+        lo = std::max(SnapDown(lo), bottom_cap);
+        hi = std::min(SnapUp(hi), top_cap);
         if (hi - lo < 0.01) continue;
         BoxKey key;
         for (int k = 0; k < 4; ++k)
