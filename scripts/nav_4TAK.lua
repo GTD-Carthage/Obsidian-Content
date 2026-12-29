@@ -288,7 +288,10 @@ function NavTAK4_build(LEVEL)
     end
 
     local cands = {}
-    for _, o in ipairs(probe_offsets) do
+    for oi, o in ipairs(probe_offsets) do
+      -- dense probing is the expensive path: poll the UI/abort
+      -- switch regularly so a big densify pass cannot freeze the GUI
+      if dense_mode and oi % 8 == 0 and gui.abort() then return {} end
       local px, py = x + o[1], y + o[2]
       if px > S.x1 + 8 and px < S.x2 - 8 and py > S.y1 + 8 and py < S.y2 - 8 then
         local pz = probe_stand(px, py, guess, z_lo, z_hi)
@@ -1159,8 +1162,14 @@ function NavTAK4_build(LEVEL)
   do
     local dense_rooms, dense_seeds = 0, 0
     local comp_all = components_of()
+    -- Hard budgets: a heavily fragmented giant map must not turn
+    -- densification into minutes of probing (GUI freeze).  Access
+    -- pads remain the fallback for whatever is left unreached.
+    local dense_t0 = os.clock()
+    local dense_spent = false
 
     for _, R in pairs(LEVEL.rooms) do
+      if dense_spent then break end
       if warn_rooms[R] and not gui.abort() then
         local sizes = {}
         for _, id in ipairs(nodes_by_room[R] or {}) do
@@ -1219,6 +1228,10 @@ function NavTAK4_build(LEVEL)
           local new_seed_of = {}
           for key, e in pairs(expanded) do
             if gui.abort() then return end
+            if dense_seeds >= 500 or (os.clock() - dense_t0) > 20 then
+              dense_spent = true
+              break
+            end
             local S, A2 = e[1], e[2]
             local is_stair2 = A2.chunk and A2.chunk.kind == "stair"
             local zlo, zhi = A2.floor_h - 24, A2.floor_h + 40
@@ -1242,6 +1255,7 @@ function NavTAK4_build(LEVEL)
 
           for _, nid in ipairs(new_ids) do
             if gui.abort() then return end
+            if (os.clock() - dense_t0) > 35 then dense_spent = true ; break end
             local N = nodes[nid]
             local S = new_seed_of[nid]
 
