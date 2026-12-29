@@ -203,12 +203,12 @@ function PREFAB_CONTROL.fine_tune_filters()
     gtd_wall_hell_engraving_3 = 8,
     gtd_wall_hell_engraving_top_band = 8,
 
-    gtd_wall_computers_in_catacombs = 8
+    gtd_wall_computers_in_catacombs = 8,
     gtd_natural_enclosure = 8,
 
-    gtd_wall_medicine_waster = 12]]
+    gtd_wall_medicine_waster = 12,
 
-    gtd_window_llm_1 = 6,
+    gtd_window_llm_1 = 2]]
   }
 
   local new_themes_multipliers =
@@ -252,12 +252,12 @@ function PREFAB_CONTROL.fine_tune_filters()
 
     tech_copper_steampunk = 72,
     urban_copper_steampunk = 72,
-    hell_copper_steampunk = 72
+    hell_copper_steampunk = 72,
 
-    tech_bumblebee = 16,]]
+    tech_bumblebee = 16,
 
-    tech_grayTallHD = 64,
-    urban_grayTallHD = 64
+    tech_grayTallHD = 24,
+    urban_grayTallHD = 24]]
   }
 
   local themes =

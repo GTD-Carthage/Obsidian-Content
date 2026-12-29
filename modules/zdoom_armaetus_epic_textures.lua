@@ -1274,7 +1274,9 @@ OB_MODULES["armaetus_epic_textures"] =
       label = _("Merge Textures WAD"),
       valuator = "button",
       default = 1,
-      tooltip = _("Allows the trimming down of resulting WAD by not merging the custom texture WAD.\n\nThis will require you to extract and load up the WAD manually in your preferred sourceport installation.\n\nThis is the preferrable option for multiplayer situations and server owners and have each client obtain a copy of the texture pack instead.\n"),
+      tooltip = _("On: the WAD plays on its own and is larger.\n"..
+        "Off: the WAD is smaller, and you must load the texture WADs in your source port yourself.\n"..
+        "Off suits multiplayer, where each client loads the pack."),
       priority=1,
 
       gap = 1
