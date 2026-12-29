@@ -20,6 +20,8 @@ OB_MODULES["compress_output"] =
 {
   label = _("ZIP Output"),
 
+  game = "!4TAK",
+
   where = "other",
   priority = 100,
 

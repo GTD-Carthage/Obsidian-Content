@@ -107,7 +107,11 @@ function ob_match_game(T)
 
   -- special check: if required game is "doomish" then allow any
   -- of the DOOM games to match.
+  -- 4TAK extends doom2, which would otherwise pull every doomish
+  -- module/option into the 4TAK GUI; doomish content is Doom-only
+  -- there (modules that DO apply opt back in with game="any").
   if T.game == "doomish" then
+     if OB_CONFIG.game == "4TAK" then return false end
      T.game = { doom1=1, doom2=1 }
   end
 

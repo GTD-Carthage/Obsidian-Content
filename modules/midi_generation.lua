@@ -26,6 +26,8 @@ OB_MODULES["midi_generation"] =
 
   label = _("MIDI Generation [Unstable]"),
 
+  game = "!4TAK",
+
   where = "experimental",
   priority = 5,
 

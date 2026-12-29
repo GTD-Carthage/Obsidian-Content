@@ -151,7 +151,8 @@ OB_MODULES["ui_arch"] =
   {
 
     { 
-      name="float_size", 
+      name="float_size",
+      game = "!4TAK", 
       label=_("Level Size"),
       valuator = "slider",
       min = 10,
@@ -195,6 +196,7 @@ OB_MODULES["ui_arch"] =
 
     {
       name="level_size_mode",
+      game = "!4TAK",
       label = _("Level Size Mode"),
       choices = UI_ARCH.SIZE_MODE,
       default = "num",
@@ -206,6 +208,7 @@ OB_MODULES["ui_arch"] =
 
     {
       name = "float_level_upper_bound",
+      game = "!4TAK",
       label = _("Upper Bound"),
       valuator = "slider",
       min = 10,
@@ -220,6 +223,7 @@ OB_MODULES["ui_arch"] =
 
     {
       name = "float_level_lower_bound",
+      game = "!4TAK",
       label = _("Lower Bound"),
       valuator = "slider",
       min = 10,
@@ -235,6 +239,7 @@ OB_MODULES["ui_arch"] =
 
     {
       name = "level_size_ramp_factor",
+      game = "!4TAK",
       label = _("Ramp Factor"),
       tooltip = _("Determines how fast or slow larger level sizes are reached in Progressive/Episodic mode."),
       longtip = _("Very Fast Curve: Reach half-size at 1/4th of the game.\nFast Curve: Reach half-size at 1/3rds.\nLinear: Reach half-size at half the game.\nSlow Curve: Reach half-size at 2/3rds.\nVery Slow Curve: Reach half-size at 3/4ths.\n\nObsidian default is Fast Curve."),
@@ -248,6 +253,7 @@ OB_MODULES["ui_arch"] =
 
     {
       name = "level_size_bias",
+      game = "!4TAK",
       label = _("Level Size Bias"),
       tooltip = _("Alters probability skew when using Mix It Up for level sizes."),
       longtip = _("DEFAULT is a normal curve where Average is the most common size while smaller or larger sizes become rarer.\n\nCombine with Level Upper and Lower Bounds for greater control."),
@@ -275,6 +281,7 @@ OB_MODULES["ui_arch"] =
 
     {
       name="bool_prebuilt_levels",
+      game = "!4TAK",
       label=_("Prebuilt Levels"),
       valuator = "button",
       default = 1,

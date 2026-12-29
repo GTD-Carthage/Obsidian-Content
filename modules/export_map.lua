@@ -261,6 +261,8 @@ OB_MODULES["export_map"] =
 {
   label = _("Export .MAP files"),
 
+  game = "!4TAK",
+
   where = "other",
   priority = -75,
 

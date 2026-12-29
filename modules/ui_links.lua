@@ -26,31 +26,31 @@ OB_MODULES["ui_useful_links"] =
   options =
   {
     {
-      name = "header_free_content",
+      name = "header_free_content", game = "!4TAK",
       label = _("Game WADs (Libre/Freeware)"),
     },
     { 
-      name="url_freedoom",     
+      name="url_freedoom", game = "!4TAK",     
       label=_("Freedoom (Doom 1/2 Replacement)"),
       url="https://freedoom.github.io/download.html",
     },
     { 
-      name="url_blasphemer",     
+      name="url_blasphemer", game = "!4TAK",     
       label=_("Blasphemer (Heretic Replacement)"),
       url="https://github.com/Catoptromancy/blasphemer",    
     },
     {
-      name="url_cq3v",
+      name="url_cq3v", game = "!4TAK",
       label=_("Chex Quest 3: Vanilla"),
       url="https://melodic-spaceship.neocities.org/chex3v/downloads",
     },
     {
-      name="url_rekkr",
+      name="url_rekkr", game = "!4TAK",
       label=_("REKKR"),
       url="https://mockingbirdsoftworks.com/modversion.html",
     },
     {
-      name="url_harmonyc",
+      name="url_harmonyc", game = "!4TAK",
       label=_("Harmony Compatible"),
       url="https://www.doomworld.com/idgames/levels/doom2/Ports/g-i/harmonyc",
       gap=1

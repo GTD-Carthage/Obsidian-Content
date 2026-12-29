@@ -337,6 +337,8 @@ OB_MODULES["sky_generator"] =
 {
   label = _("Sky Generator"),
 
+  game = "!4TAK",
+
   where = "other",
   priority = 93,
 
