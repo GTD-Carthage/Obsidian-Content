@@ -17,3 +17,14 @@ PREFABS.TAK4_Bridge =
   bound_z1 = -64,
   bound_z2 = 64,
 }
+
+-- same fab as a river-crossing point bridge (kind="bridge")
+PREFABS.TAK4_Bridge_point =
+{
+  file   = "bridge/4TAK_bridge.map",
+
+  prob   = 90,
+
+  kind   = "bridge",
+  where  = "point",
+}

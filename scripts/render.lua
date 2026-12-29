@@ -1692,8 +1692,169 @@ end
 
 
 
-function Render_void_area(LEVEL, A, S)
+function Render_void_area(LEVEL, A, S, SEEDS)
   -- 4TAK void areas are empty space outside the playable map.
+  -- Seal void seeds that touch room areas with a solid column: walls
+  -- are not emitted against void neighbours (has_solid_back treats
+  -- void as backed), so a concave void notch between rooms would
+  -- otherwise leak out of the map.
+  if GAME.format ~= "4TAK" or not SEEDS or not A.seeds then return end
+
+  -- Map every seed to the non-void areas covering it, built from the
+  -- area list (complete before rendering) rather than the seed's top
+  -- area/spans, which depend on render order and stacking.
+  if not LEVEL._tak4_seed_areas then
+    local map = {}
+    for _, AA in ipairs(LEVEL.areas or {}) do
+      if AA.mode ~= "void" and AA.seeds then
+        for _, S in ipairs(AA.seeds) do
+          map[S] = map[S] or {}
+          table.insert(map[S], AA)
+        end
+      end
+    end
+    LEVEL._tak4_seed_areas = map
+  end
+  local seed_areas = LEVEL._tak4_seed_areas
+
+  local function seal_seed(VS)
+    local lo, hi = nil, nil
+    local function consider(fh, ch)
+      lo = math.min(lo or fh, fh)
+      hi = math.max(hi or ch, ch)
+    end
+    local function consider_seed(N)
+      if not N then return end
+      if N.floor_h or N.ceil_h then
+        local fh = N.floor_h or 0
+        consider(fh, N.ceil_h or (fh + 256))
+      end
+      for _, NA in ipairs(seed_areas[N] or {}) do
+        local fh = NA.floor_h or N.floor_h or 0
+        local ch = NA.ceil_h or N.ceil_h or (fh + 256)
+        consider(fh, ch)
+      end
+      for _, span in ipairs(N.z_spans or {}) do
+        local ow = span.owner
+        if ow and ow.mode ~= "void" then
+          consider(span.z1, span.z2)
+        end
+      end
+    end
+    consider_seed(VS)
+    -- Distance-2 neighbourhood: a void seed between void seeds and a
+    -- room (concave notch) may have only void neighbours of its own.
+    for dx = -2, 2 do
+      for dy = -2, 2 do
+        if dx ~= 0 or dy ~= 0 then
+          local col = SEEDS[VS.sx + dx]
+          consider_seed(col and col[VS.sy + dy])
+        end
+      end
+    end
+    if lo then
+      if VS.area and VS.area.mode == "chunk" then
+        -- Whole-chunk seeds in a notch: cap with world floor/ceiling
+        -- slabs and wall strips on edges facing other areas.
+        -- (Junction walls and chunk-prefab caps there are eaten by
+        -- CSG region merging; plain world quads survive.)
+        local saved = Trans.TRANSFORM
+        Trans.set({})
+        local function quad(x1, y1, x2, y2, z1, z2)
+          local q = brushlib.quad(x1, y1, x2, y2, z1, z2)
+          brushlib.set_mat(LEVEL, q, "_DEFAULT", "_DEFAULT")
+          Trans.brush(q)
+        end
+        quad(VS.x1, VS.y1, VS.x2, VS.y2, lo - 16, lo)
+        quad(VS.x1, VS.y1, VS.x2, VS.y2, hi, hi + 16)
+        local function nseed(dx, dy)
+          local c = SEEDS[VS.sx + dx]
+          local N = type(c) == "table" and c[VS.sy + dy]
+          return type(N) == "table" and N or nil
+        end
+        local S = nseed(0, -1)
+        if not S or S.area ~= VS.area then quad(VS.x1, VS.y1 - 8, VS.x2, VS.y1 + 8, lo, hi) end
+        local Nn = nseed(0, 1)
+        if not Nn or Nn.area ~= VS.area then quad(VS.x1, VS.y2 - 8, VS.x2, VS.y2 + 8, lo, hi) end
+        local W = nseed(-1, 0)
+        if not W or W.area ~= VS.area then quad(VS.x1 - 8, VS.y1, VS.x1 + 8, VS.y2, lo, hi) end
+        local E = nseed(1, 0)
+        if not E or E.area ~= VS.area then quad(VS.x2 - 8, VS.y1, VS.x2 + 8, VS.y2, lo, hi) end
+        Trans.TRANSFORM = saved
+      else
+        -- Extend well past neighbouring floors/ceilings: the pocket
+        -- void above the seal must not connect round the column top.
+        lo = lo - 256
+        hi = hi + 1024
+        -- Entity brushes survive CSG in void sectors (world brushes
+        -- there are dropped), so seal with a func_wall column.
+        local b = TAK4_MACHINERY.builder()
+        b:world(function() end)
+        b:entity("func_wall", {}, function()
+          b:box(0, 0, lo, VS.x2 - VS.x1, VS.y2 - VS.y1, hi, "metal1_1", 0)
+        end)
+        local T = Trans.box_transform(VS.x1, VS.y1, VS.x2, VS.y2, 0, 2)
+        TAK4_MACHINERY.fabricate(LEVEL, nil, "TAK4_VoidSeal", b:text(), T)
+      end
+    end
+  end
+
+  for _, VS in ipairs(A.seeds) do
+    seal_seed(VS)
+  end
+
+  -- Chunk seeds with no floor/ceil/span coverage of their own can
+  -- sit in a concave notch next to void: their chunk prefab does
+  -- not fill them, walls/ceilings built for them are CSG-eaten,
+  -- and void-only sealing never sees them.  Cap those too.
+  -- Exposure propagates within the same chunk area (a notch seed
+  -- may only touch other chunk seeds of its own chunk).
+  if not LEVEL._tak4_chunk_sealed then
+    LEVEL._tak4_chunk_sealed = true
+    local function seed_at(sx, sy)
+      local c = SEEDS[sx]
+      local N = type(c) == "table" and c[sy]
+      return type(N) == "table" and N or nil
+    end
+    local cand, exposed_set = {}, {}
+    for sx, col in pairs(SEEDS) do
+      if type(col) == "table" then
+        for sy, CS in pairs(col) do
+          if CS.sx == sx and CS.sy == sy and not CS.is_dead and
+             not CS.floor_h and not CS.ceil_h and
+             (not CS.z_spans or #CS.z_spans == 0) and
+             CS.area and CS.area.mode == "chunk" then
+            cand[CS] = true
+            for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+              local N = seed_at(sx + d[1], sy + d[2])
+              if not N or not N.area or N.area.mode == "void" then
+                exposed_set[CS] = true
+                break
+              end
+            end
+          end
+        end
+      end
+    end
+    local changed = true
+    while changed do
+      changed = false
+      for CS in pairs(cand) do
+        if not exposed_set[CS] then
+          for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+            local N = seed_at(CS.sx + d[1], CS.sy + d[2])
+            if N and cand[N] and N.area and CS.area and
+               N.area == CS.area and exposed_set[N] then
+              exposed_set[CS] = true
+              changed = true
+              break
+            end
+          end
+        end
+      end
+    end
+    for CS in pairs(exposed_set) do seal_seed(CS) end
+  end
 end
 
 
@@ -3034,7 +3195,7 @@ end
 
 function Render_area(LEVEL, A, SEEDS)
   if A.mode == "void" then
-    Render_void_area(LEVEL, A)
+    Render_void_area(LEVEL, A, nil, SEEDS)
     return
   end
 

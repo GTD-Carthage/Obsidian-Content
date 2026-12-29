@@ -3114,11 +3114,13 @@ function Fab_find_matches(LEVEL, reqs, match_state)
 
   local tab = {}
 
-  assert(LEVEL.PREFABS_BUCKET[reqs.where .. "_" .. reqs.kind],
-  "missing prefabs bucket: " .. reqs.where .. "_" .. reqs.kind .. "\n" ..
-  table.tostr(reqs,2))
+  -- A missing bucket (e.g. no bridge prefabs in this theme) simply
+  -- has no matches; callers using allow_none get nil instead of an
+  -- abort.
+  local bucket = LEVEL.PREFABS_BUCKET[reqs.where .. "_" .. reqs.kind]
+  if not bucket then return tab end
 
-  for name,def in pairs(LEVEL.PREFABS_BUCKET[reqs.where .. "_" .. reqs.kind]) do
+  for name,def in pairs(bucket) do
     local prob = prob_for_match(def, match_state, reqs.theme_override)
 
     if prob > 0 then

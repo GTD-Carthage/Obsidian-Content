@@ -212,7 +212,10 @@ local function build_wall(LEVEL, area, w)
   end
   -- The continuous backing alone seals the room. Relief stays within
   -- the original 16-unit depth reserved by the planner.
-  local T = placement(w.u1,w.u2, 0,8, w.z1)
+  -- Extend the backing slab 8 units past the wall line (into the
+  -- void side): flush slabs there are eaten by CSG region merging
+  -- against chunk/floor slabs they merely touch edge-to-edge.
+  local T = placement(w.u1,w.u2, -8,8, w.z1)
   T.fitted_z = height
   T.tak4_floor = w.footing
   TAK4_GEOMETRY.slab(LEVEL, T, material, prefix.."wall1", prefix.."wall1")
