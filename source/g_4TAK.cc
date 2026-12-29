@@ -677,7 +677,8 @@ bool game_interface_c::Start(const char *preset)
     used_names.clear();
     compile_failed = false;
     checks = {};
-    strict_nav = EnvOr("TAK4_STRICT_NAV", "0") == "1";
+    strict_nav = EnvOr("TAK4_STRICT_NAV", "0") == "1" ||
+                 std::string(ob_param_or("tak4_strict_nav", "0")) == "1";
 
     csg_entity_warnings = false;
 

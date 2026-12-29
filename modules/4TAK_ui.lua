@@ -43,6 +43,10 @@ function TAK4_UI.setup(self)
     tak4_keep_build      = 1,
     tak4_coop_extra      = 50,
     tak4_liquid_depth    = 256,
+    bool_tak4_arc        = 1,
+    bool_tak4_sky_regions = 1,
+    tak4_strict_nav      = 0,
+    tak4_ambience_factor = 1.0,
   }
 
   for k, v in pairs(defaults) do
@@ -135,6 +139,42 @@ OB_MODULES["4TAK_ui"] =
       valuator = "button",
       default = 1,
       tooltip = _("Keep the intermediate .map, .prt and compiler log next to the PK3."),
+    },
+
+    {
+      name = "bool_tak4_arc",
+      label = _("Encounter Arc"),
+      valuator = "button",
+      default = 1,
+      tooltip = _("Boss/arena encounter pacing along the critical path (intro/build/ambush/arena/climax roles)."),
+    },
+
+    {
+      name = "bool_tak4_sky_regions",
+      label = _("Sky Regions"),
+      valuator = "button",
+      default = 1,
+      tooltip = _("Logical sky regions by flood-fill over outdoor areas, with per-region planes and gable sealing. Off falls back to legacy zone sky planes."),
+    },
+
+    {
+      name = "tak4_strict_nav",
+      label = _("Strict Nav Checks"),
+      valuator = "button",
+      default = 0,
+      tooltip = _("Treat navigation reachability issues as build errors instead of warnings."),
+    },
+
+    {
+      name = "tak4_ambience_factor",
+      label = _("Ambience Amount"),
+      valuator = "slider",
+      min = 0,
+      max = 2,
+      increment = 0.25,
+      default = 1.0,
+      units = "x",
+      tooltip = _("Scales the chance of looping ambience sounds per room. 0 disables ambience."),
     },
 
     {

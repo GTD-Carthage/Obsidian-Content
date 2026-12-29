@@ -92,6 +92,8 @@ function AmbienceTAK4_from_spots(LEVEL, R, A, spots)
   end
 
   local chance = AMBIENCE_Q2.chance[env] or AMBIENCE_Q2.chance.building
+  local factor = tonumber(PARAM.tak4_ambience_factor) or 1.0
+  chance = math.min(100, chance * factor)
 
   if not rand.odds(chance) then return end
 

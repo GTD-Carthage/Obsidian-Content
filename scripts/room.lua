@@ -4428,7 +4428,7 @@ function Room_set_sky_heights(LEVEL)
   -- sky_h is resynced to the max region plane touching the zone for
   -- legacy callers (Fab_render_sky, chunk fallbacks).  Other games
   -- keep the zone behaviour above unchanged.
-  if GAME.format == "4TAK" then
+  if GAME.format == "4TAK" and PARAM.bool_tak4_sky_regions ~= 0 then
     local function region_open(A)
       return A.floor_h and A:is_open_to_sky() and A.mode ~= "scenic"
     end
