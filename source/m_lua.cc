@@ -20,6 +20,7 @@
 //----------------------------------------------------------------------
 
 #include "m_lua.h"
+#include "nav_4TAK.h"
 
 #include <algorithm>
 #include <format>
@@ -271,6 +272,85 @@ int gui_import(lua_State *L)
 
     Script_Load(script_name);
 
+    return 0;
+}
+
+// LUA: load_text_file(filename) --> string
+//
+int gui_load_text_file(lua_State *L)
+{
+    const char *filename = luaL_checkstring(L, 1);
+
+    PHYSFS_File *fp = PHYSFS_openRead(filename);
+
+    if (!fp)
+    {
+        return luaL_error(L, "load_text_file: no such file: %s", filename);
+    }
+
+    const PHYSFS_sint64 len = PHYSFS_fileLength(fp);
+
+    std::string buffer;
+
+    if (len > 0)
+    {
+        buffer.resize(static_cast<size_t>(len));
+
+        const PHYSFS_sint64 got = PHYSFS_readBytes(fp, buffer.data(), buffer.size());
+
+        if (got != len)
+        {
+            PHYSFS_close(fp);
+            return luaL_error(L, "load_text_file: read failed: %s", filename);
+        }
+    }
+
+    PHYSFS_close(fp);
+
+    lua_pushlstring(L, buffer.data(), buffer.size());
+    return 1;
+}
+
+// LUA: nav_begin()
+//
+int gui_nav_begin(lua_State *L)
+{
+    NavQ2::Begin();
+    return 0;
+}
+
+// LUA: nav_add_node(flags, x, y, z, radius) --> index
+//
+int gui_nav_add_node(lua_State *L)
+{
+    const int    flags  = static_cast<int>(luaL_checkinteger(L, 1));
+    const double x      = luaL_checknumber(L, 2);
+    const double y      = luaL_checknumber(L, 3);
+    const double z      = luaL_checknumber(L, 4);
+    const int    radius = static_cast<int>(luaL_optinteger(L, 5, 16));
+
+    lua_pushinteger(L, NavQ2::AddNode(flags, x, y, z, radius));
+    return 1;
+}
+
+// LUA: nav_add_link(from, to, type, flags)
+//
+int gui_nav_add_link(lua_State *L)
+{
+    const int from  = static_cast<int>(luaL_checkinteger(L, 1));
+    const int to    = static_cast<int>(luaL_checkinteger(L, 2));
+    const int type  = static_cast<int>(luaL_optinteger(L, 3, 0));
+    const int flags = static_cast<int>(luaL_optinteger(L, 4, 0));
+
+    NavQ2::AddLink(from, to, type, flags);
+    return 0;
+}
+
+// LUA: nav_finish()
+//
+int gui_nav_finish(lua_State *L)
+{
+    NavQ2::Finish();
     return 0;
 }
 
@@ -1386,7 +1466,9 @@ int generate_midi_track(lua_State *L)
     if (!steve_output.empty())
         TransferMEMtoWAD((const uint8_t *)steve_output.data(), steve_output.size(), midi_file);
 
+#ifndef OBSIDIAN_CONSOLE_ONLY
     Main::Ticker();
+#endif
 
     return 0;
 }
@@ -1500,6 +1582,11 @@ static const luaL_Reg gui_script_funcs[] = {
 
     // file & directory functions
     {"import", gui_import},
+    {"load_text_file", gui_load_text_file},
+    {"nav_begin", gui_nav_begin},
+    {"nav_add_node", gui_nav_add_node},
+    {"nav_add_link", gui_nav_add_link},
+    {"nav_finish", gui_nav_finish},
     {"set_import_dir", gui_set_import_dir},
     {"get_install_dir", gui_get_install_dir},
     {"scan_directory", gui_scan_directory},
@@ -1969,6 +2056,21 @@ std::string ob_get_param(const std::string &parameter)
     }
 
     std::string param = luaL_optlstring(LUA_ST, -1, "", NULL);
+
+    // remove result from lua stack
+    lua_pop(LUA_ST, 1);
+
+    return param;
+}
+
+std::string ob_param_or(const std::string &parameter, const std::string &fallback)
+{
+    if (!Script_CallFunc("ob_param_or", 2, {parameter, fallback}))
+    {
+        return fallback;
+    }
+
+    std::string param = luaL_optlstring(LUA_ST, -1, fallback.c_str(), NULL);
 
     // remove result from lua stack
     lua_pop(LUA_ST, 1);

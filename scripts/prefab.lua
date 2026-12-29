@@ -380,6 +380,32 @@ function Fab_load_all_definitions()
     gui.printf(count .. " prefabs loaded and usable!\n\n")
   end
 
+  -- Validate 4TAK .map fabs once at startup: a broken fab should be
+  -- reported and disabled instead of failing in the middle of a build.
+  local function validate_map_fabs()
+    for name,def in pairs(PREFABS) do
+      if def.file and string.match(def.file, "%.map$") and not def.delete then
+        local ok, fab = pcall(Fab_load_map, def)
+
+        if ok then
+          if Fab_is_passable_kind(def.kind) then
+            local wide, width = Fab_check_clearance(fab, 64)
+
+            if not wide then
+              gui.printf("NARROW map-fab: %s (max width %.0f, need 64)\n", name, width)
+              def.use_prob = 0
+            end
+          end
+
+          gui.debugf("OK map-fab: %s\n", name)
+        else
+          gui.printf("BAD map-fab: %s : %s\n", name, tostring(fab))
+          def.use_prob = 0
+        end
+      end
+    end
+  end
+
 
   ---| Fab_load_all_definitions |---
 
@@ -390,6 +416,7 @@ function Fab_load_all_definitions()
   visit_dir("games/" .. GAME.game_dir .. "/fabs", "*.lua")
   ob_invoke_hook("addon_fabs")
   preprocess_all()
+  validate_map_fabs()
 end
 
 
@@ -419,11 +446,36 @@ end
 
 
 function Fab_expansion_groups(list, axis_name, fit_size, pf_size, fabinfo)
+  -- A required size of zero means the axis is not constrained at all
+  -- (e.g. the depth axis of an edge prefab, where only the length
+  -- matters).  Keep the prefab at its natural size instead of trying
+  -- to squeeze it into nothing.
+  if fit_size <= 0 then return nil end
+
   local extra = fit_size - pf_size
 
   -- nothing needed if the size is the same
   if math.abs(extra) < 1 then return nil end
 
+  -- check some special keywords.
+  -- missing 'x_fit' field (etc) defaults to "stretch",
+  if not list or list == "stretch" then
+    -- a plain stretch always fits: the whole prefab is remapped to
+    -- the required size, shrinking included.  (A wall being flattened
+    -- to its thickness is normal, not an error.)
+    local G =
+    {
+      low   = 0,
+      high  = pf_size,
+      low2  = 0,
+      high2 = fit_size
+    }
+
+    G.size  = G.high  - G.low
+    G.size2 = G.high2 - G.low2
+
+    return { G }
+  end
 
   if extra < 0 then
     -- TO-DO: Fix issue with beam fit
@@ -438,24 +490,7 @@ function Fab_expansion_groups(list, axis_name, fit_size, pf_size, fabinfo)
 
   --assert(extra > 0)
 
-  -- check some special keywords.
-  -- missing 'x_fit' field (etc) defaults to "stretch",
-
-  if not list or list == "stretch" then
-    local G =
-    {
-      low   = 0,
-      high  = pf_size,
-      low2  = 0,
-      high2 = fit_size
-    }
-
-    G.size  = G.high  - G.low
-    G.size2 = G.high2 - G.low2
-
-    return { G }
-
-  elseif list == "left" or list == "bottom" then
+  if list == "left" or list == "bottom" then
     list = { 0, 1 }
 
   elseif list == "right" or list == "top" then
@@ -649,8 +684,18 @@ end
 function Fab_transform_XY(fab, T)
 
   local function brush_xy(brush)
+    local ref_x, ref_y
     for _,C in pairs(brush) do
+      if C.x then ref_x, ref_y = C.x, C.y ; break end
+    end
+
+    for _,C in pairs(brush) do
+      local ox = C.x or ref_x or 0
+      local oy = C.y or ref_y or 0
+
       if C.x then C.x, C.y = Trans.apply_xy(C.x, C.y) end
+
+      if C.uv_mat then C.uv_mat = Trans.apply_uv(C.uv_mat, ox, oy) end
 
       if C.slope then C.slope = Trans.apply_slope(C.slope) end
       if C.angle then C.angle = Trans.apply_angle(C.angle) end
@@ -710,13 +755,13 @@ function Fab_transform_XY(fab, T)
 
   if fab.x_fit or T.fitted_x then
     if not T.fitted_x then
-      error("Fitted prefab used without fitted X transform Culprit: " .. fab.map .. " from " .. fab.name)
+      error("Fitted prefab used without fitted X transform Culprit: " .. (fab.file or fab.map or "?") .. " from " .. tostring(fab.name))
 
     elseif T.scale_x then
-      error("Fitted transform used with scale_x Culprit: " .. fab.map .. " from " .. fab.name)
+      error("Fitted transform used with scale_x Culprit: " .. (fab.file or fab.map or "?") .. " from " .. tostring(fab.name))
 
     elseif math.abs(bbox.x1) > 0.1 then
-      error("Fitted prefab must have lowest X coord at 0. Culprit: " .. fab.map .. " from " .. fab.name)
+      error("Fitted prefab must have lowest X coord at 0. Culprit: " .. (fab.file or fab.map or "?") .. " from " .. tostring(fab.name))
     end
 
     Trans.TRANSFORM.groups_x = Fab_expansion_groups(fab.x_fit, "x", T.fitted_x, bbox.x2, fab)
@@ -731,13 +776,13 @@ function Fab_transform_XY(fab, T)
 
   if fab.y_fit or T.fitted_y then
     if not T.fitted_y then
-      error("Fitted prefab used without fitted Y transform. Culprit: " .. fab.map .. " from " .. fab.name)
+      error("Fitted prefab used without fitted Y transform. Culprit: " .. (fab.file or fab.map or "?") .. " from " .. tostring(fab.name))
 
     elseif T.scale_y then
-      error("Fitted transform used with scale_y. Culprit: " .. fab.map .. " from " .. fab.name)
+      error("Fitted transform used with scale_y. Culprit: " .. (fab.file or fab.map or "?") .. " from " .. tostring(fab.name))
 
     elseif math.abs(bbox.y1) > 0.1 then
-      error("Fitted prefab must have lowest Y coord at 0. Culprit: " .. fab.map .. " from " .. fab.name)
+      error("Fitted prefab must have lowest Y coord at 0. Culprit: " .. (fab.file or fab.map or "?") .. " from " .. tostring(fab.name))
     end
 
     Trans.TRANSFORM.groups_y = Fab_expansion_groups(fab.y_fit, "y", T.fitted_y, bbox.y2, fab)
@@ -772,8 +817,18 @@ function Fab_transform_Z(fab, T)
     local b, t
 
     for _,C in pairs(brush) do
+      local oz = C.b or C.t
+
       if C.b then C.b = Trans.apply_z(C.b) ; b = C.b end
       if C.t then C.t = Trans.apply_z(C.t) ; t = C.t end
+
+      if GAME.format == "4TAK" then
+        -- Stretched structural modules tile in world space. Fixed inserts
+        -- retain the authored vertical UV origin when mounted above z=0.
+        if fab.kind == "architecture" and fab.world_uv then C.uv_mat = nil
+        elseif C.x and C.uv_mat then C.uv_mat = Trans.apply_uv_z(C.uv_mat, 0) end
+      end
+      if C.uv_mat and oz then C.uv_mat = Trans.apply_uv_z(C.uv_mat, oz) end
     end
 
     -- apply capping
@@ -796,7 +851,9 @@ function Fab_transform_Z(fab, T)
         E.delta_z = nil
       end
 
-      if PARAM.entity_delta_z then
+      -- Moving models and train waypoints have authored origins, not feet.
+      if PARAM.entity_delta_z and not (GAME.format == "4TAK" and
+          (E.link_id or E.id == "path_corner" or E.id == "light")) then
         E.z = E.z + PARAM.entity_delta_z
       end
 
@@ -836,16 +893,16 @@ function Fab_transform_Z(fab, T)
 
   if fab.z_fit or T.fitted_z then
     if not T.fitted_z then
-      error("Fitted prefab used without fitted Z transform. Culprit: " .. fab.map .. " from " .. fab.name)
+      error("Fitted prefab used without fitted Z transform. Culprit: " .. (fab.file or fab.map or "?") .. " from " .. tostring(fab.name))
 
     elseif T.scale_z then
-      error("Fitted transform used with scale_z. Culprit: " .. fab.map .. " from " .. fab.name)
+      error("Fitted transform used with scale_z. Culprit: " .. (fab.file or fab.map or "?") .. " from " .. tostring(fab.name))
 
     elseif not (bbox.dz and bbox.dz >= 1) then
-      error("Fitted prefab has no vertical range! Culprit: " .. fab.map .. " from " .. fab.name)
+      error("Fitted prefab has no vertical range! Culprit: " .. (fab.file or fab.map or "?") .. " from " .. tostring(fab.name))
 
     elseif math.abs(bbox.z1) > 0.1 then
-      error("Fitted prefab must have lowest Z coord at 0. Culprit: " .. fab.map .. " from " .. fab.name ..
+      error("Fitted prefab must have lowest Z coord at 0. Culprit: " .. (fab.file or fab.map or "?") .. " from " .. tostring(fab.name) ..
     " Bounding box z1: " .. bbox.z1)
     end
 
@@ -893,6 +950,12 @@ function Fab_render(fab)
   assert(fab.state == "transform_z")
 
   fab.state = "rendered"
+
+  -- 4TAK brush entities must not share link ids between instances
+  if GAME.format == "4TAK" and TAK4FAB and TAK4FAB.renumber_links then
+    TAK4FAB.renumber_links(fab)
+  end
+
   local fab_map
 
   if fab.map then
@@ -2217,6 +2280,13 @@ function Fab_replacements(LEVEL, fab)
     return s
   end
 
+  -- 4TAK texture names are real paths (e1u1/metal1_1) and must be
+  -- kept verbatim.  Doom-style fabs still get the old sanitizer.
+  local function sanitize_tex(name)
+    if GAME.format == "4TAK" then return name end
+    return sanitize(name)
+  end
+
 
   local function check(prefix, val)
     local k = prefix .. "_" .. val
@@ -2245,7 +2315,6 @@ function Fab_replacements(LEVEL, fab)
 
     return assert(mat.t)
   end
-
 
   local function check_flat(val, C, missing_mats)
     local k = "flat_" .. val
@@ -2466,7 +2535,7 @@ function Fab_replacements(LEVEL, fab)
         if PARAM.bool_print_fab_materials and PARAM.bool_print_fab_materials == 1 then
           table.add_unique(materials_table, C.tex)
         end
-        C.tex  = check_tex (sanitize(C.tex), missing_mats)
+        C.tex  = check_tex (sanitize_tex(C.tex), missing_mats)
         if PARAM.missing_material_behavior and PARAM.missing_material_behavior ~= "ignore" then
           if PARAM.bool_non_vanilla_as_missing and PARAM.bool_non_vanilla_as_missing == 1 then
             table.add_unique(used_texes, C.tex)
@@ -2477,7 +2546,7 @@ function Fab_replacements(LEVEL, fab)
         if PARAM.bool_print_fab_materials and PARAM.bool_print_fab_materials == 1 then
           table.add_unique(materials_table, C.tex)
         end
-        C.tex  = check_flat(sanitize(C.tex), C, missing_mats)
+        C.tex  = check_flat(sanitize_tex(C.tex), C, missing_mats)
         if PARAM.missing_material_behavior and PARAM.missing_material_behavior ~= "ignore" then
           if PARAM.bool_non_vanilla_as_missing and PARAM.bool_non_vanilla_as_missing == 1 then
             table.add_unique(used_flats, C.tex)
@@ -2618,9 +2687,22 @@ function Fabricate(LEVEL, room, def, T, skins)
   gui.debugf("=========  FABRICATE %s\n", def.name)
   gui.debugf(table.tostr(T).."\n")
 
-  local fab = Fab_load_wad(def)
+  local fab
+
+  if string.match(def.file, "%.map$") then
+    fab = Fab_load_map(def)
+    if GAME.format == "4TAK" and T.skip_portal then
+      TAK4FAB.remove_portal(fab)
+    end
+  else
+    fab = Fab_load_wad(def)
+  end
 
   Fab_bound_it(fab)
+
+  if GAME.format == "4TAK" and def.file == "exit/4TAK_exit.map" and #GAME.levels > 1 then
+    TAK4FAB.hub_exit(LEVEL,fab)
+  end
 
   local SKIN = Fab_merge_skins(fab, room, skins)
 
@@ -2669,6 +2751,31 @@ function Fabricate(LEVEL, room, def, T, skins)
   Fab_transform_XY(fab, T)
   Fab_transform_Z (fab, T)
 
+  if GAME.format == "4TAK" and (T.tak4_floor or T.tak4_ceil) then
+    TAK4FAB.extend_shell(fab, T)
+  end
+
+  if GAME.format == "4TAK" and fab.kind == "architecture" and fab.bay then
+    -- Inserts are always backed by the structural wall. An editor need
+    -- not set CONTENTS_DETAIL by hand on every face of a new insert.
+    for _,B in ipairs(fab.brushes) do
+      if B[1].m == "solid" and not B[1].link_entity then B[1].detail = 1 end
+    end
+  end
+
+  if GAME.format == "4TAK" and LEVEL.tak4_motion then
+    TAK4_GEOMETRY.dress(LEVEL, room, fab)
+    TAK4_FACILITY.light(LEVEL, room, fab, T)
+    TAK4_FACILITY.record(LEVEL, fab)
+  end
+  if GAME.format == "4TAK" then
+    for _,E in ipairs(fab.entities) do
+      -- Originless brush models use world coordinates. A transformed
+      -- prefab corner can lie in the void and seed a false BSP flood.
+      if E.tak4_no_origin then E.x,E.y,E.z = 0,0,0 end
+      E.tak4_no_origin = nil
+    end
+  end
   Fab_render(fab)
   Fab_render_sky(fab, room, T)
 
@@ -2793,6 +2900,9 @@ function Fab_find_matches(LEVEL, reqs, match_state)
 
 
   local function match_word_or_table(req_k, def_k)
+    -- "any" is an explicit wildcard
+    if def_k == "any" then return true end
+
     if type(req_k) == "table" and def_k then
       -- recursively check each keyword to allow table<-->table matches
       for r2,_ in pairs(req_k) do
@@ -2802,7 +2912,7 @@ function Fab_find_matches(LEVEL, reqs, match_state)
       return false
     end
 
-    if type(def_k) == "table" and ref_k then
+    if type(def_k) == "table" and req_k then
       return (def_k[req_k] or 0) > 0
     end
 
@@ -3081,6 +3191,11 @@ function Fab_pick(LEVEL, reqs, allow_none)
   end
   if not table.empty(hash_tab) then
     tab = hash_tab
+  end
+
+  -- Weight only fitting stair candidates, leaving the match cache intact.
+  if GAME.format == "4TAK" and reqs.tak4_role and reqs.kind == "stairs" then
+    tab = TAK4_FACILITY.transport_weights(reqs.tak4_role, tab)
   end
 
   -- see if a desired prefab *can* be used -- if so, use it

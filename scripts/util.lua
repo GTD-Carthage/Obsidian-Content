@@ -586,7 +586,7 @@ end
 
 function table.merge_missing(dest, src)
   for k,v in pairs(src) do
-    if not dest[k] then dest[k] = v end
+    if dest[k] == nil then dest[k] = v end
   end
   return dest
 end

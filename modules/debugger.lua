@@ -155,9 +155,9 @@ OB_MODULES["debugger"] =
       name="live_minimap",
       label=_("Live Growth Minimap"),
       choices=DEBUG_CONTROL.LIVEMAP_CHOICES,
-      default="livemap_none",
+      default="livemap_room",
       tooltip= _("Controls the granularity of steps shown on the GUI minimap as a level is built."),
-      longtip= _("Higher levels of detail will increase the amount of time that it takes to generate a WAD."),
+      longtip= _("Higher levels of detail will increase the amount of time that it takes to generate a map."),
       gap = 1
     },
 

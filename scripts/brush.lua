@@ -38,9 +38,31 @@ function raw_add_brush(brush)
     table.insert(brush, 1, { m="solid" })
   end
 
+  -- 4TAK brushes with no height are useless and make the
+  -- brush validator unhappy.  Doom keeps them (closed doors).
+  if GAME.format == "4TAK" then
+    local b = brushlib.get_bottom_h(brush)
+    local t = brushlib.get_top_h(brush)
+
+    if b and t and (t - b) < 0.01 then
+      return
+    end
+  end
+
   brush[1].ambient = AMBIENT_LIGHT[1]
 
-  gui.add_brush(brush)
+  if GAME.format == "4TAK" then
+    -- 4TAK has no sector model to absorb degenerate brushes;
+    -- drop anything the brush validator rejects.
+    local ok, err = pcall(gui.add_brush, brush)
+
+    if not ok then
+      gui.debugf("Skipping invalid TAK4 brush: %s\n", tostring(err))
+      return
+    end
+  else
+    gui.add_brush(brush)
+  end
 
   if GAME.add_brush_func then
      GAME.add_brush_func(brush)
@@ -48,9 +70,70 @@ function raw_add_brush(brush)
 end
 
 
+-- Resolve any key name -- an abstract game name ("k_blue") or a
+-- 4TAK classname -- to the one classname that is written into the
+-- map.  Keeping this in a single helper is what makes key identity
+-- canonical: every creation path asks the same question and gets the
+-- same answer.
+function Key_canonical_name(name)
+  if name == nil then return nil end
+
+  if GAME.format ~= "4TAK" then return nil end
+
+  name = tostring(name)
+
+  if name == "" then return nil end
+
+  -- already a 4TAK key classname
+  if string.match(name, "^key_") then return name end
+
+  -- abstract entity name from the game data
+  local info = GAME.ENTITIES and GAME.ENTITIES[name]
+
+  if info and type(info.id) == "string" and string.match(info.id, "^key_") then
+    return info.id
+  end
+
+  return nil
+end
+
+
 function raw_add_entity(ent)
   -- skip unknown entities (from wad-fab loader)
   if not ent.id or (ent.id and ent.id == 0) then return end
+
+  -- let the game translate entities from another game's vocabulary
+  if GAME.ENTITY_REMAP then
+    local info = GAME.ENTITY_REMAP[tostring(ent.id)]
+
+    if info then
+      ent = table.copy(ent)
+      ent.id = info.classname or ent.id
+
+      if info.delta_z then
+        ent.z = (ent.z or 0) + info.delta_z
+      end
+
+      if info.props then
+        for k,v in pairs(info.props) do ent[k] = v end
+      end
+    end
+  end
+
+  -- one classname per key type, no matter which naming layer produced it
+  if GAME.format == "4TAK" then
+    local canon = Key_canonical_name(ent.id)
+
+    if canon and canon ~= ent.id then
+      ent = table.copy(ent)
+      ent.id = canon
+    end
+  end
+
+  -- 4TAK has no numeric thing ids; drop anything left over
+  if GAME.format == "4TAK" and tonumber(ent.id) then
+    return
+  end
 
   gui.add_entity(ent)
 
@@ -191,6 +274,119 @@ function Trans.remap_coord(groups, n)
 end
 
 
+function Trans.local_group_scale(groups, n)
+  if not groups then return 1 end
+
+  local T = #groups
+  assert(T >= 1)
+
+  local G
+  if n <= groups[1].low then G = groups[1]
+  elseif n >= groups[T].high then G = groups[T]
+  else
+    local idx = 1
+    while (idx < T) and (n > groups[idx].high) do idx = idx + 1 end
+    G = groups[idx]
+  end
+
+  if not G.size or G.size == 0 then return 1 end
+
+  return G.size2 / G.size
+end
+
+
+-- Transform a uv_matrix (8 values) with the current XY fab transform.
+-- The matrix maps world coordinates to texture coordinates, so it must
+-- be transformed by the inverse of the geometry transform.
+function Trans.apply_uv(uv, x, y)
+  if not uv then return nil end
+
+  local T = Trans.TRANSFORM
+
+  local m00, m01, m10, m11 = 1, 0, 0, 1
+
+  if T.mirror_x then m00 = -m00 ; m10 = -m10 end
+  if T.mirror_y then m01 = -m01 ; m11 = -m11 end
+
+  local sx = Trans.local_group_scale(T.groups_x, x or 0)
+  local sy = Trans.local_group_scale(T.groups_y, y or 0)
+
+  -- 4TAK tiles at world density. Rotate and mirror the material frame but
+  -- do not stretch it with a fitted interval (including zero-width fits).
+  if GAME.format ~= "4TAK" then
+    sx, sy = sx * (T.scale_x or 1), sy * (T.scale_y or 1)
+    m00 = m00 * sx ; m10 = m10 * sx
+    m01 = m01 * sy ; m11 = m11 * sy
+  end
+
+  if T.rotate then
+    local rad = T.rotate * math.pi / 180
+    local c, s = math.cos(rad), math.sin(rad)
+
+    local n00 = c * m00 - s * m10
+    local n01 = c * m01 - s * m11
+    local n10 = s * m00 + c * m10
+    local n11 = s * m01 + c * m11
+
+    m00, m01, m10, m11 = n00, n01, n10, n11
+  end
+
+  local det = m00 * m11 - m01 * m10
+  if math.abs(det) < 1e-9 then return uv end
+
+  local i00, i01 =  m11 / det, -m01 / det
+  local i10, i11 = -m10 / det,  m00 / det
+
+  local tx, ty = T.add_x or 0, T.add_y or 0
+  if GAME.format == "4TAK" then
+    tx, ty = Trans.apply_xy(0, 0)
+  end
+
+  local ux, uy, uz, uo = uv[1], uv[2], uv[3], uv[4]
+  local vx, vy, vz, vo = uv[5], uv[6], uv[7], uv[8]
+
+  local nux = ux * i00 + uy * i10
+  local nuy = ux * i01 + uy * i11
+  local nuo = uo - (nux * tx + nuy * ty)
+
+  local nvx = vx * i00 + vy * i10
+  local nvy = vx * i01 + vy * i11
+  local nvo = vo - (nvx * tx + nvy * ty)
+
+  return { nux, nuy, uz, nuo, nvx, nvy, vz, nvo }
+end
+
+
+-- Transform the Z part of a uv_matrix with the current Z fab transform.
+function Trans.apply_uv_z(uv, z)
+  if not uv then return nil end
+
+  local T = Trans.TRANSFORM
+
+  local mz = T.scale_z or 1
+
+  if T.groups_z then mz = mz * Trans.local_group_scale(T.groups_z, z or 0) end
+  if GAME.format == "4TAK" then mz = 1 end
+  if T.mirror_z then mz = -mz end
+
+  if math.abs(mz) < 1e-9 then return uv end
+
+  local inv = 1 / mz
+  local tz = T.add_z or 0
+  if GAME.format == "4TAK" then tz = Trans.apply_z(0) end
+
+  local r = table.copy(uv)
+
+  r[3] = uv[3] * inv
+  r[4] = uv[4] - r[3] * tz
+
+  r[7] = uv[7] * inv
+  r[8] = uv[8] - r[7] * tz
+
+  return r
+end
+
+
 function Trans.apply_xy(x, y)
   local T = Trans.TRANSFORM
 
@@ -255,6 +451,13 @@ end
 
 function Trans.apply_angle(ang)
   local T = Trans.TRANSFORM
+
+  -- -1 / -2 are pseudo-angles meaning "move up" / "move down" for
+  -- 4TAK movers (doors, plats).  They describe a direction in Z,
+  -- so rotating or mirroring the prefab must not change them.
+  if ang == -1 or ang == -2 then
+    return ang
+  end
 
   if not (T.rotate or T.mirror_x or T.mirror_y) then
     return ang
@@ -335,6 +538,15 @@ function Trans.entity(name, x, y, z, props)
                GAME.PICKUPS[name] or
                GAME.NICE_ITEMS[name]
 
+  -- a canonical 4TAK key classname is a valid name in its own right
+  if not info and GAME.format == "4TAK" then
+    local canon = Key_canonical_name(name)
+
+    if canon and canon == name then
+      info = { id = name }
+    end
+  end
+
   if not info then
     gui.printf("\nLACKING ENTITY : %s\n\n", name)
     return
@@ -356,7 +568,7 @@ function Trans.entity(name, x, y, z, props)
   end
 
   local ent = table.copy(props)
-  ent.id = info.id
+  ent.id = Key_canonical_name(info.id) or info.id
   ent.x  = x
   ent.y  = y
   ent.z  = z
@@ -420,6 +632,9 @@ end
 
 
 function Trans.edge_transform(E, z, ofs_L, ofs_R, deep, over, flip_it)
+  deep = deep or 0
+  over = over or 0
+
   local x1 = E.S.x1
   local y1 = E.S.y1
   local x2 = E.S.x2
@@ -500,6 +715,13 @@ function Mat_lookup_tex(LEVEL, name, missing_mats)
   if LEVEL.psychedelic and LEVEL.psycho_map[name] then
     name = LEVEL.psycho_map[name]
   end
+
+  -- 4TAK fabs use real texture paths, not material keys
+  if GAME.format == "4TAK" and
+     (string.find(name, "/", 1, true) or string.sub(name, 1, 1) == "*" or string.sub(name, 1, 3) == "sky") then
+    return { t = name, f = name }
+  end
+
   local mat = GAME.MATERIALS[name]
 
   -- special handling for DOOM switches
@@ -533,6 +755,12 @@ function Mat_lookup_flat(LEVEL, name, missing_mats)
 
   if LEVEL.psychedelic and LEVEL.psycho_map[name] then
     name = LEVEL.psycho_map[name]
+  end
+
+  -- 4TAK fabs use real texture paths, not material keys
+  if GAME.format == "4TAK" and
+     (string.find(name, "/", 1, true) or string.sub(name, 1, 1) == "*" or string.sub(name, 1, 3) == "sky") then
+    return { t = name, f = name }
   end
 
   local mat = GAME.MATERIALS[name]
@@ -824,6 +1052,10 @@ function brushlib.set_mat(LEVEL, brush, wall, flat)
           C.special   = C.special   or LEVEL.liquid.special
           C.light_add = C.light_add or LEVEL.liquid.light_add
         end
+      end
+
+      if GAME.format == "4TAK" then
+        brushlib.set_kind(brush, "liquid", { medium=LEVEL.liquid.medium })
       end
     end
 

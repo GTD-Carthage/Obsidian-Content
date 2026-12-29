@@ -114,13 +114,13 @@ int StringPrefixCaseCompare(std::string_view A, std::string_view B);
 
 inline int StringToInt(std::string_view value) 
 {
-    int actual_number;
+    int actual_number = 0;
     std::from_chars(value.data(), value.data() + value.size(), actual_number);
     return actual_number;
 }
 inline double StringToDouble(std::string_view value) 
 {
-    double actual_number;
+    double actual_number = 0;
     std::from_chars(value.data(), value.data() + value.size(), actual_number);
     return actual_number;
 }

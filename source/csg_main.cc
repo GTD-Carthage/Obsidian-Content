@@ -181,6 +181,8 @@ double quake_plane_c::CalcZ(double ax, double ay) const
 
 std::vector<csg_brush_c *> all_brushes;
 
+bool csg_entity_warnings = true;
+
 std::vector<csg_entity_c *> all_entities;
 
 std::map<std::string, csg_property_set_c *> all_tex_props;
@@ -1631,6 +1633,11 @@ int CSG_BrushContents(double x, double y, double z, double *liquid_depth)
     brush_quad_tree->BrushContents(x, y, z, &result, liquid_depth);
 
     return result;
+}
+
+bool CSG_PointIsSolid(double x, double y, double z)
+{
+    return CSG_BrushContents(x, y, z, NULL) == MEDIUM_SOLID;
 }
 
 void CSG_spot_processing(int x1, int y1, int x2, int y2, int floor_h)

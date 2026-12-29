@@ -193,6 +193,7 @@ OB_MODULES["ui_mons"] =
       label=_("Default Weapon Starts"),
       valuator = "button",
       default = 1,
+      game = "doomish",
       tooltip=_("Ensure every map can be completed with only the default weapon (ignore weapons obtained from earlier maps)"),
 
     },
@@ -201,6 +202,7 @@ OB_MODULES["ui_mons"] =
       label=_("Quiet Start"),
       valuator = "button",
       default = 0,
+      game = "doomish",
       tooltip=_("Makes start rooms mostly safe - no enemies and all outlooking windows are removed. (windows are retained on Procedural Gotchas) Default Obsidian behavior is 'no'."),
     },
     {

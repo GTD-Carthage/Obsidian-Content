@@ -913,7 +913,11 @@ function Room_pick_edge_prefab(LEVEL, C)
     end
 
     if rand.odds(prob) then
-      -- TODO : reqs.kind = "door",
+      -- 4TAK has real door fabs for plain edge doorways (sliding,
+      -- rotating, areaportal), so actually ask for one there.
+      if GAME.format == "4TAK" then
+        reqs.kind = "door"
+      end
 
       C.is_door = true
     end
@@ -2368,6 +2372,9 @@ function Room_set_kind(R, is_hallway, is_outdoor, is_cave, LEVEL)
       R.id ~= 1
   then
     local park_prob = style_sel("parks", 0, 22, 45, 90)
+    if THEME.park_chance then
+      park_prob = math.max(park_prob, THEME.park_chance)
+    end
     if LEVEL.is_nature then park_prob = 100 end
 
     if rand.odds(park_prob) then
@@ -2596,6 +2603,13 @@ function Room_choose_size(LEVEL, R, not_big)
     end
     if LEVEL.has_absurd_new_area_rules then
       R.floor_limit = R.floor_limit * 4
+    end
+  end
+
+  if R.tak4_layout and LEVEL.size_consistency ~= "strict" then
+    R.size_limit = R.size_limit * R.tak4_layout.size
+    if R.floor_limit > 0 then
+      R.floor_limit = math.max(1, R.floor_limit + R.tak4_layout.floors)
     end
   end
 
@@ -3399,7 +3413,10 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
         if not N and not N2 then
           A.floor_h = nil
           A.ceil_h  = nil
-          A.kind    = "void"
+          -- make it truly void: 'mode' is what the renderer and the
+          -- rest of the pipeline check (a bare kind="void" left the
+          -- area looking like a real liquid with no ceiling).
+          A.mode    = "void"
           goto skip
         end
 
@@ -3857,6 +3874,11 @@ function Room_floor_ceil_heights(LEVEL, SEEDS)
       else
         add_h = add_h + 128
       end
+    end
+
+    if R.tak4_layout then
+      -- Blend toward the intended section before applying user limits.
+      add_h = 16 * math.round((add_h + R.tak4_layout.height) / 32)
     end
 
     -- MSSP: code for the height style control
@@ -4605,6 +4627,8 @@ function Room_build_all(LEVEL, SEEDS)
   Layout_add_traps(LEVEL)
   Layout_decorate_rooms(LEVEL, 1, SEEDS)
 
+  if GAME.format == "4TAK" then TAK4_FACILITY.plan(LEVEL) end
+
   -- do doors before floor heights, they may have a delta_h (esp. joiners)
   Room_reckon_door_tex(LEVEL)
   Room_prepare_skies(LEVEL)
@@ -4614,6 +4638,12 @@ function Room_build_all(LEVEL, SEEDS)
 
   Room_floor_ceil_heights(LEVEL, SEEDS)
   Room_set_sky_heights(LEVEL)
+
+  if GAME.format == "4TAK" then TAK4_FACILITY.connect(LEVEL, SEEDS) end
+
+  -- 4TAK can stack a real second floor inside a room; this registers
+  -- the vertical occupancy of both floors on the shared seeds.
+  Mezzanine_build_all(LEVEL, SEEDS)
 
 
   -- this does other stuff (crates, free-standing cages, etc..)
@@ -4636,6 +4666,8 @@ function Room_build_all(LEVEL, SEEDS)
 
   Render_all_chunks(LEVEL, SEEDS)
   Render_all_areas(LEVEL, SEEDS)
+
+  if GAME.format == "4TAK" then TAK4_FACILITY.install(LEVEL, SEEDS) end
 
   Render_triggers(LEVEL)
   Render_determine_spots(LEVEL, SEEDS)

@@ -1,0 +1,947 @@
+//------------------------------------------------------------------------
+//  4TAK MAP output (Valve 220 format)
+//------------------------------------------------------------------------
+
+#include "4TAK_map.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <string>
+#include <tuple>
+#include <vector>
+
+#ifdef _WIN32
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
+#include "lib_util.h"
+#include "sys_debug.h"
+
+namespace Tak4
+{
+
+namespace
+{
+
+const char *DEFAULT_WALL = "e1u1/metal1_1";
+const char *DEFAULT_FLOOR = "e1u1/floor3_1";
+const char *DEFAULT_CEIL  = "e1u1/ceil1_1";
+
+std::string EnvOr(const char *name, const char *fallback)
+{
+    const char *value = std::getenv(name);
+
+    if (value && *value)
+    {
+        return value;
+    }
+
+    return fallback;
+}
+
+// Doom texture names are upper-case and have no path.  4TAK texture
+// names are either pathed (e1u1/wall1_1) or lower-case specials (sky1,
+// *water1, hint, clip...).  During the bootstrap phase we map anything
+// that looks like a Doom texture onto a sensible 4TAK default.
+bool LooksLikeDoomTexture(const std::string &tex)
+{
+    if (tex.empty())
+    {
+        return true;
+    }
+
+    if (tex.find('/') != std::string::npos)
+    {
+        return false;
+    }
+
+    if (tex[0] == '*' || tex[0] == '_')
+    {
+        return false;
+    }
+
+    for (char c : tex)
+    {
+        if (c >= 'a' && c <= 'z')
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+std::string FaceTexture(const csg_property_set_c &face, const char *fallback)
+{
+    std::string tex = face.getStr("tex");
+
+    if (LooksLikeDoomTexture(tex))
+    {
+        return fallback;
+    }
+
+    return tex;
+}
+
+void BaseFlags(const csg_brush_c *B, int *contents, int *surf, int *value)
+{
+    *contents = 0;
+    *surf     = 0;
+    *value    = 0;
+
+    if (B->bkind == BKIND_Liquid)
+    {
+        const std::string medium = B->props.getStr("medium");
+
+        if (StringCompare(medium, "lava") == 0)
+        {
+            *contents = CONTENTS_LAVA;
+        }
+        else if (StringCompare(medium, "slime") == 0)
+        {
+            *contents = CONTENTS_SLIME;
+        }
+        else
+        {
+            *contents = CONTENTS_WATER;
+        }
+    }
+
+    if (B->bflags & BFLAG_Sky)
+    {
+        *surf |= SURF_SKY;
+    }
+
+    if (B->bflags & BFLAG_NoDraw)
+    {
+        *surf |= SURF_NODRAW;
+    }
+
+    // Trigger models are nonblocking to the planner, but must compile
+    // as ordinary brush models. The game sets SOLID_TRIGGER at spawn.
+    if (B->link_ent && B->link_ent->id.compare(0, 8, "trigger_") == 0)
+    {
+        *contents = CONTENTS_SOLID;
+        *surf = SURF_NODRAW;
+        *value = 0;
+        return;
+    }
+
+    if (B->bflags & BFLAG_Detail)
+    {
+        *contents |= CONTENTS_DETAIL;
+    }
+
+    // Planner traces ignore monster-only exclusion volumes. Preserve the
+    // authored collision mask so those volumes remain open to players.
+    if ((B->bflags & BFLAG_NoClip) && B->props.getInt("contents", 0) != CONTENTS_MONSTERCLIP)
+    {
+        *contents |= CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP;
+    }
+
+    int extra_contents = B->props.getInt("contents", 0);
+    int extra_surf     = B->props.getInt("surf", 0);
+    int extra_value    = B->props.getInt("value", 0);
+
+    *contents |= extra_contents;
+    *surf |= extra_surf;
+    *value = std::max(*value, extra_value);
+}
+
+void FaceFlags(const csg_brush_c *B, const csg_property_set_c &face, int *contents, int *surf, int *value)
+{
+    BaseFlags(B, contents, surf, value);
+
+    *contents |= face.getInt("contents", 0);
+    *surf |= face.getInt("surf", 0);
+    *value = std::max(*value, face.getInt("value", 0));
+
+    int light = face.getInt("light_add", 0);
+
+    if (light > 0)
+    {
+        *surf |= SURF_LIGHT;
+        *value = std::max(*value, light);
+    }
+}
+
+struct PolyVertex
+{
+    double              x, y;
+    const brush_vert_c *v;
+};
+
+// CSG can leave duplicate and non-convex vertex loops behind.  Quake
+// brushes are convex, so de-duplicate and take the convex hull.
+void NormalizePolygon(const csg_brush_c *B, std::vector<PolyVertex> &poly)
+{
+    poly.clear();
+
+    for (const brush_vert_c *V : B->verts)
+    {
+        bool duplicate = false;
+
+        for (const PolyVertex &P : poly)
+        {
+            if (std::fabs(P.x - V->x) < 0.01 && std::fabs(P.y - V->y) < 0.01)
+            {
+                duplicate = true;
+                break;
+            }
+        }
+
+        if (!duplicate)
+        {
+            poly.push_back({V->x, V->y, V});
+        }
+    }
+
+    if (poly.size() < 3)
+    {
+        return;
+    }
+
+    std::sort(poly.begin(), poly.end(), [](const PolyVertex &a, const PolyVertex &b) {
+        if (a.x != b.x)
+        {
+            return a.x < b.x;
+        }
+        return a.y < b.y;
+    });
+
+    const auto cross = [](const PolyVertex &O, const PolyVertex &A, const PolyVertex &B) {
+        return (A.x - O.x) * (B.y - O.y) - (A.y - O.y) * (B.x - O.x);
+    };
+
+    std::vector<PolyVertex> hull(2 * poly.size());
+    int k = 0;
+
+    for (size_t i = 0; i < poly.size(); i++)
+    {
+        while (k >= 2 && cross(hull[k - 2], hull[k - 1], poly[i]) <= 0)
+        {
+            k--;
+        }
+
+        hull[k++] = poly[i];
+    }
+
+    for (int i = static_cast<int>(poly.size()) - 2, t = k + 1; i >= 0; i--)
+    {
+        while (k >= t && cross(hull[k - 2], hull[k - 1], poly[i]) <= 0)
+        {
+            k--;
+        }
+
+        hull[k++] = poly[i];
+    }
+
+    hull.resize(k - 1);
+    poly = hull;
+}
+
+bool FindTriangle(const std::vector<PolyVertex> &poly, int idx[3])
+{
+    const int n = static_cast<int>(poly.size());
+
+    for (int i = 0; i < n; i++)
+    {
+        for (int j = i + 1; j < n; j++)
+        {
+            for (int k = j + 1; k < n; k++)
+            {
+                const double ax = poly[i].x, ay = poly[i].y;
+                const double bx = poly[j].x, by = poly[j].y;
+                const double cx = poly[k].x, cy = poly[k].y;
+
+                const double cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+
+                if (std::fabs(cross) > 1e-6)
+                {
+                    idx[0] = i;
+                    idx[1] = j;
+                    idx[2] = k;
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+void SwapPoint(double p[3][3], int a, int b)
+{
+    for (int k = 0; k < 3; k++)
+    {
+        std::swap(p[a][k], p[b][k]);
+    }
+}
+
+// Produce three points whose order matches q2tool's plane convention:
+//   normal = cross(p0 - p1, p2 - p1)
+void PlanePoints(const std::vector<PolyVertex> &poly, const brush_plane_c &P, bool is_top, double bottom_cap,
+                 double top_cap, double out[3][3])
+{
+    int idx[3];
+
+    if (!FindTriangle(poly, idx))
+    {
+        // degenerate brush, emit something harmless
+        for (int i = 0; i < 3; i++)
+        {
+            out[i][0] = i;
+            out[i][1] = 0;
+            out[i][2] = 0;
+        }
+        return;
+    }
+
+    const bool uncapped_top    = is_top && (P.z >= EXTREME_H - 1);
+    const bool uncapped_bottom = !is_top && (P.z <= -EXTREME_H + 1);
+
+    for (int i = 0; i < 3; i++)
+    {
+        const PolyVertex &V = poly[idx[i]];
+        out[i][0] = V.x;
+        out[i][1] = V.y;
+
+        if (uncapped_top)
+        {
+            out[i][2] = top_cap;
+        }
+        else if (uncapped_bottom)
+        {
+            out[i][2] = bottom_cap;
+        }
+        else
+        {
+            out[i][2] = P.CalcZ(V.x, V.y);
+        }
+    }
+
+    // normal of the triangle as given
+    const double ax = out[1][0] - out[0][0], ay = out[1][1] - out[0][1], az = out[1][2] - out[0][2];
+    const double bx = out[2][0] - out[0][0], by = out[2][1] - out[0][1], bz = out[2][2] - out[0][2];
+
+    const double nz = ax * by - ay * bx;
+
+    const bool need_outward = is_top ? (nz < 0) : (nz > 0);
+
+    if (need_outward)
+    {
+        SwapPoint(out, 1, 2);
+    }
+
+    // q2tool uses cross(p0 - p1, p2 - p1), which is the opposite of
+    // cross(p1 - p0, p2 - p0).  Swapping the last two points fixes it.
+    SwapPoint(out, 1, 2);
+}
+
+} // namespace
+
+//------------------------------------------------------------------------
+
+MapWriter::MapWriter() : fp(nullptr), entity_open(false), bottom_cap(-4096), top_cap(4096)
+{
+}
+
+MapWriter::~MapWriter()
+{
+    Close();
+}
+
+bool MapWriter::Open(const std::string &filename)
+{
+    Close();
+
+    fp = FileOpen(filename, "w");
+
+    if (!fp)
+    {
+        LogPrint("4TAK: failed to create map file: %s\n", filename.c_str());
+        return false;
+    }
+
+    LogPrint("4TAK: writing %s\n", filename.c_str());
+    return true;
+}
+
+void MapWriter::Close()
+{
+    if (fp)
+    {
+        if (entity_open)
+        {
+            fprintf(fp, "}\n");
+        }
+
+        fclose(fp);
+        fp = nullptr;
+    }
+
+    entity_open = false;
+}
+
+void MapWriter::SetCaps(double bottom, double top)
+{
+    if (bottom < top)
+    {
+        bottom_cap = bottom;
+        top_cap    = top;
+    }
+}
+
+void MapWriter::Comment(const std::string &text)
+{
+    if (fp)
+    {
+        fprintf(fp, "// %s\n", text.c_str());
+    }
+}
+
+void MapWriter::EntityBegin(const std::string &classname)
+{
+    if (!fp)
+    {
+        return;
+    }
+
+    if (entity_open)
+    {
+        EntityEnd();
+    }
+
+    fprintf(fp, "{\n");
+    EntityKey("classname", classname);
+    entity_open = true;
+}
+
+void MapWriter::EntityKey(const std::string &key, const std::string &value)
+{
+    if (!fp)
+    {
+        return;
+    }
+
+    fprintf(fp, "\"%s\" \"%s\"\n", key.c_str(), value.c_str());
+}
+
+void MapWriter::EntityEnd()
+{
+    if (fp && entity_open)
+    {
+        fprintf(fp, "}\n");
+        entity_open = false;
+    }
+}
+
+// Valve 220 scale fields alone don't guarantee unit density: the axes
+// themselves may be stretched, skewed or off-plane after fitting a slope.
+static uv_matrix_c UnitFrame(const double p[3][3], const uv_matrix_c *uv)
+{
+    using V = std::array<double,3>;
+    auto dot = [](V a, V b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; };
+    auto cross = [](V a, V b) -> V {
+        return {a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]};
+    };
+    auto unit = [&](V a) {
+        double len = std::sqrt(dot(a,a));
+        if (len > 0) for (double &x : a) x /= len;
+        return a;
+    };
+    V a{}, b{}, u{1,0,0}, v{0,-1,0};
+    for (int i=0; i<3; ++i)
+    {
+        a[i] = p[1][i]-p[0][i];
+        b[i] = p[2][i]-p[0][i];
+        if (uv) { u[i] = uv->s[i]; v[i] = uv->t[i]; }
+    }
+    V n = unit(cross(a,b));
+    V tangent = cross(cross(n,u),n);
+    if (dot(tangent,tangent) < 1e-12) tangent = cross(v,n);
+    if (dot(tangent,tangent) < 1e-12) tangent = a;
+    u = unit(tangent);
+    V other = unit(cross(n,u));
+    const double sign = dot(other,v) < 0 ? -1 : 1;
+    uv_matrix_c result{};
+    for (int i=0; i<3; ++i)
+    {
+        result.s[i] = float(u[i]);
+        result.t[i] = float(other[i]*sign);
+    }
+    result.s[3] = uv ? uv->s[3] : 0;
+    result.t[3] = uv ? uv->t[3] : 0;
+    return result;
+}
+
+void MapWriter::PrintSide(const double p[3][3], const std::string &tex, const uv_matrix_c *uv, int contents, int surf,
+                          int value)
+{
+    fprintf(fp, "( %.12g %.12g %.12g ) ( %.12g %.12g %.12g ) ( %.12g %.12g %.12g ) %s ", p[0][0], p[0][1], p[0][2], p[1][0], p[1][1],
+            p[1][2], p[2][0], p[2][1], p[2][2], tex.c_str());
+
+    const auto frame = UnitFrame(p, uv);
+    fprintf(fp, "[ %.9g %.9g %.9g %g ] [ %.9g %.9g %.9g %g ] 0 1 1", frame.s[0], frame.s[1],
+            frame.s[2], frame.s[3], frame.t[0], frame.t[1], frame.t[2], frame.t[3]);
+
+    if (contents || surf || value)
+    {
+        fprintf(fp, " %d %d %d", contents, surf, value);
+    }
+
+    fprintf(fp, "\n");
+}
+
+namespace
+{
+// Only compare properties actually emitted by the Valve 220 writer. Keep
+// explicit UV matrices distinct from generated world-aligned coordinates.
+using FaceKey = std::tuple<std::string, int, int, int, bool, std::array<float, 8>>;
+using BoxKey = std::array<FaceKey, 6>;
+
+FaceKey OutputFace(const csg_brush_c *B, const csg_property_set_c &face,
+                   const uv_matrix_c *uv, const char *fallback)
+{
+    int contents, surf, value;
+    FaceFlags(B, face, &contents, &surf, &value);
+    std::array<float, 8> axes{};
+    if (uv)
+    {
+        std::copy_n(uv->s, 4, axes.begin());
+        std::copy_n(uv->t, 4, axes.begin() + 4);
+    }
+    return {FaceTexture(face, fallback), contents, surf, value, uv != nullptr, axes};
+}
+
+struct WorldBox
+{
+    size_t index;
+    size_t style;
+    std::array<double, 3> lo, hi;
+    bool changed = false;
+};
+
+// A union is a box only when both transverse spans match. Sweep all
+// three axes to a fixed point; a vertical join may enable a horizontal one.
+void MergeBoxes(std::vector<WorldBox> &boxes, std::vector<bool> &removed)
+{
+    size_t before;
+    do
+    {
+        before = boxes.size();
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            const int u = (axis + 1) % 3, v = (axis + 2) % 3;
+            auto span = [u,v](const WorldBox &b) {
+                return std::tie(b.style, b.lo[u], b.hi[u], b.lo[v], b.hi[v]);
+            };
+            std::sort(boxes.begin(), boxes.end(), [&](const WorldBox &a, const WorldBox &b) {
+                if (span(a) != span(b)) return span(a) < span(b);
+                return std::tie(a.lo[axis], a.index) < std::tie(b.lo[axis], b.index);
+            });
+            size_t count = 0;
+            for (const WorldBox &b : boxes)
+            {
+                if (count && span(boxes[count-1]) == span(b) && boxes[count-1].hi[axis] >= b.lo[axis])
+                {
+                    WorldBox &a = boxes[count-1];
+                    a.hi[axis] = std::max(a.hi[axis], b.hi[axis]);
+                    a.changed = true;
+                    removed[b.index] = true;
+                }
+                else
+                    boxes[count++] = b;
+            }
+            boxes.resize(count);
+        }
+    } while (boxes.size() < before);
+}
+} // namespace
+
+size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
+{
+    std::map<BoxKey, size_t> styles;
+    std::vector<WorldBox> boxes;
+    std::vector<bool> removed(brushes.size());
+    std::vector<PolyVertex> p;
+    for (size_t i = 0; i < brushes.size(); ++i)
+    {
+        const auto *B = brushes[i];
+        if (B->link_ent || B->verts.size() != 4 || B->t.slope || B->b.slope ||
+            (B->bkind != BKIND_Solid && B->bkind != BKIND_Liquid)) continue;
+        NormalizePolygon(B, p);
+        if (p.size() != 4 || p[0].y != p[1].y || p[1].x != p[2].x ||
+            p[2].y != p[3].y || p[3].x != p[0].x) continue;
+        double lo = B->b.z <= -EXTREME_H + 1 ? bottom_cap : B->b.z;
+        double hi = B->t.z >= EXTREME_H - 1 ? top_cap : B->t.z;
+        if (hi - lo < 0.01) continue;
+        BoxKey key;
+        for (int k = 0; k < 4; ++k)
+            key[k] = OutputFace(B, p[k].v->face, p[k].v->uv_mat, DEFAULT_WALL);
+        key[4] = OutputFace(B, B->b.face, B->b.uv_mat, DEFAULT_CEIL);
+        key[5] = OutputFace(B, B->t.face, B->t.uv_mat, DEFAULT_FLOOR);
+        const auto style = styles.emplace(key, styles.size()).first->second;
+        boxes.push_back({i, style, {p[0].x,p[0].y,lo}, {p[2].x,p[2].y,hi}});
+    }
+
+    MergeBoxes(boxes, removed);
+    std::vector<const WorldBox *> replacements(brushes.size());
+    for (const auto &box : boxes)
+        if (box.changed) replacements[box.index] = &box;
+
+    // Preserve output order and leave the CSG objects used for navigation,
+    // entity placement and collision untouched.
+    for (size_t i = 0; i < brushes.size(); ++i)
+    {
+        if (removed[i]) continue;
+        const auto *B = brushes[i];
+        const auto *box = replacements[i];
+        if (!box)
+        {
+            Brush(B);
+            continue;
+        }
+        WriteBrush(B, box->lo.data(), box->hi.data());
+    }
+    return std::count(removed.begin(), removed.end(), true);
+}
+
+void MapWriter::Brush(const csg_brush_c *B)
+{
+    WriteBrush(B, nullptr, nullptr);
+}
+
+void MapWriter::TriggerBox(const double lo[3], const double hi[3])
+{
+    fprintf(fp, "{\n");
+    for (int axis = 0; axis < 3; ++axis)
+    {
+        const int u = (axis + 1) % 3, v = (axis + 2) % 3;
+        uv_matrix_c uv{};
+        uv.s[u] = 1;
+        uv.t[v] = -1;
+        for (int side = 0; side < 2; ++side)
+        {
+            double p[3][3];
+            for (auto &point : p)
+            {
+                std::copy_n(lo, 3, point);
+                point[axis] = side ? hi[axis] : lo[axis];
+            }
+            p[1 + side][u] = hi[u];
+            p[2 - side][v] = hi[v];
+            PrintSide(p, "e1u1/trigger", &uv, CONTENTS_SOLID, SURF_NODRAW, 0);
+        }
+    }
+    fprintf(fp, "}\n");
+}
+
+void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double *hi)
+{
+    if (!fp || !B || B->verts.size() < 3)
+    {
+        return;
+    }
+
+    std::vector<PolyVertex> poly;
+    NormalizePolygon(B, poly);
+
+    if (lo)
+    {
+        // Normalized boxes start at the southwest corner and wind CCW.
+        poly[0].x = poly[3].x = lo[0];
+        poly[1].x = poly[2].x = hi[0];
+        poly[0].y = poly[1].y = lo[1];
+        poly[2].y = poly[3].y = hi[1];
+    }
+
+    if (poly.size() < 3)
+    {
+        return;
+    }
+
+    // Determine the winding of the XY polygon.  The CSG code does not
+    // guarantee a consistent order, and the outward normal of a side
+    // depends on it.
+    double area2 = 0;
+
+    for (size_t i = 0; i < poly.size(); i++)
+    {
+        const PolyVertex &A = poly[i];
+        const PolyVertex &C = poly[(i + 1) % poly.size()];
+
+        area2 += A.x * C.y - C.x * A.y;
+    }
+
+    if (std::fabs(area2) < 1e-6)
+    {
+        // degenerate polygon
+        return;
+    }
+
+    // drop zero-height brushes, they cannot seal anything and the
+    // compiler reports them as "no visible sides"
+    double low = 1e9, high = -1e9;
+
+    for (const PolyVertex &P : poly)
+    {
+        low = std::min(low, std::min(B->b.CalcZ(P.x, P.y), B->t.CalcZ(P.x, P.y)));
+        high = std::max(high, std::max(B->b.CalcZ(P.x, P.y), B->t.CalcZ(P.x, P.y)));
+    }
+
+    if (high - low < 0.01)
+    {
+        return;
+    }
+
+    const bool ccw = (area2 > 0);
+
+    // Neighbouring brushes meet exactly at coplanar faces: no overlap is
+    // applied here.  Sealing is handled by the natural floor/wall/ceiling
+    // shell (and, if needed, an explicit seal elsewhere), not by
+    // interpenetration.
+    fprintf(fp, "// brush\n{\n");
+
+    // side faces
+    const int n = static_cast<int>(poly.size());
+
+    std::vector<std::array<double, 3>> seen;
+
+    for (int i = 0; i < n; i++)
+    {
+        const PolyVertex &A = poly[i];
+        const PolyVertex &C = poly[(i + 1) % n];
+
+        const double dx = C.x - A.x;
+        const double dy = C.y - A.y;
+
+        const double len = std::hypot(dx, dy);
+
+        if (len < 1e-6)
+        {
+            continue;
+        }
+
+        // outward normal, and plane distance
+        const double nx   = (ccw ? dy : -dy) / len;
+        const double ny   = (ccw ? -dx : dx) / len;
+        const double dist = nx * A.x + ny * A.y;
+
+        bool duplicate = false;
+
+        for (const auto &P : seen)
+        {
+            if (std::fabs(P[0] - nx) < 1e-4 && std::fabs(P[1] - ny) < 1e-4 && std::fabs(P[2] - dist) < 1e-3)
+            {
+                duplicate = true;
+                break;
+            }
+        }
+
+        if (duplicate)
+        {
+            continue;
+        }
+
+        seen.push_back({nx, ny, dist});
+
+        double p[3][3];
+
+        if (ccw)
+        {
+            p[0][0] = C.x; p[0][1] = C.y; p[0][2] = 0;
+            p[1][0] = A.x; p[1][1] = A.y; p[1][2] = 0;
+        }
+        else
+        {
+            p[0][0] = A.x; p[0][1] = A.y; p[0][2] = 0;
+            p[1][0] = C.x; p[1][1] = C.y; p[1][2] = 0;
+        }
+
+        p[2][0] = A.x;
+        p[2][1] = A.y;
+        p[2][2] = 1;
+
+        int contents, surf, value;
+        FaceFlags(B, A.v->face, &contents, &surf, &value);
+
+        uv_matrix_c fallback;
+        fallback.s[0] = dx / len; fallback.s[1] = dy / len; fallback.s[2] = 0; fallback.s[3] = 0;
+        fallback.t[0] = 0; fallback.t[1] = 0; fallback.t[2] = -1; fallback.t[3] = 0;
+
+        PrintSide(p, FaceTexture(A.v->face, DEFAULT_WALL), A.v->uv_mat ? A.v->uv_mat : &fallback,
+                  contents, surf, value);
+    }
+
+    // top
+    {
+        double p[3][3];
+        PlanePoints(poly, B->t, true, bottom_cap, top_cap, p);
+        if (hi) for (auto &point : p) point[2] = hi[2];
+
+        int contents, surf, value;
+        FaceFlags(B, B->t.face, &contents, &surf, &value);
+
+        uv_matrix_c fallback;
+        fallback.s[0] = 1; fallback.s[1] = 0; fallback.s[2] = 0; fallback.s[3] = 0;
+        fallback.t[0] = 0; fallback.t[1] = 1; fallback.t[2] = 0; fallback.t[3] = 0;
+
+        PrintSide(p, FaceTexture(B->t.face, DEFAULT_FLOOR), B->t.uv_mat ? B->t.uv_mat : &fallback,
+                  contents, surf, value);
+    }
+
+    // bottom
+    {
+        double p[3][3];
+        PlanePoints(poly, B->b, false, bottom_cap, top_cap, p);
+        if (lo) for (auto &point : p) point[2] = lo[2];
+
+        int contents, surf, value;
+        FaceFlags(B, B->b.face, &contents, &surf, &value);
+
+        uv_matrix_c fallback;
+        fallback.s[0] = 1; fallback.s[1] = 0; fallback.s[2] = 0; fallback.s[3] = 0;
+        fallback.t[0] = 0; fallback.t[1] = 1; fallback.t[2] = 0; fallback.t[3] = 0;
+
+        PrintSide(p, FaceTexture(B->b.face, DEFAULT_CEIL), B->b.uv_mat ? B->b.uv_mat : &fallback,
+                  contents, surf, value);
+    }
+
+    fprintf(fp, "}\n");
+}
+
+//------------------------------------------------------------------------
+
+bool CompileMap(const std::string &mapfile, const std::string &moddir, const std::string &basedir,
+                const std::string &gamedir, const std::string &flags, std::string *logfile)
+{
+    const std::string tool = EnvOr("TAK4TOOL", "q2tool");
+
+    std::string cmd = "\"" + tool + "\"";
+
+    std::string flags_arg = flags;
+
+    if (flags_arg.empty())
+    {
+        // Default: geometry + visibility only.  RAD runs for hours on
+        // generated maps, so it is never on by default.
+        flags_arg = "-bsp -qbsp -vis -fast";
+    }
+
+    // -qbsp must always be passed: without it the brushes are never
+    // converted to BSP and the world leaks at compile time.  A user
+    // override in TAK4TOOL_FLAGS that omits it is corrected here rather
+    // than failing the build later.
+    if (flags_arg.find("-qbsp") == std::string::npos)
+    {
+        flags_arg += " -qbsp";
+    }
+
+    cmd += " " + flags_arg;
+
+    if (!moddir.empty())
+    {
+        cmd += " -moddir \"" + moddir + "\"";
+    }
+    if (!basedir.empty())
+    {
+        cmd += " -basedir \"" + basedir + "\"";
+    }
+    if (!gamedir.empty())
+    {
+        cmd += " -gamedir \"" + gamedir + "\"";
+    }
+
+    cmd += " \"" + mapfile + "\"";
+
+    if (logfile)
+    {
+        *logfile = mapfile;
+        ReplaceExtension(*logfile, ".q2tool.log");
+        cmd += " > \"" + *logfile + "\" 2>&1";
+    }
+
+    // cmd.exe strips the first and last quote of the /c command line.
+    // Wrap the whole thing so the quoted executable path survives.
+    cmd = "\"" + cmd + "\"";
+
+    LogPrint("4TAK: %s\n", cmd.c_str());
+
+    int result = 0;
+
+#ifdef _WIN32
+    {
+        const int timeout_sec = StringToInt(EnvOr("TAK4TOOL_TIMEOUT", "1800"));
+
+        const std::string cmdline = "cmd.exe /c " + cmd;
+
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
+
+        ZeroMemory(&si, sizeof(si));
+        si.cb = sizeof(si);
+        si.dwFlags = STARTF_USESHOWWINDOW;
+        si.wShowWindow = SW_HIDE;
+        ZeroMemory(&pi, sizeof(pi));
+
+        std::vector<char> cmdbuf(cmdline.begin(), cmdline.end());
+        cmdbuf.push_back('\0');
+
+        if (!CreateProcessA(NULL, cmdbuf.data(), NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
+        {
+            LogPrint("4TAK: could not launch q2tool\n");
+            return false;
+        }
+
+        const DWORD wait_ms = (timeout_sec > 0) ? static_cast<DWORD>(timeout_sec) * 1000 : INFINITE;
+        const DWORD wait = WaitForSingleObject(pi.hProcess, wait_ms);
+
+        if (wait == WAIT_TIMEOUT)
+        {
+            LogPrint("4TAK: q2tool timed out after %d seconds, killing it\n", timeout_sec);
+            TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, 5000);
+            result = -1;
+        }
+        else
+        {
+            DWORD code = 0;
+            GetExitCodeProcess(pi.hProcess, &code);
+            result = static_cast<int>(code);
+        }
+
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+    }
+#else
+    result = std::system(cmd.c_str());
+#endif
+
+    if (result != 0)
+    {
+        LogPrint("4TAK: q2tool failed (code %d)\n", result);
+        return false;
+    }
+
+    // q2tool returns success even when a leak was found, but then no
+    // BSP file is produced.
+    std::string bsp = mapfile;
+    ReplaceExtension(bsp, ".bsp");
+
+    if (!FileExists(bsp))
+    {
+        LogPrint("4TAK: q2tool produced no BSP (leak or error)\n");
+        return false;
+    }
+
+    return true;
+}
+
+} // namespace Tak4

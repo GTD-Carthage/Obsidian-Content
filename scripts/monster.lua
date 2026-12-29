@@ -324,6 +324,11 @@ function Monster_pacing(LEVEL)
 
   visit_the_rest()
 
+  -- 4TAK encounter arc: let the role of a room shape its pressure
+  if GAME.format == "4TAK" then
+    ArcTAK4_apply_pacing(LEVEL)
+  end
+
   dump_pacing()
 end
 
@@ -363,6 +368,14 @@ function Monster_assign_bosses(LEVEL)
     if R.is_exit then score = score + 40 end
 
     score = score + R.svolume
+
+    -- 4TAK encounter arc : bosses belong in the climax, not in a
+    -- random side room
+    if GAME.format == "4TAK" and ArcTAK4_budget_enabled() and R.tak4_arc_role then
+      if R.tak4_arc_role == "climax" then score = score + 300 end
+      if R.tak4_arc_role == "arena"  then score = score + 100 end
+      if R.tak4_arc_role == "exit"   then score = score + 200 end
+    end
 
     -- tie breaker
     return score + gui.random() * 3
@@ -421,6 +434,21 @@ function Monster_assign_bosses(LEVEL)
       end
     end
   end
+
+  -- 4TAK encounter arc : a boss room is always the climax (unless it
+  -- is the start or the exit, which keep their own budget)
+  if GAME.format == "4TAK" then
+    for _,R in pairs(LEVEL.rooms) do
+      if R.boss_fight and R.tak4_arc_role and
+         R.tak4_arc_role ~= "exit" and not R.is_start then
+        R.tak4_arc_role = "climax"
+        R.tak4_arc_boss = true
+      end
+    end
+
+    -- the boss room may have just changed role: refresh its pressure
+    ArcTAK4_apply_pacing(LEVEL)
+  end
 end
 
 
@@ -470,7 +498,9 @@ function Monster_zone_palettes(LEVEL)
     -- the indices represent: none | less | some | more
     local quants = {}
 
-    local skip_perc = rand.pick(PARAM.skip_monsters or { 25 })
+    local skip_list = PARAM.skip_monsters
+    if not skip_list or #skip_list == 0 then skip_list = { 25 } end
+    local skip_perc = rand.pick(skip_list)
 
     -- skip less monsters in small early maps
     if #LEVEL.zones == 1 and LEVEL.monster_level < 5 then
@@ -903,6 +933,12 @@ function Monster_fill_room(LEVEL, R, SEEDS)
     gui.debugf("raw number_of_kinds in %s : tally:%d / %d seeds | base:%1.2f factor:%1.2f ---> %1.2f\n",
                R.name, fodder_tally, R.svolume, base_num, factor, num)
 --]]
+
+    -- 4TAK encounter arc : richer mix in arenas, lean intro fights
+    if GAME.format == "4TAK" then
+      base_num = base_num * ArcTAK4_kinds(R)
+    end
+
     num = math.floor(base_num)
 
     num = math.clamp(1, num, 5)
@@ -1004,6 +1040,11 @@ function Monster_fill_room(LEVEL, R, SEEDS)
     if R.pressure == "none" then qty = -EXTREME_H end
     if R.pressure == "low"  then qty = qty / 2.5 end
     if R.pressure == "high" then qty = qty * 1.5 end
+
+    -- 4TAK encounter arc budget
+    if GAME.format == "4TAK" then
+      qty = qty * ArcTAK4_qty(R)
+    end
 
     -- game along adjustment
     qty = qty * (0.9 + LEVEL.game_along * 0.2)
@@ -1349,6 +1390,12 @@ function Monster_fill_room(LEVEL, R, SEEDS)
       end
     end
 
+    -- 4TAK encounter arc : role shapes the tier and mix
+    -- (weapon gating above is never bypassed)
+    if GAME.format == "4TAK" then
+      prob = prob * ArcTAK4_monster_prob(LEVEL, R, info)
+    end
+
     return prob
   end
 
@@ -1367,6 +1414,11 @@ function Monster_fill_room(LEVEL, R, SEEDS)
       if info.level > max_level then
         d = d / 4
       end
+    end
+
+    -- 4TAK encounter arc : arenas and finales get a real threat
+    if GAME.format == "4TAK" then
+      d = d * ArcTAK4_density(R)
     end
 
     -- adjustment for single-monster levels
@@ -1479,6 +1531,54 @@ function Monster_fill_room(LEVEL, R, SEEDS)
 
       gui.debugf("  #%d %s\n", i, mon)
       LEVEL.mon_stats[mon] = (LEVEL.mon_stats[mon] or 0) + 1
+    end
+
+    -- 4TAK encounter arc : the intro teaches the level's first new
+    -- monster, and the climax guarantees an elite.
+    if GAME.format == "4TAK" and ArcTAK4_budget_enabled() then
+      if R.tak4_arc_role == "intro" then
+        local teach = ArcTAK4_teaching_monster(LEVEL)
+        local tinfo = teach and GAME.MONSTERS[teach]
+
+        if tinfo and ArcTAK4_monster_allowed(LEVEL, R, teach, tinfo) and
+           room_size_factor(teach) > 0.2 then
+          R.tak4_arc_teach = teach
+          palette[teach] = palette[teach] or 1
+          gui.debugf("ARC: intro teaches %s\n", teach)
+        end
+      end
+
+      if R.tak4_arc_role == "climax" or R.tak4_arc_role == "exit" then
+        local elite_tab = {}
+
+        for mon,_ in pairs(LEVEL.global_pal) do
+          local info = GAME.MONSTERS[mon]
+
+          if info and not palette[mon] and
+             ArcTAK4_monster_allowed(LEVEL, R, mon, info) and
+             room_size_factor(mon) > 0.2 then
+            local score = (info.health or 0) + (info.damage or 0) * 20
+
+            if info.boss_type then score = score * 2 end
+
+            -- boss-tier chance peaks near the end of a unit
+            if info.boss_type and
+               ((LEVEL.ep_along or 0) >= 0.75 or (R.lev_along or 0) >= 0.85) then
+              score = score * 1.5
+            end
+
+            elite_tab[mon] = score
+          end
+        end
+
+        if not table.empty(elite_tab) then
+          local elite = rand.key_by_probs(elite_tab)
+
+          R.tak4_arc_elite = elite
+          palette[elite] = palette[elite] or 1
+          gui.debugf("ARC: %s elite %s\n", R.tak4_arc_role, elite)
+        end
+      end
     end
 
     return palette
@@ -1609,6 +1709,40 @@ function Monster_fill_room(LEVEL, R, SEEDS)
     return mon, info
   end
 
+  local occupied, coop_queue = {}, {}
+
+  local function place_coop(M)
+    local x,y,z,r = M.x,M.y,M.z,M.r
+    local function fits(px, py)
+      for _,N in ipairs(occupied) do
+        if math.abs(px-N.x) < r+N.r and math.abs(py-N.y) < r+N.r and
+           z < N.z+N.h and N.z < z+M.h then return false end
+      end
+      if gui.trace_ray(x,y,z+8, px,py,z+8, "p") then return false end
+      -- The exporter also checks the center up to origin + 56. Reject
+      -- blocked candidates here before its lateral relocation can move
+      -- a monster across a thin wall.
+      if gui.trace_ray(px,py,z+4, px,py,z+math.max(80,M.h-1), "p") then return false end
+      for _,sx in ipairs({-r,r}) do
+        for _,sy in ipairs({-r,r}) do
+          if gui.trace_ray(px,py,z+8, px+sx,py+sy,z+8, "p") then return false end
+          if gui.trace_ray(px+sx,py+sy,z+4, px+sx,py+sy,z+M.h-1, "p") then
+            return false
+          end
+        end
+      end
+      return true
+    end
+
+    for _,p in ipairs(M.candidates) do
+      if fits(p[1],p[2]) then
+        Trans.entity(M.mon, p[1], p[2], z, M.props)
+        table.insert(occupied, {x=p[1], y=p[2], z=z, r=r, h=M.h})
+        return
+      end
+    end
+  end
+
   local function place_monster(mon, spot, x, y, z, all_skills, mode)
     local info = GAME.MONSTERS[mon]
 
@@ -1667,8 +1801,79 @@ function Monster_fill_room(LEVEL, R, SEEDS)
     if skill <= 1 then props.flags = props.flags + DOOM_FLAGS.EASY end
     if skill <= 2 then props.flags = props.flags + DOOM_FLAGS.MEDIUM end
 
+    -- 4TAK skill filtering (global spawnflags)
+    if GAME.format == "4TAK" then
+      local sf = 0
+      local rank = math.floor(spot.rank or 0)
+
+      if rank >= 3 then
+        sf = sf + 0x100          -- not on easy
+      elseif rank <= 1 then
+        sf = sf + 0x400          -- not on hard
+      end
+
+      if info.boss_type then
+        sf = sf + 0x100          -- bosses never on easy
+      end
+
+      if sf > 0 then props.spawnflags = sf end
+    end
+
     LEVEL.mon_count = LEVEL.mon_count + 1
     Trans.entity(mon, x, y, z, props)
+
+    -- one combat waypoint per room helps the 4TAK monster navigation
+    if GAME.format == "4TAK" and not R.tak4_combat_point and R.entry_coord then
+      R.tak4_combat_point = true
+      Trans.entity("point_combat", R.entry_coord.x, R.entry_coord.y, R.entry_coord.z, {})
+    end
+
+    LEVEL.mon_stats = LEVEL.mon_stats or {}
+    LEVEL.mon_stats[mon] = (LEVEL.mon_stats[mon] or 0) + 1
+
+    -- 4TAK coop population: a fraction of the monsters are added a
+    -- second time with SPAWNFLAG_COOP_ONLY (0x4000).  They are ignored in
+    -- single player and the 4TAK game DLL scales their health for coop.
+    if GAME.format == "4TAK" then
+      local coop_perc = PARAM.tak4_coop_extra or PARAM.float_coop_extra or 50
+      local r = info.r or 16
+      table.insert(occupied, {x=x, y=y, z=z, r=r, h=info.h or 56})
+
+      if rand.odds(coop_perc) then
+        local coop_props =
+        {
+          angle = angle,
+          spawnflags = 0x4000,
+        }
+
+        local w, h = geom.box_size(spot.x1, spot.y1, spot.x2, spot.y2)
+        -- The first monster may already be against an edge of the spot.
+        -- Sample from the spot itself, using horizontal radius on both axes.
+        local dx = math.max(0, w / 2 - r - 8)
+        local dy = math.max(0, h / 2 - r - 8)
+        local mx, my = (spot.x1 + spot.x2)/2, (spot.y1 + spot.y2)/2
+        local cx, cy = mx + rand.range(-dx, dx), my + rand.range(-dy, dy)
+        local candidates = {}
+        if w >= 2*r and h >= 2*r then
+          candidates = {{cx,cy}, {mx-dx,my-dy}, {mx+dx,my+dy},
+                        {mx-dx,my+dy}, {mx+dx,my-dy}}
+        end
+        -- Most spots are sized for one monster. Check adjacent floor
+        -- inside the same room, keeping cages and trap depots confined.
+        if not mode and not info.liquid_only then
+          for dir=2,8,2 do
+            local px,py = geom.nudge(x,y,dir,2*r+8)
+            local S = Seed_from_coord(px,py,SEEDS)
+            if S.area and S.area.room == R and S.area.mode == "floor" and
+               gui.trace_ray(px,py,z+4, px,py,z-8, "p") then
+              table.insert(candidates, {px,py})
+            end
+          end
+        end
+        table.insert(coop_queue, {mon=mon, props=coop_props, candidates=candidates,
+                                  x=x,y=y,z=z,r=r,h=info.h or 56})
+      end
+    end
   end
 
 
@@ -1747,6 +1952,18 @@ function Monster_fill_room(LEVEL, R, SEEDS)
     local w, h = geom.box_size(spot.x1, spot.y1, spot.x2, spot.y2)
 
     local z = spot.z1
+
+    -- Stair aprons can look like empty floor to the spot rasterizer.
+    -- Even a single explosive crate can block a narrow upper route.
+    if GAME.format == "4TAK" then
+      local r = info.r or 16
+      for _,dx in ipairs({-r,r}) do
+        for _,dy in ipairs({-r,r}) do
+          local S = Seed_from_coord(x+dx,y+dy,SEEDS)
+          if S and S.must_walk then return end
+        end
+      end
+    end
 
     -- move decoration entity to random place within the box
     --[[local dx = w / 2 - info.r
@@ -1863,7 +2080,10 @@ function Monster_fill_room(LEVEL, R, SEEDS)
     if info.attack == "melee" then reqs.central = 1 end
     if info.float then reqs.central = -1 end
 
-    if rand.odds(R.sneakiness) or info.nasty then
+    if GAME.format == "4TAK" and ArcTAK4_budget_enabled() and
+       R.tak4_arc_role == "ambush" and rand.odds(75) then
+      reqs.ambush = 1
+    elseif rand.odds(R.sneakiness) or info.nasty then
       reqs.ambush = 1
     else
       reqs.ambush = -1  -- want a visible spot
@@ -2069,6 +2289,16 @@ gui.debugf("wants =\n%s\n\n", table.tostr(wants))
     -- determine how many of each kind of monster we want
     local wants = how_many_dudes(palette, want_total)
 
+    -- 4TAK encounter arc : make sure the featured monsters appear
+    if GAME.format == "4TAK" and ArcTAK4_budget_enabled() then
+      if R.tak4_arc_teach and palette[R.tak4_arc_teach] then
+        wants[R.tak4_arc_teach] = math.max(wants[R.tak4_arc_teach] or 0, 1)
+      end
+      if R.tak4_arc_elite and palette[R.tak4_arc_elite] then
+        wants[R.tak4_arc_elite] = math.max(wants[R.tak4_arc_elite] or 0, 1)
+      end
+    end
+
 
     calc_baddie_dists(palette)
 
@@ -2092,6 +2322,11 @@ gui.debugf("wants =\n%s\n\n", table.tostr(wants))
 
       if what == "cage" then prob = prob * (info.cage_factor or 1) end
       if what == "trap" then prob = prob * (info.trap_factor or 1) end
+
+      -- 4TAK encounter arc : ambushes love cages and traps
+      if GAME.format == "4TAK" then
+        prob = prob * ArcTAK4_cage(R)
+      end
 
       -- prefer monsters not in the room palette
       if room_pal[mon] then prob = prob / 10 end
@@ -2230,6 +2465,11 @@ gui.debugf("wants =\n%s\n\n", table.tostr(wants))
 
     -- determine quantity, applying user settings
     local qty = calc_quantity() + 30
+
+    if GAME.format == "4TAK" then
+      qty = qty * ArcTAK4_cage_qty(R)
+    end
+
     local f   = gui.random()
 
     local want = total * qty / 250 + f * f
@@ -2327,11 +2567,27 @@ gui.debugf("   doing spot : Mon=%s\n", tostring(mon))
       end
 
       if not spot then
+        -- last resort: try a smaller boss that fits
+        for _, alt in ipairs({ "gunner_commander", "medic_commander", "tank", "gladiator" }) do
+          local ainfo = GAME.MONSTERS[alt]
+
+          if ainfo and (ainfo.prob or 0) > 0 then
+            spot = grab_monster_spot(alt, R.guard_chunk, {})
+
+            if spot then
+              mon = alt
+              break
+            end
+          end
+        end
+      end
+
+      if not spot then
         if LEVEL.is_procedural_gotcha and PARAM.bool_boss_gen == 1 then
           error("Cannot place generated boss based on " .. bf.mon .. "\n")
         else
-          gui.printf("WARNING!! Cannot place boss monster: \n" ..
-          bf.mon .. "\n")
+          gui.printf("WARNING!! Cannot place boss monster: %s (type=%s)\n",
+            tostring(bf.mon), tostring(bf.boss_type))
         end
         break;
       end
@@ -2496,6 +2752,12 @@ gui.debugf("FILLING TRAP in %s\n", R.name)
 
     R.sneakiness = rand.sel(30, 95, 25)
 
+    -- 4TAK encounter arc : ambushes hide and surround the player
+    if GAME.format == "4TAK" and ArcTAK4_budget_enabled() and
+       R.tak4_arc_role == "ambush" then
+      R.sneakiness = 95
+    end
+
     if R.entry_coord then
       R.furthest_dist = R:furthest_dist_from_entry()
     end
@@ -2530,6 +2792,7 @@ gui.debugf("FILLING TRAP in %s\n", R.name)
   if should_add_monsters() then
     add_bosses()
     add_monsters()
+    for _,M in ipairs(coop_queue) do place_coop(M) end
   end
 
   if should_add_decor() then

@@ -67,6 +67,24 @@
 --]]
 
 
+--class Z_SPAN
+--[[
+    --
+    -- A vertical occupancy interval on a seed.  4TAK has true 3D
+    -- geometry, so the same XY footprint can hold more than one space
+    -- when their z ranges are disjoint (e.g. a room and a mezzanine
+    -- above it).  The classic 'area' pointer on the seed is kept for
+    -- all of the 2D layout logic, while 'z_spans' records the stack.
+    --
+
+    z1, z2  -- bottom and top of the occupied interval
+
+    owner   -- AREA (or a MEZZANINE record) which owns the interval
+    kind    -- "room", "mezzanine", "stair", ...
+    name    -- debug name of the owner
+--]]
+
+
 --class EDGE
 --[[
     --
@@ -253,6 +271,7 @@ function SEED_CLASS.join_halves(S)
   S2.area = nil
   S2.room = nil
   S2.edge = nil
+  S2.z_spans = nil
 end
 
 
@@ -525,6 +544,88 @@ function SEED_CLASS.make_brush(S)
 end
 
 
+------------------------------------------------------------------------
+--  Vertical occupancy
+------------------------------------------------------------------------
+--
+--  These helpers let a space claim a seed footprint independently of the
+--  single 'area' pointer.  They are purely additive: nothing in the old
+--  2D pipeline reads 'z_spans', so normal maps behave exactly as before.
+--
+
+function SEED_CLASS.add_z_span(S, span)
+  assert(span, "add_z_span: missing span")
+  assert(span.z1 and span.z2, "add_z_span: span needs z1 and z2")
+
+  if span.z2 < span.z1 then
+    span.z1, span.z2 = span.z2, span.z1
+  end
+
+  S.z_spans = S.z_spans or {}
+
+  table.insert(S.z_spans, span)
+
+  return span
+end
+
+
+function SEED_CLASS.z_span_free(S, z1, z2)
+  -- is the interval [z1, z2] free on this seed?
+  -- intervals which merely touch at a boundary are considered disjoint.
+
+  if z2 < z1 then z1, z2 = z2, z1 end
+
+  for _,span in pairs(S.z_spans or {}) do
+    if z1 < span.z2 - 0.01 and span.z1 + 0.01 < z2 then
+      return false, span
+    end
+  end
+
+  return true
+end
+
+
+function SEED_CLASS.z_span_at(S, z)
+  for _,span in pairs(S.z_spans or {}) do
+    if z >= span.z1 and z <= span.z2 then
+      return span
+    end
+  end
+
+  return nil
+end
+
+
+function SEED_CLASS.z_span_count(S)
+  return #(S.z_spans or {})
+end
+
+
+function SEED_CLASS.z_span_list_str(S)
+  local list = S.z_spans or {}
+
+  if table.empty(list) then
+    return "(none)"
+  end
+
+  local parts = {}
+
+  for _,span in pairs(list) do
+    table.insert(parts, string.format("[%.0f..%.0f] %s (%s)",
+      span.z1, span.z2, tostring(span.name or "?"), tostring(span.kind or "?")))
+  end
+
+  return table.concat(parts, " ; ")
+end
+
+
+function Seed_is_free_z(x, y, z1, z2)
+  assert(Seed_valid(x, y))
+
+  return SEEDS[x][y]:z_span_free(z1, z2)
+end
+
+
 ----------------------------------------------------------------------
 
 
@@ -541,6 +642,9 @@ function Seed_create(sx, sy, x1, y1)
 
     edge   = {},
     m_cell = {},
+
+    -- vertical occupancy intervals (see Z_SPAN above)
+    z_spans = {},
   }
 
   S.x2 = S.x1 + SEED_SIZE

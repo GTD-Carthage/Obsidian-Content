@@ -598,6 +598,7 @@ OB_MODULES["prefab_control"] =
       label=_("Jump/Crouch Fabs"),
       valuator = "button",
       default = 1,
+      game = "doomish",
       tooltip = _("Enables or disables prefabs that require jumping or crouching to navigate."),
       priority = 7,
       gap = 1

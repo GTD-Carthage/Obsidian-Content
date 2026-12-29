@@ -1801,11 +1801,18 @@ static void MarkGapsWithEntities()
                 continue;
             }
 
+            // brush entities (doors, triggers, lifts) legitimately have
+            // their origin inside their own brush model
+            if (!E->props.getStr("link_id").empty())
+            {
+                continue;
+            }
+
             gap_c *gap = GapForEntity(R, E);
 
             if (!gap)
             {
-                if (!csg_is_clip_hull)
+                if (!csg_is_clip_hull && csg_entity_warnings)
                 {
                     LogPrint("WARNING: entity '%s' is inside solid @ "
                              "(%1.0f,%1.0f,%1.0f)\n",

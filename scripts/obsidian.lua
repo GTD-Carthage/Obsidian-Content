@@ -23,7 +23,10 @@ gui.import("shapes")
 gui.import("util")
 gui.import("brush")
 gui.import("prefab")
-gui.import("autodetail")
+gui.import("prefab_4TAK")
+gui.import("geometry_4TAK")
+gui.import("facility_4TAK")
+gui.import("nav_4TAK")gui.import("autodetail")
 
 gui.import("seed")
 --gui.import("shapes")
@@ -37,9 +40,11 @@ gui.import("cave")
 gui.import("layout")
 gui.import("render")
 gui.import("room")
-
+gui.import("mezzanine")
 gui.import("fight")
 gui.import("monster")
+gui.import("arc_4TAK")
+gui.import("ambience_4TAK")
 gui.import("item")
 gui.import("naming")
 gui.import("title_gen")
@@ -1214,6 +1219,7 @@ function ob_restart()
         end
 
         for _,opt in pairs(list) do
+          if opt.game and not ob_match_game(opt) then goto justaheader end
           assert(opt.label)
           if string.match(opt.name, "header_") then
             gui.add_module_header(mod.name, opt.name, opt.label, opt.gap)
@@ -1472,8 +1478,11 @@ function ob_init()
     local list = {}
 
     for name, opt in pairs(options) do
-      opt.name = name
-      list[#list + 1] = opt
+      -- per-option game compatibility (e.g. Doom-only options)
+      if not (opt.game and not ob_match_game(opt)) then
+        opt.name = name
+        list[#list + 1] = opt
+      end
     end
 
     table.sort(list, button_sorter)
@@ -1620,6 +1629,11 @@ function ob_game_format()
 
   assert(game)
 
+  -- a game may explicitly override the format of the game it extends
+  if game.format then
+    return game.format
+  end
+
   if game.extends then
     game = assert(OB_GAMES[game.extends])
   end
@@ -1652,6 +1666,12 @@ function ob_get_param(parameter)
     return tostring(param)
   end
 
+end
+
+function ob_param_or(name, default)
+  if PARAM and PARAM[name] ~= nil then return PARAM[name] end
+  if OB_CONFIG and OB_CONFIG[name] ~= nil then return OB_CONFIG[name] end
+  return default
 end
 
 function ob_hexen_ceiling_check(thing_id)
@@ -1819,7 +1839,9 @@ function ob_default_filename()
       formatstring = "custom"
    end
 
-   return gui.format_prefix(levelcount, OB_CONFIG.game, OB_CONFIG.port, OB_CONFIG.theme, formatstring) .. str .. ".wad"
+   local ext = (ob_game_format() == "4TAK") and ".pk3" or ".wad"
+
+   return gui.format_prefix(levelcount, OB_CONFIG.game, OB_CONFIG.port, OB_CONFIG.theme, formatstring) .. str .. ext
 
  end
 

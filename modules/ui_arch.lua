@@ -69,9 +69,37 @@ UI_ARCH.SIZE_MODE =
   "prog",  _("Progressive")
 }
 
+UI_ARCH.TAK4_SIZES =
+{
+  "auto",    _("Standard to X-Large (Auto)"),
+  "tiny",    _("Tiny (1024)"),
+  "small",   _("Small (2048)"),
+  "standard", _("Standard (4096)"),
+  "large",   _("Large (6144)"),
+  "xlarge",  _("X-Large (8192)"),
+  "xxlarge", _("XX-Large (12288)"),
+  "xxxl",    _("XXX-Large (16384)"),
+  "huge",    _("Huge (32768)"),
+}
+
 function UI_ARCH.setup(self)
 
   module_param_up(self)
+
+  -- 4TAK sizes are given in map units; the layout grid is 128 units.
+  if GAME and GAME.format == "4TAK" then
+    local units = 8192 -- auto covers standard .. xlarge
+
+    if TAK4 and TAK4.LEVEL_SIZES and PARAM.tak4_level_size and PARAM.tak4_level_size ~= "auto" then
+      units = TAK4.LEVEL_SIZES[PARAM.tak4_level_size] or units
+    end
+
+    local seeds = math.floor(units / SEED_SIZE)
+
+    SEED_W = math.max(90, seeds + 4)
+    SEED_H = SEED_W
+    return
+  end
 
   if OB_CONFIG.batch == "yes" and PARAM.level_size_mode ~= "num" then --type(PARAM.float_size) ~= "string" then
     SEED_W = 90
@@ -136,6 +164,32 @@ OB_MODULES["ui_arch"] =
       longtip = _("If you are planning to generate Binary format maps at sizes of 50 and above, Autodetailing will be enabled by default. The stability of maps with sizes 60 and beyond is not predictable unless using UDMF map format (supported engines only)."),
       priority = 100,
       randomize_group="architecture"
+    },
+
+
+    {
+      name="tak4_level_size",
+      label=_("4TAK Level Size"),
+      choices=UI_ARCH.TAK4_SIZES,
+      default="auto",
+      priority = 100.5,
+      game = "4TAK",
+      randomize_group="architecture",
+      tooltip = _("4TAK map size in map units, as a cube.\nThe layout grid is 128 units, so 4096 = 32x32 seeds.")
+    },
+
+
+    {
+      name="tak4_pack_size",
+      label=_("4TAK Pack Size"),
+      valuator="slider",
+      min = 1,
+      max = 16,
+      increment = 1,
+      default = 7,
+      priority = 100.4,
+      game = "4TAK",
+      tooltip = _("Number of maps when length is set to Full Game.")
     },
 
 
@@ -287,6 +341,7 @@ OB_MODULES["ui_arch"] =
       label = _("Bottomless Vistas"),
       choices=UI_ARCH.ZDOOM_VISTA_CHOICES,
       default="disable",
+      game = "doomish",
       tooltip = _("This feature allows for vistas that show more of the skybox below the horizon. This does not prevent skybox tiling."),
       longtip = _("Enable - Bottomless vistas can always show. Pick this choice when using 3D Skyboxes.\n\nSky-gen Smart - Bottomless vistas appear only on episodes with no mountain backdrop based on the Sky Generator.\n\nDisable - Old Oblige behavior - no bottomless vistas."),
       priority = 50
@@ -298,6 +353,7 @@ OB_MODULES["ui_arch"] =
       label = _("3D Skyboxes"),
       choices=UI_ARCH.ZDOOM_SKYBOX_CHOICES,
       default="disable",
+      game = "doomish",
       tooltip = _("Choose if 3D Skyboxes are rendered into levels and their style."),
       longtip = _("This is highly recommended when Bottomless Vistas are enabled."),
       priority = 49

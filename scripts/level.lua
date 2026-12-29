@@ -142,6 +142,28 @@ function Level_determine_map_size(LEV)
   -- episode or game we are.
   --
 
+  -- 4TAK sizes are specified in map units and always form a cube.
+  if GAME.format == "4TAK" and not LEV.custom_size and not LEV.custom_w then
+    local key = PARAM.tak4_level_size or "auto"
+    local units
+
+    if key == "auto" then
+      -- build up from standard to x-large across the unit
+      local along = math.clamp(0, LEV.game_along or 0.5, 1)
+      local lo = TAK4.LEVEL_SIZES.standard
+      local hi = TAK4.LEVEL_SIZES.xlarge
+      units = math.floor((lo + (hi - lo) * along) / SEED_SIZE) * SEED_SIZE
+    else
+      units = TAK4.LEVEL_SIZES[key] or TAK4.LEVEL_SIZES.standard
+    end
+
+    local seeds = math.floor(units / SEED_SIZE)
+
+    gui.debugf("4TAK level size %s = %d units = %d seeds\n", tostring(key), units, seeds)
+
+    return seeds, seeds
+  end
+
   -- Named sizes --
 
   -- Since we have other sizes and Auto-Detail, we can have these bigger sizes
@@ -687,6 +709,8 @@ function Episode_plan_monsters()
     local tab = {}
 
     for name,info in pairs(GAME.MONSTERS) do
+      if type(name) ~= "string" or name == "" or type(info) ~= "table" then goto skipboss end
+
       if LEV.theme.monster_prefs and LEV.theme.monster_prefs[name] and LEV.theme.monster_prefs[name] == 0 then goto skipboss end
       if LEV.is_procedural_gotcha and PARAM.bool_boss_gen == 1 then
         local bprob = 80
@@ -802,6 +826,8 @@ function Episode_plan_monsters()
     local tab = {}
 
     for name,info in pairs(GAME.MONSTERS) do
+      if type(name) ~= "string" or name == "" or type(info) ~= "table" then goto skip end
+
       -- skip the real boss monsters
       if info.boss_type then
         if OB_CONFIG.bossesnormal == "no" then goto skip
@@ -929,6 +955,8 @@ function Episode_plan_monsters()
     if table.empty(bosses) then return end
 
     local mon  = rand.key_by_probs(bosses)
+    if not mon or mon == "" then return end
+
     local info = GAME.MONSTERS[mon]
 
     -- select how many
@@ -1004,6 +1032,8 @@ function Episode_plan_monsters()
     if table.empty(guards) then return end
 
     local mon  = rand.key_by_probs(guards)
+    if not mon or mon == "" then return end
+
     local info = GAME.MONSTERS[mon]
 
     -- select how many
@@ -2391,7 +2421,12 @@ function Level_choose_misc(LEVEL)
     LEVEL.room_height_limit = tonumber(PARAM.room_height_limit)
   end
 
-  if rand.odds(style_sel("outdoors", 0, 33, 66, 100)) then
+  local outdoor_odds = style_sel("outdoors", 0, 33, 66, 100)
+  if THEME.outdoor_chance then
+    outdoor_odds = math.max(outdoor_odds, THEME.outdoor_chance)
+  end
+
+  if rand.odds(outdoor_odds) then
     LEVEL.has_outdoors = true
 
     if rand.odds(style_sel("outdoors", 0, 15, 25, 0)) then
@@ -2419,6 +2454,15 @@ function Level_choose_misc(LEVEL)
     LEVEL.room_height_style_tab["tall"] = 0
   end
 
+  -- optional per-theme height tendencies (e.g. cathedral-like themes
+  -- favour tall rooms, cramped ones favour short rooms)
+  if THEME.room_height_bias then
+    for style,mult in pairs(THEME.room_height_bias) do
+      LEVEL.room_height_style_tab[style] =
+        (LEVEL.room_height_style_tab[style] or 0) * mult
+    end
+  end
+
   LEVEL.shape_transform_mode = rand.pick({"linear","random"})
 
   if LEVEL.is_procedural_gotcha then LEVEL.shape_transform_mode = "random" end
@@ -2441,6 +2485,9 @@ end
 
 
 function Level_choose_skybox(LEVEL)
+  -- 4TAK uses sky textures on surfaces, not Doom skybox fabs
+  if GAME.format == "4TAK" then return end
+
   local skyfab
 
   local function Choose_episodic_skybox(LEVEL, force_pick)
@@ -2559,6 +2606,58 @@ function Level_init(LEVEL)
 end
 
 
+function Level_balance_report(LEVEL)
+  local mon_count = 0
+  local total_hp  = 0
+
+  local ammo, health, weapons = 0, 0, 0
+
+  for name, n in pairs(LEVEL.mon_stats or {}) do
+    local info = GAME.MONSTERS[name] or GAME.ENTITIES[name]
+
+    mon_count = mon_count + n
+    total_hp = total_hp + ((info and info.health) or 20) * n
+
+    if info and info.give then
+      for _, g in ipairs(info.give) do
+        if g.ammo   then ammo   = ammo   + g.count * n end
+        if g.health then health = health + g.health * n end
+      end
+    end
+  end
+
+  for name, n in pairs(LEVEL.item_stats or {}) do
+    local info = GAME.PICKUPS[name] or GAME.WEAPONS[name] or GAME.NICE_ITEMS[name] or GAME.ENTITIES[name]
+
+    if GAME.WEAPONS[name] then weapons = weapons + n end
+
+    if info and info.give then
+      for _, g in ipairs(info.give) do
+        if g.ammo   then ammo   = ammo   + g.count * n end
+        if g.health then health = health + g.health * n end
+        if g.weapon then weapons = weapons + n end
+      end
+    end
+  end
+
+  gui.printf("\nBalance: %d monsters, %d HP | %d ammo, %d health, %d weapons\n",
+    mon_count, total_hp, ammo, health, weapons)
+  if GAME.format == "4TAK" then
+    LEVEL.tak4_supply = {hp=total_hp,ammo=ammo,health=health,weapons=weapons}
+  end
+
+  if total_hp > 0 then
+    if ammo < total_hp * 0.5 then
+      gui.printf("  WARNING: ammo may be low for this threat\n")
+    end
+
+    if health < total_hp * 0.15 then
+      gui.printf("  WARNING: health may be low for this threat\n")
+    end
+  end
+end
+
+
 function Level_build_it(LEVEL, SEEDS)
   Level_init(LEVEL)
 
@@ -2578,6 +2677,10 @@ function Level_build_it(LEVEL, SEEDS)
   Quest_make_quests(LEVEL)
     if gui.abort() then return "abort" end
 
+  if GAME.format == "4TAK" then
+    LEVEL.tak4_quest_reachable = Quest_validate_reachability(LEVEL)
+  end
+
   Room_build_all(LEVEL, SEEDS)
     if gui.abort() then return "abort" end
 
@@ -2586,6 +2689,20 @@ function Level_build_it(LEVEL, SEEDS)
 
   Item_add_pickups(LEVEL)
     if gui.abort() then return "abort" end
+
+  -- put the mezzanine rewards in place before the balance report
+  if GAME.format == "4TAK" then
+    Mezzanine_place_gameplay_all(LEVEL)
+  end
+
+  Level_balance_report(LEVEL)
+
+  if GAME.format == "4TAK" then
+    Level_interest_report(LEVEL)
+
+    TAK4_patch_floors(LEVEL)
+    NavTAK4_build(LEVEL)
+  end
 
   return "ok"
 end
@@ -2700,6 +2817,12 @@ function Level_make_level(LEV)
 
   gui.begin_level()
   gui.property("level_name", LEVEL.name);
+
+  if GAME.format == "4TAK" then
+    if LEVEL.next_map then gui.property("next_map", LEVEL.next_map) end
+    if LEVEL.hub then gui.property("hub_map", "1") end
+    gui.property("level_count", tostring(#GAME.levels))
+  end
 
   Level_do_styles(LEVEL)
 
@@ -2895,7 +3018,10 @@ function Level_make_all()
     GAME.sub_title = nil
   end
 
-  Title_generate()
+  -- title/intermission art is idTech1 specific
+  if GAME.format == "doom" then
+    Title_generate()
+  end
 
   for _,EPI in pairs(GAME.episodes) do
     EPISODE = EPI
@@ -2915,7 +3041,10 @@ function Level_make_all()
   ob_invoke_hook("pre_all_done")
   ob_invoke_hook("all_done")
 
-  ScriptMan_init()
+  -- ZDoom/Doom script lumps do not apply to 4TAK
+  if GAME.format == "doom" then
+    ScriptMan_init()
+  end
 
   return "ok"
 end

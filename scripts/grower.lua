@@ -1626,6 +1626,7 @@ gui.debugf("new room %s : env = %s : parent = %s\n", R.name, tostring(info.env),
     is_cave = false
   end
 
+  if GAME.format == "4TAK" then TAK4_FACILITY.propose(LEVEL, R) end
   Room_choose_size(LEVEL, R)
 
   -- always need at least one floor area
@@ -1958,8 +1959,12 @@ function Grower_grammatical_pass(SEEDS, LEVEL, R, pass, apply_num, stop_prob,
     end
 
     -- stair direction check
-    if rule.z_dir == "up"   and R.trunk.stair_z_dir < 0 then return 0 end
-    if rule.z_dir == "down" and R.trunk.stair_z_dir > 0 then return 0 end
+    local rise = R.tak4_layout and R.tak4_layout.rise or R.trunk.stair_z_dir
+    if rule.z_dir == "up"   and rise < 0 then return 0 end
+    if rule.z_dir == "down" and rise > 0 then return 0 end
+    if R.tak4_layout and pass == "grow" and table.has_elem(rule.styles, "steepness") then
+      prob = prob * R.tak4_layout.stairs
+    end
 
     -- no cages in start rooms
     if R.is_start and table.has_elem(rule.styles, "cages") then return 0 end
@@ -3082,6 +3087,7 @@ stderrf("prelim_conn %s --> %s : S=%s dir=%d\n", c_out.R1.name, c_out.R2.name, S
 
     reqs.kind = "stairs"
     reqs.shape = assert(chunk.shape)
+    if R.tak4_layout then reqs.tak4_role = R.tak4_role end
 
     if A.room then
       reqs.env = A.room:get_env()
@@ -3387,11 +3393,12 @@ stderrf("Link pieces: %s dir:%d <--> %s dir:%d\n",
             if not stair_height_delta then
               local h = assert(stair_prefab.delta_h)
 
-              if R.trunk.stair_z_dir < 0 then
+              local rise = R.tak4_layout and R.tak4_layout.rise
+              if (rise or R.trunk.stair_z_dir) < 0 then
                 h = h * -1
               end
 
-              if rand.odds(R.trunk.stair_z_dir_fudge_prob) then
+              if not rise and rand.odds(R.trunk.stair_z_dir_fudge_prob) then
                 h = h * -1
               end
 
@@ -3426,6 +3433,18 @@ stderrf("Link pieces: %s dir:%d <--> %s dir:%d\n",
         local source = assert(new_area_sources[area_id])
 
         A.prelim_h = assert(source.prelim_h)
+      end
+    end
+
+    for _, item in ipairs(stair_chunks) do
+      if not item.chunk.prefab_def then
+        gui.printf("MISSING STAIR PREFAB in stair_chunks: %s\n", item.chunk.area.name)
+      end
+    end
+
+    for _, c in ipairs(R.stairs or {}) do
+      if not c.prefab_def then
+        gui.printf("MISSING STAIR PREFAB in R.stairs: %s\n", c.area.name)
       end
     end
   end
@@ -5657,6 +5676,15 @@ function Grower_setup_caves(LEVEL)
 
   LEVEL.cave_new_factor    = style_sel("caves", 0, 0.1, 1.0, 9.0)
   LEVEL.cave_extend_factor = style_sel("caves", 0, 0.0, 0.1, 1.0)
+
+  -- a theme can guarantee at least some cave growth, e.g. a base
+  -- built into a mountain or a city with sewers
+  if THEME.cave_bias then
+    LEVEL.cave_new_factor =
+      math.max(LEVEL.cave_new_factor, THEME.cave_bias)
+    LEVEL.cave_extend_factor =
+      math.max(LEVEL.cave_extend_factor, THEME.cave_bias / 10)
+  end
 end
 
 

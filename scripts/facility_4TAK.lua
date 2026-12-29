@@ -1,0 +1,515 @@
+-- Propose functions during growth, then reconcile with progression.
+TAK4_FACILITY = {}
+
+local profiles = {}
+local function role(name, density, focus, console, pipe, vent, frame, fan)
+  profiles[name] = { density=density, focus=focus, fan=fan,
+    weights={light=1, console=console, pipe=pipe, vent=vent, frame=frame} }
+end
+
+role("receiving",   1, "frame",   1,0,1,3)
+role("security",    2, "console", 3,0,1,2)
+role("dispatch",    2, "console", 4,0,1,2)
+role("freight",     1, "frame",   1,1,1,4,2)
+role("transit",     1, "frame",   1,0,2,3)
+role("storage",     1, "frame",   0,1,1,3)
+role("processing",  2, "pipe",    1,4,2,1,3)
+role("power",       2, "pipe",    1,5,1,2,4)
+role("control",     2, "console", 5,0,2,1)
+role("ventilation", 2, "vent",    0,2,5,1,6)
+role("maintenance", 1, "vent",    0,3,3,1,5)
+role("drainage",    1, "pipe",    0,5,1,0,2)
+role("passage",     0.5,"light",  0,0,1,1)
+role("yard",        0.6,"frame",  0,1,0,2)
+role("cavern",      0, nil,       0,0,0,0)
+role("wilderness",  0, nil,       0,0,0,0)
+
+local neighbors = {
+  receiving={"storage","processing","security"}, security={"control","maintenance"},
+  storage={"freight","processing"}, processing={"control","ventilation","power"},
+  power={"ventilation","maintenance"}, control={"processing","security"},
+  freight={"storage","transit","processing"}, transit={"freight","security"},
+  drainage={"maintenance","processing"}, ventilation={"maintenance","power"},
+  dispatch={"control","security"}, yard={"freight","storage","processing","security"},
+  maintenance={"ventilation","drainage","power"},
+}
+local candidates = {"processing","storage","power","control","ventilation","maintenance","security"}
+
+-- A weighted draw without sorting or building a second list of candidates.
+-- Keep the highest ticket. Independent exponential clocks give each choice
+-- probability weight / sum(weights), even with very uneven weights.
+function TAK4_FACILITY.ticket(weight)
+  return weight / -math.log(math.clamp(0.0000001, gui.random(), 0.9999999))
+end
+
+-- Only score leaves the quest splitter already proved eligible. Measure
+-- detour length on the near side of the proposed lock, including junctions.
+function TAK4_FACILITY.goal_weights(LEVEL, info)
+  local start = info.before_R
+  local queue, distance, branches = {start}, {[start]=0}, {[start]=0}
+  for _,R in ipairs(queue) do
+    for _,C in ipairs(R.conns) do
+      local N = C:other_room(R)
+      if N and info.before[N.id] and not distance[N] and not C.lock and not C.is_secret then
+        distance[N] = distance[R]+1
+        branches[N] = branches[R] + (#R.conns >= 3 and 1 or 0)
+        table.insert(queue,N)
+      end
+    end
+  end
+  local progression = #GAME.levels > 1 and LEVEL.game_along or 0.5
+  local reach = rand.sel(25, 0.2, 0.4 + progression)
+  local weights = {}
+  for _,R in pairs(info.leafs) do
+    local depth = math.min(5,distance[R] or 0)
+    weights[R] = (1 + reach*depth + 0.7*(branches[R] or 0)) *
+                 (1 + math.min(5,R:usable_chunks())*0.16)
+  end
+  return weights
+end
+
+-- Growth limits are in seed area and floor groups. Rise is relative to
+-- the source of a stair rule; never change the height of a fitted mover.
+local layouts = {}
+local function layout(name, size, floors, height, stairs, rise, lift, bypass)
+  layouts[name] = {size=size, floors=floors, height=height, stairs=stairs,
+                   rise=rise, lift=lift, bypass=bypass}
+end
+layout("receiving",   0.90, 0,160,0.7,nil,0.5,0)
+layout("security",    0.80, 0,144,0.8,  1,0.2,0)
+layout("dispatch",    0.95, 0,160,1.0,  1,0.5,0)
+layout("freight",     1.25, 1,256,1.8,nil,6.0,2)
+layout("transit",     1.10, 1,224,1.6,nil,4.0,2)
+layout("storage",     1.15, 0,192,0.8,nil,2.0,1)
+layout("processing",  1.25, 1,256,1.6, -1,1.5,2)
+layout("power",       1.20, 1,256,1.5, -1,1.5,1)
+layout("control",     0.85, 1,160,1.6,  1,0.4,1)
+layout("ventilation", 1.05, 0,224,1.2,nil,0.7,2)
+layout("maintenance", 0.75, 0,128,1.2, -1,0.3,4)
+layout("drainage",    1.05, 1,192,1.5, -1,0.4,2)
+
+function TAK4_FACILITY.propose(LEVEL,R)
+  if LEVEL.is_procedural_gotcha or R.is_street then return end
+  local parent = R.grow_parent
+  if R.is_cave or R.is_park then return end
+  if R.is_outdoor then R.tak4_role = "yard" ; return end
+  if R.is_hallway then R.tak4_role = parent and parent.tak4_role ; return end
+  if R.is_start then R.tak4_role = "receiving"
+  elseif R.is_exit then R.tak4_role = "dispatch"
+  else
+    local choices = (parent and neighbors[parent.tak4_role]) or {}
+    -- Keep some probability outside the preferred adjacency list.
+    local used = {}
+    for _,N in ipairs(LEVEL.rooms) do
+      if N.grow_parent == parent and N.tak4_layout then used[N.tak4_role] = true end
+    end
+    local pool = table.copy(candidates)
+    for _,name in ipairs(choices) do table.add_unique(pool,name) end
+    local weights = {}
+    local along = math.min(1,#LEVEL.rooms / math.max(1,LEVEL.max_rooms))
+    for i,name in ipairs(pool) do
+      local weight = table.has_elem(choices,name) and 7 or 1
+      if layouts[name].height >= 224 then weight = weight * (0.75+along) end
+      if used[name] then weight = weight * 0.25 end
+      weights[i] = weight
+    end
+    R.tak4_role = pool[rand.index_by_probs(weights)]
+  end
+  R.tak4_layout = layouts[R.tak4_role]
+end
+
+function TAK4_FACILITY.transport_weights(name, matches)
+  local plan = layouts[name]
+  local weights = {}
+  for key,prob in pairs(matches) do
+    local def = PREFABS[key]
+    local factor = 1
+    if def and def.transport then
+      factor = plan.lift
+    elseif def and def.delta_h then
+      if plan.height >= 224 and def.delta_h >= 64 then factor = 1.5 end
+      if plan.height <= 160 and def.delta_h > 64 then factor = 0.25 end
+    end
+    weights[key] = prob * factor
+  end
+  return weights
+end
+
+local function fixed_role(R)
+  if R.is_cave then return "cavern" end
+  if R.is_park then return "wilderness" end
+  if R.is_outdoor then return "yard" end
+  if R.is_hallway then return "passage" end
+  if R.is_start then return "receiving" end
+  if R.is_exit then return "dispatch" end
+  if R.is_secret then return "maintenance" end
+  if R.tak4_layout then return R.tak4_role end
+  for _,A in ipairs(R.areas) do
+    if A.mode == "liquid" then return "drainage" end
+  end
+end
+
+function TAK4_FACILITY.plan(LEVEL)
+  LEVEL.tak4_motion = {}
+  LEVEL.tak4_fixtures = {}
+  LEVEL.tak4_lamps = {sconce=0, ceiling=0, post=0}
+  -- Actual progression is known now. Rooms on the way back from a goal
+  -- are good candidates for a second approach or a view across the hub.
+  for _,R in ipairs(LEVEL.rooms) do
+    R.tak4_returns = 0
+  end
+  for _,R in ipairs(LEVEL.rooms) do
+    for _,goal in ipairs(R.goals or {}) do
+      for _,hub in ipairs(goal.backtrack or {}) do
+        hub.tak4_returns = hub.tak4_returns + 1
+      end
+    end
+  end
+  local pace = rand.range(0.65,1.35)
+  for _,R in ipairs(LEVEL.rooms) do
+    local along = R.lev_along or 0.5
+    local arrivals = LEVEL.tak4_hub and R.is_start and 1 or 0
+    local hub = math.min(3,arrivals + R.tak4_returns + math.max(0,#R.conns-2))
+    local circulation = (R.tak4_layout and R.tak4_layout.bypass or 0) + hub
+    R.tak4_flow = {
+      hub = hub,
+      loop = pace*(1 + circulation + 2*along),
+      balcony = 3 + 4*(1-along) + hub,
+      bridge = pace*(2 + 3*along + 2*circulation),
+      upper_room = 2 + 4*along + (R.tak4_role == "control" and 4 or 0),
+      gallery = 3 + 2*hub,
+    }
+    gui.printf("4TAK flow: %s progress=%.2f returns=%d loop=%.2f\n",
+      R.name,along,R.tak4_returns,R.tak4_flow.loop)
+  end
+  local counts = {}
+  local function assign(R, name)
+    local p = assert(profiles[name])
+    -- A freight hall can become the exit. Keep its planned section and
+    -- circulation, while dressing the objective as dispatch.
+    local budget = math.ceil(math.sqrt(#R.areas + (R.svolume or 0)) * 3 * p.density)
+    R.tak4_plan = {name=name, profile=p, focus=p.focus, used={}, budget=budget, remaining=budget}
+    counts[name] = (counts[name] or 0) + 1
+  end
+  for _,R in ipairs(LEVEL.rooms) do
+    local name = fixed_role(R)
+    if name then assign(R,name) end
+  end
+  for _,R in ipairs(LEVEL.rooms) do
+    if not R.tak4_plan then
+      local best, score
+      for i,name in ipairs(candidates) do
+        local s = (R.id*13 + i*7)%5 - 4*(counts[name] or 0)
+        if name == "processing" and R.svolume >= 20 then s = s + 5 end
+        if name == "control" and #R.conns >= 3 then s = s + 4 end
+        for _,C in pairs(R.conns) do
+          local N = C:other_room(R)
+          local adj = N and N.tak4_plan
+          if adj and (table.has_elem(neighbors[adj.name] or {}, name) or
+                      table.has_elem(neighbors[name] or {}, adj.name)) then s = s + 6 end
+        end
+        if not score or s > score then best, score = name,s end
+      end
+      assign(R,best)
+    end
+  end
+end
+
+-- Trace a pre-existing unlocked route. A new arch can only shorten a
+-- route already usable in this quest. Never cross keys or secret gates.
+local function open_path(src,dst)
+  if not src.quest or src.quest ~= dst.quest then return end
+  local queue, seen = {src}, {[src]=true}
+  for _,R in ipairs(queue) do
+    for _,C in ipairs(R.conns) do
+      local N = C:other_room(R)
+      if N and not seen[N] and not C.lock and not C.is_secret and
+         C.kind ~= "teleporter" and not N.is_secret and N.quest == src.quest then
+        seen[N] = C
+        if N == dst then
+          local path = {}
+          while N ~= src do
+            local edge = seen[N]
+            table.insert(path,edge)
+            N = edge:other_room(N)
+          end
+          return path
+        end
+        table.insert(queue,N)
+      end
+    end
+  end
+end
+
+local function landing(S,dir)
+  if not S or S.top or S.diagonal or S.is_dead or S.must_walk or S.edge[dir] then return end
+  local A = S.area
+  local R = A and A.room
+  if not R or not R.tak4_layout or R.is_secret or R.is_exit or (R.is_start and R.tak4_returns == 0) or
+     A.mode ~= "floor" or not A.floor_h or not A.ceil_h or A.ceil_h-A.floor_h < 128 then return end
+  local C = S.chunk
+  if C and (C.kind ~= "floor" or C.is_bossy or (C.content and C.content ~= "NOTHING")) then return end
+  return R
+end
+
+function TAK4_FACILITY.connect(LEVEL,SEEDS)
+  local best, pairs_seen, options = nil, {}, {}
+  for _,R in ipairs(LEVEL.rooms) do
+    gui.printf("4TAK growth: %s %s -> %s size=%g/%g floor=%g..%g ceiling=%g..%g\n",
+      R.name,R.tak4_role or "-",R.tak4_plan.name,R.svolume,R.size_limit,
+      R.min_floor_h,R.max_floor_h,R.min_ceil_h,R.max_ceil_h)
+    for _,C in ipairs(R.stairs or {}) do
+      if C.prefab_def and C.area and not C.area.is_dead then
+        gui.printf("4TAK transport: %s %s rise=%g\n", R.name,C.prefab_def.name,C.prefab_def.delta_h)
+      end
+    end
+    for _,A in ipairs(R.areas) do
+      TAK4_GEOMETRY.finish_area(LEVEL,A)
+      for _,S in ipairs(A.seeds) do
+        for _,dir in ipairs({6,8}) do
+          if landing(S,dir) ~= R then goto skip end
+          local T = S:raw_neighbor(dir,1,SEEDS)
+          local N = landing(T,10-dir)
+          if not N or N == R or A.floor_h ~= T.area.floor_h then goto skip end
+          local path = open_path(R,N)
+          if not path then goto skip end
+          local score = #path*3 + R.tak4_flow.loop + N.tak4_flow.loop
+          if #path == 1 then
+            local C = path[1]
+            if C.kind ~= "edge" or C.is_door then goto skip end
+            local E = C.R1 == R and C.E1 or C.E2
+            local dist = math.abs(S.sx-E.S.sx) + math.abs(S.sy-E.S.sy) - E.long
+            if dist < 2 then goto skip end
+            score = score + math.min(5,dist)
+          end
+          -- Long shared walls get one vote, not one per seed.
+          local id = math.min(R.id,N.id)..":"..math.max(R.id,N.id)
+          local option = pairs_seen[id]
+          if not option then
+            option = {long=1,kind="edge",score=0}
+            pairs_seen[id] = option
+            table.insert(options,option)
+          end
+          if score > option.score then
+            option.R1,option.R2,option.S,option.dir = R,N,S,dir
+            option.path,option.score = path,score
+          end
+          ::skip::
+        end
+      end
+    end
+  end
+  if #options == 0 then gui.printf("4TAK bypass: no eligible shared edge\n") ; return end
+  local ticket = TAK4_FACILITY.ticket(5) -- retain the original route sometimes
+  for _,option in ipairs(options) do
+    local t = TAK4_FACILITY.ticket(option.score)
+    if t > ticket then best,ticket = option,t end
+  end
+  if not best then gui.printf("4TAK bypass: kept original route\n") ; return end
+  local C = Connect_directly(best,LEVEL,SEEDS)
+  C.is_cycle, C.tak4_bypass, C.door_h = true,true,C.A1.floor_h
+  C.E1.prefab_def = assert(PREFABS.TAK4_Arch_1)
+  C.E1.wall_mat = Junction_calc_wall_tex(C.A1,C.A2)
+  C.E2.wall_mat = Junction_calc_wall_tex(C.A2,C.A1)
+  for _,edge in ipairs(best.path) do edge.tak4_loop = true end
+  gui.printf("4TAK bypass: %s -> %s at %d,%d dir=%d z=%g original edges=%d\n",
+    C.R1.name,C.R2.name,best.S.sx,best.S.sy,best.dir,C.door_h,#best.path)
+end
+
+-- Keep overhead installations away from moving models. Use the whole
+-- vertical column for lifts and the full route envelope for trains.
+local movers = {func_door=true, func_door_rotating=true, func_door_secret=true,
+  func_door_secret2=true, func_plat=true, func_plat2=true, func_train=true,
+  func_rotating=true, func_button=true}
+
+local tints = {
+  blue="0.58 0.77 1", white="0.91 0.95 1", green="0.66 1 0.8",
+  beige="1 0.88 0.72", orange="1 0.61 0.34", yellow="1 0.8 0.49", red="1 0.39 0.28",
+}
+
+function TAK4_FACILITY.light(LEVEL,room,fab,T)
+  local role = room and room.tak4_plan and room.tak4_plan.name
+  local lamps = LEVEL.tak4_lamps
+  for _,E in ipairs(fab.entities) do
+    if E.id == "light" then
+      -- q2tool consumes _color. Unprefixed color is an invalid game field.
+      E._color, E.color = E._color or E.color, nil
+      if fab.file == "architecture/ceiling_twin.map" then
+        lamps.ceiling = lamps.ceiling+1
+        E._color = tints[T.tak4_tint] or (role == "freight" and tints.beige or tints.white)
+        E.light = math.floor(math.clamp(180,(T.tak4_throw or 192)+64,560))
+      elseif fab.file == "architecture/sconce.map" then
+        lamps.sconce = lamps.sconce+1
+        E._color = role == "security" and tints.blue or role == "power" and tints.orange or E._color
+      elseif fab.file == "architecture/yard_post.map" then
+        lamps.post = lamps.post+1
+      elseif fab.file == "architecture/strip.map" then
+        E.light = 145
+        E._color = role == "dispatch" and tints.beige or tints.blue
+      elseif fab.file == "architecture/console.map" then
+        E._color = tints.green
+        E.light = 110
+      end
+    end
+  end
+end
+
+function TAK4_FACILITY.record(LEVEL, fab)
+  if fab.kind == "light" or fab.kind == "fixture" then
+    for _,B in ipairs(fab.brushes) do
+      local x,y,X,Y = brushlib.bbox(B)
+      table.insert(LEVEL.tak4_fixtures,{x=x,y=y,X=X,Y=Y})
+    end
+    for _,E in ipairs(fab.entities) do
+      if E.id == "light" then
+        table.insert(LEVEL.tak4_fixtures,{x=E.x,y=E.y,X=E.x,Y=E.y})
+      end
+    end
+  end
+  for _,E in ipairs(fab.entities) do
+    if movers[E.id] and E.link_id then
+      local x,y,X,Y = math.huge,math.huge,-math.huge,-math.huge
+      for _,B in ipairs(fab.brushes) do
+        if B[1].link_entity == E.link_id then
+          local a,b,c,d = brushlib.bbox(B)
+          x,y,X,Y = math.min(x,a),math.min(y,b),math.max(X,c),math.max(Y,d)
+        end
+      end
+      if X > x then
+        local dx,dy = X-x,Y-y
+        if E.id == "func_train" then
+          for _,P in ipairs(fab.entities) do
+            if P.id == "path_corner" then
+              -- train_resume aligns the model minimum, not the rotated
+              -- local corner. All freight stops share the same XY bounds.
+              if fab.file == "architecture/freight.map" then P.x,P.y = x,y end
+              x,y = math.min(x,P.x),math.min(y,P.y)
+              X,Y = math.max(X,P.x+dx),math.max(Y,P.y+dy)
+            end
+          end
+        elseif E.id == "func_rotating" or E.id == "func_door_rotating" then
+          local r = math.sqrt(math.max(X-E.x,E.x-x)^2 + math.max(Y-E.y,E.y-y)^2)
+          x,y,X,Y = E.x-r,E.y-r,E.x+r,E.y+r
+        elseif E.id:find("^func_door") then
+          x,y,X,Y = x-dx,y-dy,X+dx,Y+dy
+        end
+        table.insert(LEVEL.tak4_motion,{x=x,y=y,X=X,Y=Y,id=E.id})
+      end
+    end
+  end
+end
+
+local function clear(LEVEL,A,S)
+  if not S or S.area ~= A or S.is_dead or S.diagonal or S.top or
+     S.must_walk or S:z_span_count() > 0 then return false end
+  local C = S.chunk
+  if C and (C.kind ~= "floor" or C.is_bossy or (C.content and C.content ~= "NOTHING")) then
+    return false
+  end
+  local ceil = C and C.ceil_above
+  if ceil and ceil.content and ceil.content ~= "NOTHING" and
+     not (ceil.prefab_def and ceil.prefab_def.kind == "light") then return false end
+  for _,E in pairs(S.edge or {}) do if E.conn then return false end end
+  for _,m in ipairs(LEVEL.tak4_motion) do
+    if S.x1 < m.X+16 and S.x2 > m.x-16 and S.y1 < m.Y+16 and S.y2 > m.y-16 then return false end
+  end
+  return true
+end
+
+local function yard_lighting(LEVEL,R,SEEDS)
+  if not R.is_outdoor or R.is_cave then return end
+  local placed = {}
+  for _,A in ipairs(R.areas) do
+    if A.mode ~= "floor" or not A.floor_h or A.ceil_mat ~= "_SKY" and not A.is_outdoor then goto next_area end
+    local z = A.floor_h
+    for _,S in ipairs(A.seeds) do
+      if S.diagonal or S.is_dead or S.x2-S.x1 ~= 128 or S.y2-S.y1 ~= 128 then goto next_cell end
+      local cx,cy = S.x1+64,S.y1+64
+      if not LEVEL.tak4_sun and not gui.trace_ray(cx,cy,z+16,cx,cy,z+108,"p") then
+        -- Emit the directional light and target in known room space.
+        gui.property("_sun","tak4_daylight")
+        gui.property("_sun_color","1 0.91 0.77")
+        gui.property("_sun_light","115")
+        gui.property("_sun_ambient","32")
+        raw_add_entity({id="light",x=cx-24,y=cy+16,z=z+100,target="tak4_daylight"})
+        raw_add_entity({id="info_null",x=cx+24,y=cy-16,z=z+36,targetname="tak4_daylight"})
+        LEVEL.tak4_sun = true
+      end
+      if R.is_park or not clear(LEVEL,A,S) then goto next_cell end
+      -- Place the footing against the perimeter, with the lamp facing in.
+      -- Leave the remaining 80 units open even if the next cell is occupied.
+      for _,dir in ipairs({2,4,6,8}) do
+        local N = S:raw_neighbor(dir,1,SEEDS)
+        local P = S:raw_neighbor(10-dir,1,SEEDS)
+        if (N and N.area == A) or not P or P.area ~= A then goto next_edge end
+        local dx = dir == 4 and 1 or dir == 6 and -1 or 0
+        local dy = dir == 2 and 1 or dir == 8 and -1 or 0
+        local x,y = cx-32*dx,cy-32*dy
+        for _,L in ipairs(placed) do
+          if (x-L.x)^2+(y-L.y)^2 < 384^2 then goto next_edge end
+        end
+        for _,u in ipairs({-10,0,10}) do
+          for _,v in ipairs({-10,10,34}) do
+            local a,b = x+u*dy+v*dx,y+u*dx+v*dy
+            if gui.trace_ray(a,b,z+1,a,b,z+110,"p") or
+               not gui.trace_ray(a,b,z+1,a,b,z-4,"p") then goto next_edge end
+          end
+        end
+        Fabricate(LEVEL,R,PREFABS.TAK4_Yard_Post,Trans.spot_transform(x,y,z,dir),{})
+        table.insert(R.solid_ents,{x=x,y=y,r=14,z=z,h=108})
+        table.insert(placed,{x=x,y=y})
+        if #placed >= 3 then return end
+        break
+        ::next_edge::
+      end
+      ::next_cell::
+    end
+    ::next_area::
+  end
+end
+
+function TAK4_FACILITY.install(LEVEL, SEEDS)
+  local best
+  for _,R in ipairs(LEVEL.rooms) do
+    local p = R.tak4_plan
+    yard_lighting(LEVEL,R,SEEDS)
+    gui.printf("4TAK facility: %s %s wall brushes %d/%d focus=%s\n",
+      R.name,p.name,p.budget-p.remaining,p.budget,p.landmark or "none")
+    if p.profile.fan then
+      for _,A in ipairs(R.areas) do
+        if A.mode == "floor" and not A.is_outdoor and not A.ceil_sink and
+           not (A.ceil_group and A.ceil_group.sink) and A.ceil_h and A.floor_h then
+          for _,S in ipairs(A.seeds) do
+            if clear(LEVEL,A,S) and S.x2-S.x1 == 128 and S.y2-S.y1 == 128 then
+              local h = A.ceil_h-A.floor_h
+              local free = true
+              for _,f in ipairs(LEVEL.tak4_fixtures) do
+                if S.x1+16 < f.X and S.x2-16 > f.x and S.y1+16 < f.Y and S.y2-16 > f.y then free=false end
+              end
+              local through = clear(LEVEL,A,S:raw_neighbor(2,1,SEEDS)) and
+                              clear(LEVEL,A,S:raw_neighbor(8,1,SEEDS))
+              local def = through and h >= PREFABS.TAK4_Fan_Service.clearance and
+                          PREFABS.TAK4_Fan_Service or PREFABS.TAK4_Fan_Guarded
+              local score = p.profile.fan + (def.passage and 10 or 0)
+              if free and h >= def.clearance and def.use_prob > 0 and (not best or score > best.score) then
+                best = {S=S,A=A,def=def,score=score}
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  gui.printf("4TAK facility: %d mover reservations\n",#LEVEL.tak4_motion)
+  local L = LEVEL.tak4_lamps
+  gui.printf("4TAK lighting: %d sconces, %d ceiling fixtures, %d posts, sun=%s\n",
+    L.sconce,L.ceiling,L.post,tostring(LEVEL.tak4_sun or false))
+  if not best then return end
+  local S,A,def = best.S,best.A,best.def
+  local z = A.ceil_h-Fab_load_map(def).bbox.dz
+  local T = Trans.box_transform(S.x1+16,S.y1+16,S.x2-16,S.y2-16,z,2)
+  Fabricate(LEVEL,A.room,def,T,{})
+  S:add_z_span({z1=z,z2=A.ceil_h,owner=A,kind="machinery",name=def.name})
+  gui.printf("4TAK facility: %s in %s seed %d,%d floor=%d ceiling=%d\n",
+    def.name,A.room.name,S.sx,S.sy,A.floor_h,A.ceil_h)
+end

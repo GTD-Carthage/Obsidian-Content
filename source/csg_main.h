@@ -179,7 +179,7 @@ typedef enum
 
     // internal flags
     BRU_IF_Quad = (1 << 16), // brush is a four-sided box
-    BRU_IF_Seen = (1 << 17), // already seen (Quake II)
+    BRU_IF_Seen = (1 << 17), // already seen (4TAK)
 } brush_flags_e;
 
 class csg_brush_c
@@ -257,6 +257,9 @@ class csg_entity_c
 
 extern std::vector<csg_brush_c *> all_brushes;
 
+// when false, skip "entity inside solid" warnings (4TAK relocates them)
+extern bool csg_entity_warnings;
+
 extern std::vector<csg_entity_c *> all_entities;
 
 extern std::string dummy_wall_tex;
@@ -269,6 +272,9 @@ void CSG_Main_Free();
 bool CSG_TraceRay(double x1, double y1, double z1, double x2, double y2, double z2, std::string_view mode);
 
 int CSG_BrushContents(double x, double y, double z, double *liquid_depth = NULL);
+
+// true when the given point is inside solid space
+bool CSG_PointIsSolid(double x, double y, double z);
 
 csg_property_set_c *CSG_LookupTexProps(const std::string &name);
 

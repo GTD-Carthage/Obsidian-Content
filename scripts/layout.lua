@@ -1529,6 +1529,11 @@ function Layout_decorate_rooms(LEVEL, pass, SEEDS)
     -- convert a key (etc) goal into a lowering pedestal with a
     -- switch to find.
 
+    -- 4TAK key items are spawned by the renderer at the goal chunk.
+    -- An itemlock replaces that chunk's content, so the key would never
+    -- be placed (and the door lock would silently become cosmetic).
+    if GAME.format == "4TAK" then return end
+
     local item
 
     for _,chunk in pairs(R.floor_chunks) do
@@ -2424,13 +2429,16 @@ stderrf("Cages in %s [%s pressure] --> any_prob=%d  per_prob=%d\n",
   -- select_lamp function that does not use ceil_groups
   -- merge with select_lamp_for_group eventually?
   local function select_lamp(A)
+    local floor_h = A.floor_h or 0
+    local ceil_h  = A.ceil_h or (floor_h + 128)
+
     local reqs =
     {
       kind = "light",
       where = "point",
 
       size = 80,
-      height = A.ceil_h - A.floor_h,
+      height = ceil_h - floor_h,
 
       env = "building",
     }
@@ -2527,7 +2535,7 @@ stderrf("Cages in %s [%s pressure] --> any_prob=%d  per_prob=%d\n",
         if chunk.area.ceil_group and chunk.area.ceil_group.sink then goto skip end
         if chunk.content then goto skip end
         if chunk.floor_below and chunk.floor_below.content then goto skip end
-        if def.height > (chunk.area.ceil_h - chunk.area.floor_h) then
+        if (def.height or 0) > (chunk.area.ceil_h - chunk.area.floor_h) then
           goto skip end
 
         if true then
@@ -2563,7 +2571,7 @@ stderrf("Cages in %s [%s pressure] --> any_prob=%d  per_prob=%d\n",
           if chunk.content then goto skip end
           if chunk.floor_below and chunk.floor_below.content then goto skip end
 
-          if chunk.area.lamp_def.height > (chunk.area.ceil_h - chunk.area.floor_h) then
+          if (chunk.area.lamp_def.height or 0) > (chunk.area.ceil_h - chunk.area.floor_h) then
             goto skip end
 
           chunk.content = "DECORATION"
@@ -2598,11 +2606,11 @@ stderrf("Cages in %s [%s pressure] --> any_prob=%d  per_prob=%d\n",
         local h
         if chunk.area.lamp_def and chunk.area.lamp_def.height then
           h = chunk.area.lamp_def.height
-        elseif R.liquid_area_lamp_def.height and R.liquid_area_lamp_def.height then
+        elseif R.liquid_area_lamp_def and R.liquid_area_lamp_def.height then
           h = R.liquid_area_lamp_def.height
         end
 
-        if h > (chunk.area.ceil_h - chunk.area.floor_h) then
+        if h and h > (chunk.area.ceil_h - chunk.area.floor_h) then
         goto skip end
 
         chunk.content = "DECORATION"
@@ -2823,7 +2831,6 @@ function Layout_handle_corners(LEVEL)
         if A.border_type ~= "simple_fence" or A.fence_type == "railing" then
           tallest_floor = math.max(tallest_floor, A.floor_h)
         end
-
         tallest_ceil = math.max(tallest_ceil, A.ceil_h)
         lowest_ceil = math.min(lowest_ceil, A.ceil_h)
 

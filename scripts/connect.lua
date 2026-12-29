@@ -287,6 +287,7 @@ function Connect_directly(P, LEVEL, SEEDS)
 
   Edge_mark_walk(E1, SEEDS)
   Edge_mark_walk(E2, SEEDS)
+  return C
 
 --[[
 gui.debugf("E1.S = %s  dir = %d  area = %s\n", E1.S.name, E1.dir, E1.S.area.name)

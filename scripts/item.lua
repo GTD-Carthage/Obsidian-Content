@@ -150,6 +150,13 @@ function Player_give_stuff(hmodel, give_list)
                  hmodel.class, give.weapon)
 
       hmodel.weapons[give.weapon] = 1
+
+    elseif give.armor then
+      gui.debugf("Giving [%s] armor: %d\n",
+                 hmodel.class, give.armor)
+
+      hmodel.stats.armor = (hmodel.stats.armor or 0) + give.armor
+
     else
       error("Bad give item : not health, ammo or weapon")
     end
@@ -749,6 +756,9 @@ function Item_pickups_for_class(LEVEL, CL)
       props.flags = DOOM_FLAGS.EASY + DOOM_FLAGS.MEDIUM + DOOM_FLAGS.HARD
     end
 
+    LEVEL.item_stats = LEVEL.item_stats or {}
+    LEVEL.item_stats[item_name] = (LEVEL.item_stats[item_name] or 0) + 1
+
     Trans.entity(item_name, x, y, z, props)
   end
 
@@ -927,6 +937,11 @@ function Item_pickups_for_class(LEVEL, CL)
       bonus = bonus + R.hazard_health * HEALTH_FACTORS[OB_CONFIG.health]
     end
 
+    -- 4TAK encounter arc : arenas and finales get more ammo nearby
+    if GAME.format == "4TAK" and stat ~= "health" then
+      bonus = bonus + ArcTAK4_ammo_bonus(R, stat)
+    end
+
     if PARAM.bool_scale_items_with_map_size and PARAM.bool_scale_items_with_map_size == 1 then
       bonus = bonus * (1 + (LEVEL.map_W / 75))
     end
@@ -1083,6 +1098,63 @@ function Item_pickups_for_class(LEVEL, CL)
 
   for _,R in pairs(LEVEL.rooms) do
     pickups_in_room(R)
+  end
+
+  -- 4TAK supply balancing: spend leftover item spots on ammo/health
+  -- when the monster threat is under-supplied.
+  if GAME.format == "4TAK" then
+    local total_hp = 0
+    local ammo, health = 0, 0
+
+    for name,n in pairs(LEVEL.mon_stats or {}) do
+      local info = GAME.MONSTERS[name] or GAME.ENTITIES[name]
+      total_hp = total_hp + ((info and info.health) or 20) * n
+
+      if info and info.give then
+        for _,g in ipairs(info.give) do
+          if g.ammo   then ammo   = ammo   + g.count * n end
+          if g.health then health = health + g.health * n end
+        end
+      end
+    end
+
+    for name,n in pairs(LEVEL.item_stats or {}) do
+      local info = GAME.PICKUPS[name] or GAME.WEAPONS[name] or GAME.NICE_ITEMS[name]
+
+      if info and info.give then
+        for _,g in ipairs(info.give) do
+          if g.ammo   then ammo   = ammo   + g.count * n end
+          if g.health then health = health + g.health * n end
+        end
+      end
+    end
+
+    local want_ammo   = total_hp * 0.8
+    local want_health = total_hp * 0.25
+
+    for _,R in pairs(LEVEL.rooms) do
+      local spots = R.item_spots or {}
+
+      for _,spot in ipairs(spots) do
+        -- allow a couple of stacked supplies per spot when the map is
+        -- short on ammo/health
+        for n = 1, 3 do
+          local item_name
+
+          if ammo < want_ammo and GAME.PICKUPS["shell_box"] then
+            item_name = "shell_box"
+            ammo = ammo + 20
+          elseif health < want_health and GAME.PICKUPS["medikit"] then
+            item_name = "medikit"
+            health = health + 25
+          else
+            break
+          end
+
+          place_item_in_spot(item_name, spot)
+        end
+      end
+    end
   end
 end
 

@@ -20,6 +20,14 @@
 ------------------------------------------------------------------------
 
 
+local function emit_surface(LEVEL, brush)
+  if GAME.format == "4TAK" then
+    TAK4_GEOMETRY.surface(LEVEL, brush)
+  else
+    Trans.brush(brush)
+  end
+end
+
 function Render_add_exit_sign(E, z, SEEDS, LEVEL)
 
   if not PARAM.bool_exit_signs then return end
@@ -71,7 +79,21 @@ end
 
 
 
-function Render_edge(LEVEL, E, SEEDS)
+-- thickness used when an edge prefab does not declare its own depth
+-- (edge fabs are placed against a wall line: their depth is the wall body)
+local EDGE_DEFAULT_DEPTH = 16
+
+
+local function edge_depth(def)
+  local d = def and def.deep or 0
+
+  if d > 0 then return d end
+
+  return EDGE_DEFAULT_DEPTH
+end
+
+
+function Render_edge(LEVEL, E, SEEDS, walls)
   assert(E)
   assert(E.kind)
 
@@ -93,6 +115,22 @@ function Render_edge(LEVEL, E, SEEDS)
 
 
   local DIAG_DIR_MAP = { [1]=8, [9]=2, [3]=4, [7]=6 }
+
+  -- Ceiling height to use for this edge.  Areas which are open to the
+  -- sky may have no ceil_h at all (the sky is built elsewhere) -- use
+  -- the area's ceiling, then the seed's, then the zone's real sky
+  -- plane.  Returns nil when nothing sensible is known.
+  local function resolved_ceil_h(AR, S)
+    if AR and AR.ceil_h then return AR.ceil_h end
+    if S and S.ceil_h then return S.ceil_h end
+
+    if AR and AR:is_open_to_sky() and AR.zone and AR.zone.sky_h
+    and AR.zone.sky_h > (AR.floor_h or 0) then
+      return AR.zone.sky_h
+    end
+
+    return nil
+  end
 
 
   local function pick_window_fab()
@@ -176,7 +214,7 @@ function Render_edge(LEVEL, E, SEEDS)
 
       seed_w = assert(E.long),
 
-      height = math.abs(A.ceil_h - A.floor_h),
+      height = math.abs((resolved_ceil_h(A, E.S) or ((A.floor_h or 0) + 128)) - (A.floor_h or 0)),
 
       on_liquids = E.area.mode
     }
@@ -305,7 +343,7 @@ function Render_edge(LEVEL, E, SEEDS)
           reqs.on_stairs = "yes"
 
           local HC = chunk:higher_stair_floor()
-          reqs.height = HC.ceil_h - A.floor_h
+          reqs.height = (resolved_ceil_h(HC) or (A.floor_h + 128)) - A.floor_h
 
           if HC.floor_h == chunk.area.floor_h and HC.floor_group and HC.floor_group.wall_group then
             reqs.group = HC.floor_group.wall_group
@@ -436,6 +474,14 @@ function Render_edge(LEVEL, E, SEEDS)
 
     local f_brush = brushlib.quad(x1, y1, x2, y2)
 
+    if GAME.format == "4TAK" then
+      -- A sky ceiling alone leaves the side of the outdoor sector open.
+      -- Use the same sky surface on its vertical map edge.
+      brushlib.set_mat(LEVEL, f_brush, "_SKY", "_SKY")
+      TAK4_GEOMETRY.surface(LEVEL, f_brush)
+      return
+    end
+
     for _,C in pairs(f_brush) do
       C.flags = DOOM_LINE_FLAGS.draw_never
     end
@@ -499,8 +545,14 @@ function Render_edge(LEVEL, E, SEEDS)
     local def = pick_wall_prefab()
     assert(def)
 
+    -- Edge fabs which do not declare a depth are flat walls.  Use the
+    -- standard wall thickness instead of asking the fitting code to
+    -- squeeze the prefab into zero space (a cell-sized wall map would
+    -- otherwise either fill the whole seed or collapse to nothing).
+    local wall_deep = edge_depth(def)
+
     if not E.S.depth then E.S.depth = {} end
-    E.S.depth[dir] = def.deep
+    E.S.depth[dir] = wall_deep
     E.S.wall_depth = 0
 
     -- calculate wall depth (remaining space in the seed)
@@ -513,7 +565,7 @@ function Render_edge(LEVEL, E, SEEDS)
     E.S.wall_depth = math.max(E.S.wall_depth, R_deep + L_deep)
 
     local z1 = A.floor_h
-    local z2 = A.ceil_h
+    local z2 = resolved_ceil_h(A, E.S) or (z1 + 128)
 
     if A.room and A.room.is_park then
       if E.S.floor_h then
@@ -525,6 +577,10 @@ function Render_edge(LEVEL, E, SEEDS)
     if A.chunk and A.chunk.kind == "stair" then
       local HC = A.chunk:higher_stair_floor()
       z1 = HC.floor_h
+      if GAME.format == "4TAK" then
+        -- The low side of an open stair still needs a wall below the landing.
+        z1 = math.min(A.chunk.from_area.floor_h, A.chunk.dest_area.floor_h)
+      end
       skin.floor = HC.floor_mat
     end
 
@@ -542,11 +598,23 @@ function Render_edge(LEVEL, E, SEEDS)
 
       if not def then def = PREFABS["Wall_plain"] end
 
-      T = Trans.edge_transform(E, z1, 0, 0, def.deep, 0, false)
+      T = Trans.edge_transform(E, z1, 0, 0, wall_deep, 0, false)
     end
 
     Trans.set_fitted_z(T, z1, z2)
 
+    if GAME.format == "4TAK" and (A.mode == "liquid" or A.mode == "scenic" or
+       A.mode == "nature" or
+       (A.fence_FLOOR and LEVEL.liquid and A.fence_FLOOR.floor_mat == LEVEL.liquid.mat)) then
+      -- Displaced terrain cells can drop below the nominal area floor,
+      -- including scenic shorelines with no fence_FLOOR.
+      T.tak4_floor = true
+    end
+    if walls and def.file == "wall/4TAK_wall.map" and not geom.is_corner(dir)
+       and wall_deep == 16 and z2 > z1 then
+      TAK4_GEOMETRY.add_wall(walls, T, dir, z1, z2, skin.wall, E.plain)
+      return
+    end
     Fabricate(LEVEL, A.room, def, T, { skin })
   end
 
@@ -608,7 +676,7 @@ function Render_edge(LEVEL, E, SEEDS)
 
     else  -- axis-aligned edge
 
-      T = Trans.edge_transform(E, z, 0, 0, def.deep, def.over)
+      T = Trans.edge_transform(E, z, 0, 0, edge_depth(def), def.over)
     end
 
     -- choose lighting to be the minimum of each side
@@ -658,7 +726,7 @@ function Render_edge(LEVEL, E, SEEDS)
 
     else  -- axis-aligned edge
 
-      T = Trans.edge_transform(E, z, 0, 0, def.deep, def.over)
+      T = Trans.edge_transform(E, z, 0, 0, edge_depth(def), def.over)
     end
 
     if def.z_fit then
@@ -767,6 +835,15 @@ function Render_edge(LEVEL, E, SEEDS)
       Trans.set_fitted_z(T, z, min_ceil)
     end
 
+    -- A portal must divide two volumes, including the space above the frame.
+    if GAME.format == "4TAK" and (def.area_portal or (C and C.tak4_bypass)) then
+      T.skip_portal = def.area_portal and ((C and C.tak4_loop) or
+                      TAK4_GEOMETRY.shared_window(A.room, E.peer.area.room))
+      T.tak4_ceil = true
+      T.tak4_lintel = math.max(resolved_ceil_h(A, E.S) or z,
+                             resolved_ceil_h(E.peer.area, E.peer.S) or z)
+    end
+
     -- choose lighting to be the minimum of each side
     Ambient_push(math.min(E.area.lighting, E.peer.area.lighting))
 
@@ -827,7 +904,7 @@ end
 
 
 
-function Render_junction(LEVEL, A, S, dir, SEEDS)
+function Render_junction(LEVEL, A, S, dir, SEEDS, walls)
   -- this actually only does ONE side of the junction
 
   local N = S:neighbor(dir, "NODIR", SEEDS)
@@ -872,7 +949,7 @@ function Render_junction(LEVEL, A, S, dir, SEEDS)
   E.long = 1
   E.deep = 16
 
-  Render_edge(LEVEL, E, SEEDS)
+  Render_edge(LEVEL, E, SEEDS, walls)
 end
 
 
@@ -902,7 +979,7 @@ function Render_corner(LEVEL, cx, cy)
 
       brushlib.set_mat(LEVEL, brush, mat, mat)
 
-      Trans.brush(brush)
+      emit_surface(LEVEL, brush)
 
     elseif corner.post_type then
       local def = assert(PREFABS[corner.post_type])
@@ -970,6 +1047,32 @@ function Render_corner(LEVEL, cx, cy)
   end
 
 
+  local MITER_DEBUG = ob_param_or("debug_miter", "0") ~= "0"
+
+  local function miter_sectors()
+    local sectors = Corner_get_area_sectors(corner)
+    if not sectors then return "(nil)" end
+    local t = {}
+    for i = 1, 8 do
+      local A = sectors[i]
+      t[i] = A and string.format("%d:%s", A.id, tostring(A.mode)) or "-"
+    end
+    return table.concat(t, " ")
+  end
+
+  local function miter_walls()
+    local t = {}
+    for _,d in pairs(geom.ALL_DIRS) do
+      local W = analysis[d]
+      if W.L or W.R then
+        t[#t+1] = string.format("%d[L:%s R:%s]", d,
+                               W.L and tostring(W.L) or "-",
+                               W.R and tostring(W.R) or "-")
+      end
+    end
+    return table.concat(t, " ")
+  end
+
   local function build_filler_normal(dir, L_tex, top_z)
     -- builds a triangle at the given corner.
 
@@ -982,6 +1085,11 @@ function Render_corner(LEVEL, cx, cy)
     ax = ax * 16 ; ay = ay * 16
     bx = bx * 16 ; by = by * 16
 
+    if MITER_DEBUG then
+      stderrf("MITER-N C=(%d,%d) dir=%d tri=(%d,%d) (%d,%d) (%d,%d) sectors[E,SE,S,SW,W,NW,N,NE]=%s\n            walls: %s\n",
+              corner.cx, corner.cy, dir, x, y, x+ax, y+ay, x+bx, y+by, miter_sectors(), miter_walls())
+    end
+
     local brush = brushlib.triangle(x, y, x+ax, y+ay, x+bx, y+by)
 
     if top_z then
@@ -991,7 +1099,7 @@ function Render_corner(LEVEL, cx, cy)
 
     brushlib.set_mat(LEVEL, brush, L_tex, L_tex)
 
-    Trans.brush(brush)
+    emit_surface(LEVEL, brush)
   end
 
 
@@ -1005,14 +1113,25 @@ function Render_corner(LEVEL, cx, cy)
     local nx, ny = geom.delta(dir)
     local ax, ay = geom.delta(geom.LEFT[dir])
 
+    -- the wedge must cut INTO the corner, overlapping the ends of the
+    -- two walls, hence the far edge lies on the -dir side of the corner
+    -- (the original code put it on the +dir side, i.e. outside the walls).
+    -- NOTE: points are kept in counter-clockwise order, like other brushes.
     local brush =
     {
-      { x = x + ax*16, y = y + ay*16 },
       { x = x - ax*16, y = y - ay*16 },
+      { x = x + ax*16, y = y + ay*16 },
 
-      { x = x - ax*8 + nx*8, y = y - ay*8 + ny*8 },
-      { x = x + ax*8 + nx*8, y = y + ay*8 + ny*8 }
+      { x = x + ax*8 - nx*8, y = y + ay*8 - ny*8 },
+      { x = x - ax*8 - nx*8, y = y - ay*8 - ny*8 }
     }
+
+    if MITER_DEBUG then
+      stderrf("MITER-S C=(%d,%d) dir=%d quad=(%d,%d) (%d,%d) (%d,%d) (%d,%d) sectors[E,SE,S,SW,W,NW,N,NE]=%s\n            walls: %s\n",
+              corner.cx, corner.cy, dir,
+              brush[1].x, brush[1].y, brush[2].x, brush[2].y,
+              brush[3].x, brush[3].y, brush[4].x, brush[4].y, miter_sectors(), miter_walls())
+    end
 
     if top_z then
       brushlib.add_top(brush, top_z)
@@ -1021,7 +1140,7 @@ function Render_corner(LEVEL, cx, cy)
 
     brushlib.set_mat(LEVEL, brush, L_tex, L_tex)
 
-    Trans.brush(brush)
+    emit_surface(LEVEL, brush)
   end
 
 
@@ -1291,7 +1410,7 @@ function Render_sink_part(LEVEL, A, S, where, sink, SEEDS)
       brushlib.set_mat(LEVEL, brush, sink_mat, sink_mat)
     end
 
-    Trans.brush(brush)
+    emit_surface(LEVEL, brush)
   end
 
 
@@ -1574,18 +1693,14 @@ end
 
 
 function Render_void_area(LEVEL, A, S)
-  for _,S in pairs(A.seeds) do
-    local w_brush = S:make_brush()
-
-    brushlib.set_mat(LEVEL, w_brush, "_DEFAULT")
-
-    Trans.brush(w_brush)
-  end
+  -- 4TAK void areas are empty space outside the playable map.
 end
 
 
 
 function Render_floor(LEVEL, A, SEEDS)
+  local submit, flush = TAK4_GEOMETRY.batch(function(B) emit_surface(LEVEL, B) end,
+                                          not (A.floor_group and A.floor_group.sink))
 
   local function should_do_seed(S)
     assert(not S.is_dead)
@@ -1623,7 +1738,7 @@ function Render_floor(LEVEL, A, SEEDS)
     -- remember floor brush for the spot logic
     table.insert(A.floor_brushes, f_brush)
 
-    Trans.brush(f_brush)
+    submit(f_brush)
   end
 
 
@@ -1638,11 +1753,14 @@ function Render_floor(LEVEL, A, SEEDS)
       end
     end
   end
+  flush()
 end
 
 
 
 function Render_ceiling(LEVEL, A, SEEDS)
+  local submit, flush = TAK4_GEOMETRY.batch(function(B) emit_surface(LEVEL, B) end,
+      not A.ceil_sink and not (A.ceil_group and A.ceil_group.sink))
 
   local function should_do_seed(S)
     assert(not S.is_dead)
@@ -1659,7 +1777,15 @@ function Render_ceiling(LEVEL, A, SEEDS)
 
   local function render_seed(S)
     local c_h = S.ceil_h or A.ceil_h
-    assert(c_h)
+
+    if not c_h then
+      -- open to the sky: the sky is built elsewhere
+      if A.is_outdoor or A.external_sky or A.ceil_mat == "_SKY" then
+        return
+      end
+
+      c_h = (A.floor_h or 0) + 128
+    end
 
     local c_mat  = S.ceil_mat  or A.ceil_mat
     local c_side = S.ceil_side or S.ceil_mat or A.ceil_side or c_mat
@@ -1670,7 +1796,7 @@ function Render_ceiling(LEVEL, A, SEEDS)
 
     brushlib.set_mat(LEVEL, c_brush, c_side, c_mat)
 
-    Trans.brush(c_brush)
+    submit(c_brush)
   end
 
 
@@ -1694,6 +1820,7 @@ function Render_ceiling(LEVEL, A, SEEDS)
 
     end
   end
+  flush()
 end
 
 
@@ -1832,6 +1959,34 @@ function Render_chunk(LEVEL, chunk, SEEDS)
   end
 
 
+  local function place_tak4_key_item(chunk)
+    -- 4TAK fabs do not carry the key thing themselves: place the
+    -- actual key at the important spot.  One item per key type is enough
+    -- (4TAK shares keys between players), and the canonical classname
+    -- keeps every naming layer in agreement.
+    if GAME.format ~= "4TAK" then return end
+
+    local key_goal = chunk.goal
+
+    if not (key_goal and key_goal.kind == "KEY" and key_goal.item) then return end
+
+    local dir = player_face_dir(chunk)
+
+    local key_id = Key_canonical_name(key_goal.item)
+
+    if key_id then
+      LEVEL.placed_key_items = LEVEL.placed_key_items or {}
+
+      if not LEVEL.placed_key_items[key_id] then
+        LEVEL.placed_key_items[key_id] = true
+        Trans.entity(key_id, chunk.mx, chunk.my, z1 + 16, { angle = geom.ANGLES[dir] or 0 })
+      end
+    else
+      Trans.entity(key_goal.item, chunk.mx, chunk.my, z1 + 16, { angle = geom.ANGLES[dir] or 0 })
+    end
+  end
+
+
   local function content_big_item(chunk, item)
     local dir = player_face_dir(chunk)
 
@@ -1851,14 +2006,17 @@ function Render_chunk(LEVEL, chunk, SEEDS)
 
     local skin = { object=item }
 
-    if chunk.goal and chunk.goal.kind == "KEY" then
-      reqs.item_kind = "key"
-    end
+    local key_goal = chunk.goal
 
     if chunk.lock then
       reqs.key = "barred"
       goal = chunk.lock.goals[1]
+      key_goal = goal
       skin.door_tag = assert(goal.tag)
+    end
+
+    if key_goal and key_goal.kind == "KEY" then
+      reqs.item_kind = "key"
     end
 
     local def = Fab_pick(LEVEL, reqs)
@@ -1867,8 +2025,10 @@ function Render_chunk(LEVEL, chunk, SEEDS)
 
     Fabricate(LEVEL, R, def, T, { skin })
 
+    place_tak4_key_item(chunk)
+
     if goal and (goal.kind == "SWITCH" or goal.kind == "LOCAL_SWITCH") then
-      goal.action = assert(def.door_action)
+      goal.action = def.door_action or "S1_OpenDoor"
     end
   end
 
@@ -1919,6 +2079,26 @@ function Render_chunk(LEVEL, chunk, SEEDS)
   end
 
 
+  local function find_open_spot(x, y, z)
+    for r = 0, 160, 32 do
+      for dx = -r, r, 32 do
+        for dy = -r, r, 32 do
+          if math.max(math.abs(dx), math.abs(dy)) == r then
+            local px, py = x + dx, y + dy
+
+            if not gui.trace_ray(px, py, z + 8, px, py, z + 56, "p") and
+                gui.trace_ray(px, py, z + 8, px, py, z - 24, "p") then
+              return px, py
+            end
+          end
+        end
+      end
+    end
+
+    return x, y
+  end
+
+
   local function content_exit(chunk, secret_exit)
 
     if LEVEL.is_procedural_gotcha and PARAM.bool_boss_gen == 1 then return -1 end
@@ -1945,6 +2125,38 @@ function Render_chunk(LEVEL, chunk, SEEDS)
     local T = Trans.spot_transform(chunk.mx, chunk.my, z1, dir)
 
     Fabricate(LEVEL, R, def, T, { skin1 })
+
+    -- 4TAK: guarantee a working exit.  The fab's trigger can be
+    -- consumed by CSG, and a target_changelevel without a trigger
+    -- leaves the map unexitable.
+    if GAME.format == "4TAK" and LEVEL.next_map and not secret_exit then
+      local ex, ey = find_open_spot(chunk.mx, chunk.my, z1)
+
+      local targ = string.format("tak4_exit_%s_%d_%d",
+        tostring(LEVEL.id or 0), math.floor(ex), math.floor(ey))
+
+      Trans.entity("change_lev", ex, ey, z1 + 8,
+        { map = LEVEL.next_map, targetname = targ })
+
+      raw_add_entity(
+      {
+        id = "trigger_once",
+        x = ex, y = ey, z = z1,
+        target = targ,
+        link_id = targ,
+      })
+
+      local brush = brushlib.quad(ex - 48, ey - 48,
+                                 ex + 48, ey + 48, z1, z1 + 72)
+
+      for _, C in pairs(brush) do
+        C.tex = "e1u1/metal1_1"
+      end
+
+      brush[1].link_entity = targ
+
+      raw_add_brush(brush)
+    end
   end
 
 
@@ -2094,7 +2306,7 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
 
     brushlib.set_mat(LEVEL, brush, floor_mat, floor_mat)
 
-    Trans.brush(brush)
+    emit_surface(LEVEL, brush)
 
     -- add teleport entity
     if GAME.sub_format == "hexen" then
@@ -2170,6 +2382,36 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
   end
 
 
+  -- Resolve the local top (z2) of a ceiling fixture so that it can be
+  -- anchored flush below the ceiling plane.  The prefab def does not carry
+  -- a bbox -- that is only computed when the fab geometry is loaded during
+  -- Fabricate -- so load the fab here (it is cached) and memoize the result
+  -- on the def, rather than relying on def.bbox being populated already.
+  local function fixture_local_top(def)
+    if def._ceil_top ~= nil then
+      return def._ceil_top
+    end
+
+    local top = 0
+
+    if def.file then
+      local fab
+      if string.match(def.file, "%.map$") then
+        fab = Fab_load_map(def)
+      else
+        fab = Fab_load_wad(def)
+      end
+
+      if fab and fab.bbox then
+        top = fab.bbox.z2 or 0
+      end
+    end
+
+    def._ceil_top = top
+    return top
+  end
+
+
   local function build_ceiling_thang()
     if chunk.content ~= "DECORATION" then
       error("Unknown ceiling thang: " .. tostring(chunk.content))
@@ -2181,9 +2423,26 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
     local A   = chunk.area
 
     local ceil_h = assert(A.ceil_h) + (chunk.ceil_dz or 0)
+    local fixture_color
+    if GAME.format == "4TAK" and def.kind == "light" and def.file:match("^light/4TAK_light") then
+      fixture_color = def.light_color
+      def = PREFABS.TAK4_Ceiling_Twin
+    end
+
+    -- Ceiling fixtures hang below the ceiling plane, flush with it at the
+    -- top of the fixture, instead of being buried inside the ceiling brush.
+    -- The fixture's local top (z2) is only known once the fab geometry has
+    -- been loaded, so resolve it here (memoized on the def) instead of
+    -- relying on def.bbox, which is not populated until Fabricate runs.
+    local fixture_top = fixture_local_top(def)
+    local anchor_z = ceil_h - fixture_top
 
     local skin = { ceil=ceil_mat }
-    local T = Trans.spot_transform(chunk.mx, chunk.my, ceil_h, chunk.prefab_dir or 2)
+    local T = Trans.spot_transform(chunk.mx, chunk.my, anchor_z, chunk.prefab_dir or 2)
+    if GAME.format == "4TAK" and def == PREFABS.TAK4_Ceiling_Twin then
+      T.tak4_tint = fixture_color
+      T.tak4_throw = ceil_h - (A.floor_h or ceil_h-160)
+    end
 
     -- dynamic light fabrication for ZDoom dynamic lights module
     if PARAM.bool_dynamic_lights == 1 then
@@ -2191,7 +2450,7 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
         local light_ent = {
           x = chunk.mx,
           y = chunk.my,
-          z = ceil_h - def.bound_z1 - 8,
+          z = anchor_z - 8,
         }
 
         local light_id_table =
@@ -2286,6 +2545,26 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
   end
 
   local function do_stairs()
+    if not chunk.prefab_def then
+      -- The grower can leave a stair chunk without a prefab (for
+      -- example after a failed rule attempt).  Pick a compatible one.
+      gui.debugf("STAIR CHUNK WITHOUT PREFAB: area=%s from=%s dest=%s shape=%s (picking fallback)\n",
+        tostring(chunk.area and chunk.area.name),
+        tostring(chunk.from_area and chunk.from_area.name),
+        tostring(chunk.dest_area and chunk.dest_area.name),
+        tostring(chunk.shape))
+
+      chunk.prefab_def = Fab_pick(LEVEL,
+      {
+        kind   = "stairs",
+        where  = "seeds",
+        shape  = chunk.shape or "I",
+        seed_w = chunk.sw or 1,
+        seed_h = chunk.sh or 1,
+        env    = A.room and A.room:get_env() or nil,
+      })
+    end
+
     assert(chunk.prefab_def)
   end
 
@@ -2330,6 +2609,10 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
     reqs.kind = "switch"
 
     local goal = assert(chunk.goal)
+
+    -- 4TAK fabs drive their switches with native entities; the Doom
+    -- action metadata is optional.
+    if not goal.action then goal.action = "S1_OpenDoor" end
 
     skin.switch_tag = assert(goal.tag)
     if GAME.sub_format == "hexen" then
@@ -2717,12 +3000,30 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
   end
 
 
+  if GAME.format == "4TAK" then
+    if chunk.kind == "stair" and def.needs_floor then
+      -- Curved treads leave the corners of the stair footprint open.
+      local base = Trans.box_transform(chunk.x1,chunk.y1,chunk.x2,chunk.y2,z1-16,2)
+      base.fitted_z, base.tak4_floor = 16, true
+      TAK4_GEOMETRY.slab(LEVEL, base, "_DEFAULT")
+    end
+    T.tak4_floor = chunk.occupy == "whole" or (chunk.occupy == "floor" and not def.needs_floor)
+    T.tak4_ceil = chunk.occupy == "whole"
+  end
   Fabricate(LEVEL, A.room, def, T, { skin })
+
+  -- a KEY goal inside a closet is rendered here (floor chunks go through
+  -- build_important), so the key entity needs placing in both paths
+  if what == "KEY" then
+    place_tak4_key_item(chunk)
+  end
 
   Ambient_pop()
 
   if goal and goal.kind == "LOCAL_SWITCH" then
-    goal.action = assert(def.door_action)
+    -- 4TAK fabs carry their own switch entities; keep the Doom
+    -- action metadata optional there.
+    goal.action = def.door_action or "S1_OpenDoor"
   end
 
   -- assign prefab name to chunk
@@ -2757,16 +3058,18 @@ function Render_area(LEVEL, A, SEEDS)
   if A.chunk and A.chunk.occupy == "whole" then
     -- whole chunks never build walls inside them
   else
+    local walls = GAME.format == "4TAK" and {} or nil
     for _,E in pairs(A.edges) do
       assert(E.area == A)
-      Render_edge(LEVEL, E, SEEDS)
+      Render_edge(LEVEL, E, SEEDS, walls)
     end
 
     for _,S in pairs(A.seeds) do
       for _,dir in pairs(geom.ALL_DIRS) do
-        Render_junction(LEVEL, A, S, dir, SEEDS)
+        Render_junction(LEVEL, A, S, dir, SEEDS, walls)
       end
     end
+    if walls then TAK4_GEOMETRY.build_walls(LEVEL, A, walls) end
   end
 
   Ambient_pop()
@@ -2835,7 +3138,10 @@ function Render_all_chunks(LEVEL, SEEDS)
       for _,chunk in pairs(R.ceil_chunks ) do visit_chunk(chunk) end
 
       for _,chunk in pairs(R.closets) do visit_chunk(chunk) end
-      for _,chunk in pairs(R.stairs ) do visit_chunk(chunk) end
+      for _,chunk in pairs(R.stairs) do
+        -- a failed grower attempt can leave a dead chunk in the list
+        if not (chunk.area and chunk.area.is_dead) then visit_chunk(chunk) end
+      end
       for _,chunk in pairs(R.joiners) do visit_chunk(chunk) end
       for _,chunk in pairs(R.pieces ) do visit_chunk(chunk) end
     end
@@ -2889,6 +3195,10 @@ end
 
 
 function Render_skybox(LEVEL)
+  -- 4TAK uses the worldspawn "sky" key and sky surfaces, not a
+  -- physical skybox model placed outside the level.
+  if GAME.format == "4TAK" then return end
+
   local skybox = LEVEL.skybox or LEVEL.episode.skybox
   if not skybox then return end
 
@@ -3955,6 +4265,10 @@ function Render_determine_spots(LEVEL, SEEDS)
     gui.spots_get_items(item_spots)
     gui.spots_get_mons(mon_spots)
 
+    if GAME.format == "4TAK" and mode ~= "cage" and mode ~= "trap" then
+      AmbienceTAK4_from_spots(LEVEL, R, A, mon_spots)
+    end
+
 --- gui.debugf("mon_spots @ %s floor:%d : %d\n", R.name, A.floor_h, #mon_spots)
 
     -- this is mainly for traps
@@ -4073,6 +4387,10 @@ gui.spots_dump("Cave spot dump")
     gui.spots_get_items(item_spots)
     gui.spots_get_mons(mon_spots)
 
+    if GAME.format == "4TAK" then
+      AmbienceTAK4_from_spots(LEVEL, R, area, mon_spots)
+    end
+
     if LEVEL.liquid then
       if FL.floor_mat == LEVEL.liquid.mat and LEVEL.liquid.damage then
         gui.spots_end()
@@ -4159,6 +4477,11 @@ end
 
 
 function Render_cells(LEVEL, area)
+  -- Torch-lit cells have individual ambient values and use live ray tests.
+  local floor_cell, flush_floors = TAK4_GEOMETRY.batch(
+      function(B) emit_surface(LEVEL, B) end, not area.cave_lighting)
+  local ceil_cell, flush_ceilings = TAK4_GEOMETRY.batch(
+      function(B) emit_surface(LEVEL, B) end, not area.cave_lighting)
 
   -- the delta map specifies how to move each corner of the 64x64 cells
   -- (where the cells form a continuous mesh).
@@ -4400,7 +4723,9 @@ function Render_cells(LEVEL, area)
 
     local f_mat
 
-    if B.is_liquid then
+    -- Scenic pools and waterfalls use the selected material directly.
+    if B.is_liquid or (GAME.format == "4TAK" and f_h and LEVEL.liquid and
+                       B.floor_mat == LEVEL.liquid.mat) then
       f_mat = "_LIQUID"
     elseif f_h then
       f_mat = assert(B.floor_mat or "_ERROR")
@@ -4421,7 +4746,7 @@ function Render_cells(LEVEL, area)
       brushlib.set_y_offset(f_brush, B.floor_y_offset)
     end
 
-    Trans.brush(f_brush)
+    floor_cell(f_brush)
   end
 
 
@@ -4451,7 +4776,7 @@ function Render_cells(LEVEL, area)
       brushlib.set_y_offset(c_brush, B.ceil_y_offset)
     end
 
-    Trans.brush(c_brush)
+    ceil_cell(c_brush)
   end
 
 
@@ -4515,10 +4840,13 @@ function Render_cells(LEVEL, area)
   -- [ to allow gui.trace_ray() to hit them ]
 
   render_all_cells(1)
+  flush_floors()
 
   if area.torch_mode ~= "none" then
 ---    do_torch_lighting()
   end
 
   render_all_cells(2)
+  flush_floors()
+  flush_ceilings()
 end

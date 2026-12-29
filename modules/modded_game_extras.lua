@@ -1886,6 +1886,12 @@ function MODDED_GAME_EXTRAS.create_hn_info(self, LEVEL)
       shapes_string = shapes_string .. "(Combat Pressure: " .. R.pressure .. ") "
     end
 
+    if R.tak4_arc_role then
+      local arc_label = R.tak4_arc_role
+      if R.tak4_arc_on_path == false then arc_label = arc_label .. "/side" end
+      shapes_string = shapes_string .. "(Arc: " .. arc_label .. ") "
+    end
+
     shapes_string = shapes_string ..
       "(SZE " .. R.svolume .. "/" .. math.round(R.size_limit) .. ") "
 
