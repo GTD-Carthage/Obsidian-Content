@@ -695,7 +695,6 @@ function OBS_RESOURCE_PACK_EPIC_TEXTURES.synthesize_procedural_themes()
 
     -- pick one texture from a group in theme
     gui.printf(table.tostr(t).."\n")
-    gui.printf(room_theme_pick .. "\n")
     if not t or table.empty(t) then return end
     result = rand.key_by_probs(RT[room_theme_pick][texture_type])
     return result
@@ -742,10 +741,18 @@ function OBS_RESOURCE_PACK_EPIC_TEXTURES.synthesize_procedural_themes()
 
   local function synthesize_themes(y)
     for x = 1, y do
-      create_theme("tech", "synth_" .. x)
-      create_theme("urban", "synth_" .. x)
-      create_theme("hell", "synth_" .. x)
-      create_theme("any", "synth_" .. x)
+      if OB_CONFIG.game == "doom2" then
+        create_theme("tech", "synth_" .. x)
+        create_theme("urban", "synth_" .. x)
+        create_theme("hell", "synth_" .. x)
+        create_theme("any", "synth_" .. x)
+      else
+        create_theme("tech", "synth_" .. x)
+        create_theme("deimos", "synth_" .. x)
+        create_theme("flesh", "synth_" .. x)
+        create_theme("hell", "synth_" .. x)
+        create_theme("any", "synth_" .. x)
+      end
     end
   end
 
