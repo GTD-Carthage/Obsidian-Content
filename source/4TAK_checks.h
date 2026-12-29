@@ -25,6 +25,10 @@ struct BuildChecks
         // Per-brush bounds (minx,miny,minz,maxx,maxy,maxz); rotor vertex
         // points are retained for the fan sweep check.
         std::vector<std::array<double, 6>> brush_boxes;
+        // Per-brush face planes (nx,ny,nz,d), parallel to brush_boxes;
+        // used for exact point-in-brush tests (bbox overreports on
+        // sloped brushes).
+        std::vector<std::vector<std::array<double, 4>>> brush_planes;
         std::vector<std::array<double, 3>> points;
         std::string get(const std::string &key) const
         {
@@ -111,6 +115,7 @@ struct BuildChecks
                                 bb[i + 3] = std::max(bb[i + 3], p[i]);
                             }
                         entities.back().brush_boxes.push_back(bb);
+                        entities.back().brush_planes.push_back(cur_planes);
                         if (entities.back().get("classname") == "func_rotating")
                             entities.back().points.insert(entities.back().points.end(),
                                                           corners.begin(), corners.end());
@@ -515,11 +520,30 @@ struct BuildChecks
                     std::istringstream os(e.get("origin"));
                     if (!(os >> ox >> oy >> oz)) continue;
                 }
-                for (const auto &bb : entities.front().brush_boxes)
+                const auto &wboxes = entities.front().brush_boxes;
+                const auto &wplanes = entities.front().brush_planes;
+                for (size_t bi = 0; bi < wboxes.size(); ++bi)
                 {
-                    if (ox > bb[0] + 2 && ox < bb[3] - 2 &&
-                        oy > bb[1] + 2 && oy < bb[4] - 2 &&
-                        oz > bb[2] + 2 && oz < bb[5] - 2)
+                    const auto &bb = wboxes[bi];
+                    if (!(ox > bb[0] + 2 && ox < bb[3] - 2 &&
+                          oy > bb[1] + 2 && oy < bb[4] - 2 &&
+                          oz > bb[2] + 2 && oz < bb[5] - 2))
+                        continue;
+                    // exact point-in-convex-brush via face planes
+                    // (bbox alone overreports on sloped brushes)
+                    bool inside = bi < wplanes.size() && wplanes[bi].size() >= 4;
+                    if (inside)
+                    {
+                        for (const auto &pl : wplanes[bi])
+                        {
+                            if (pl[0] * ox + pl[1] * oy + pl[2] * oz - pl[3] > -2)
+                            {
+                                inside = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (inside)
                     {
                         ++buried;
                         if (first_buried.empty())

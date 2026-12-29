@@ -304,11 +304,28 @@ void SnapPlayerStart(csg_entity_c *E)
 
 bool EntityFree(double x, double y, double z)
 {
-    for (int h = 8; h <= 56; h += 16)
+    for (int h = 4; h <= 60; h += 8)
     {
         if (CSG_PointIsSolid(x, y, z + h))
         {
             return false;
+        }
+
+        // The region BSP misses brushes CSG dropped (void sectors);
+        // test the raw brush list directly so buried spots in such
+        // brushes are still detected and repaired below.  Rail and
+        // trigger-kind brushes are solid geometry in the written
+        // map too; only liquids and light brushes are non-blocking.
+        for (csg_brush_c *B : all_brushes)
+        {
+            if (!B || B->bkind == BKIND_Liquid || B->bkind == BKIND_Light)
+            {
+                continue;
+            }
+            if (B->ContainsPoint((float)x, (float)y, (float)(z + h)))
+            {
+                return false;
+            }
         }
     }
 
@@ -1036,10 +1053,16 @@ void game_interface_c::EndLevel()
             continue;
         }
 
+        const double ox = E->x, oy = E->y, oz = E->z;
         if (!PlaceGroundEntity(E))
         {
             LogPrint("4TAK: dropping %s stuck at %g %g %g\n", E->id.c_str(), E->x, E->y, E->z);
             drop_entities.insert(E);
+        }
+        else if (E->x != ox || E->y != oy || E->z != oz)
+        {
+            LogPrint("4TAK: relocated %s from %g %g %g to %g %g %g\n",
+                     E->id.c_str(), ox, oy, oz, E->x, E->y, E->z);
         }
     }
 
@@ -1235,6 +1258,9 @@ void game_interface_c::EndLevel()
     }
     if (!level_props["tak4_check_repairs"].empty())
         checks.Warn(map_name + ": access pads required for " + level_props["tak4_check_repairs"]);
+    if (!level_props["tak4_check_layout_warn"].empty())
+        checks.Warn(map_name + ": layout metrics failing after retries: " +
+                    level_props["tak4_check_layout_warn"]);
 
     WriteStatus("map_written");
 

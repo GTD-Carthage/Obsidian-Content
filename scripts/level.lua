@@ -2691,10 +2691,18 @@ function Level_build_it(LEVEL, SEEDS)
         tostring(lm.reachable), lm.bypass, lm.avoidable, lm.pathlen or 0,
         lm.deadends or 0, lm.loops or 0, lm.blocked_doors or 0)
       if not lm.ok then
-        LEVEL.is_dead = true
-        LEVEL.dead_reason = "layout metrics: " .. table.concat(lm.reasons, "; ") .. "\n"
-        gui.printf("4TAK layout reroll: %s", LEVEL.dead_reason)
-        return "runt"
+        local attempt = LEVEL.tak4_retry or 0
+        if attempt >= 3 then
+          -- retries exhausted: demote to a warning and build anyway
+          gui.property("tak4_check_layout_warn", table.concat(lm.reasons, "; "))
+          gui.printf("4TAK layout metrics failing after %d attempts: accepting with warning (%s)\n",
+            attempt, table.concat(lm.reasons, "; "))
+        else
+          LEVEL.is_dead = true
+          LEVEL.dead_reason = "layout metrics: " .. table.concat(lm.reasons, "; ") .. "\n"
+          gui.printf("4TAK layout reroll: %s", LEVEL.dead_reason)
+          return "runt"
+        end
       end
     end
   end
@@ -2878,6 +2886,7 @@ function Level_make_level(LEV)
 
   LEVEL.PREFABS_BUCKET = table.copy(bucket_tab)
 
+  LEVEL.tak4_retry = retry_counter
   res = Level_build_it(LEVEL, SEEDS)
 
   if coverage_target == 0 then coverage_target = LEVEL.min_coverage end

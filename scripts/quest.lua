@@ -956,6 +956,13 @@ function Quest_scan_all_conns(LEVEL, new_goals, do_quest)
 
     if do_quest and quest ~= do_quest then goto skip end
 
+    -- 4TAK: only edge/joiner connections render doors, so only they
+    -- can carry a lock (a lock on a terminator/teleporter conn would
+    -- consume no key in the map and planned keys would go missing)
+    if GAME.format == "4TAK" and C.kind ~= "joiner" and C.kind ~= "edge" then
+      goto skip
+    end
+
     if need_joiner then
       local ok = C.kind == "joiner" and
                  C.joiner_chunk.shape == "I" and
