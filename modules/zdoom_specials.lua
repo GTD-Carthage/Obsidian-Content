@@ -480,13 +480,13 @@ function ZDOOM_SPECIALS.do_special_stuff()
 
       -- next maps for secret levels
       if map_num == 9 then
-        next_level_line = '  next = ' .. ZDOOM_SPECIALS.DOOM1_MAP_NOMENCLATURE[4] .. "\n"
+        next_level_line = '  next = ' .. ZDOOM_SPECIALS.MAP_NAMING.DOOM1[4] .. "\n"
       elseif map_num == 18 then
-        next_level_line = '  next = ' .. ZDOOM_SPECIALS.DOOM1_MAP_NOMENCLATURE[15] .. "\n"
+        next_level_line = '  next = ' .. ZDOOM_SPECIALS.MAP_NAMING.DOOM1[15] .. "\n"
       elseif map_num == 27 then
-        next_level_line = '  next = ' .. ZDOOM_SPECIALS.DOOM1_MAP_NOMENCLATURE[25] .. "\n"
+        next_level_line = '  next = ' .. ZDOOM_SPECIALS.MAP_NAMING.DOOM1[25] .. "\n"
       elseif map_num == 36 then
-        next_level_line = '  next = ' .. ZDOOM_SPECIALS.DOOM1_MAP_NOMENCLATURE[30] .. "\n"
+        next_level_line = '  next = ' .. ZDOOM_SPECIALS.MAP_NAMING.DOOM1[30] .. "\n"
       end
 
       -- skip for secret levels
@@ -851,7 +851,7 @@ function ZDOOM_SPECIALS.do_special_stuff()
         map_string = "MAP" .. map_num
       end
     elseif OB_CONFIG.game == "doom1" or OB_CONFIG.game == "ultdoom" then
-      map_string = ZDOOM_SPECIALS.DOOM1_MAP_NOMENCLATURE[map_num]
+      map_string = ZDOOM_SPECIALS.MAP_NAMING.DOOM1[map_num]
     end
 
     if not map_string then
