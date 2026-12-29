@@ -26,4 +26,7 @@ PREFABS.TAK4_Item_Dispenser_Point =
   template = "TAK4_Item_Dispenser",
   where  = "point",
   size   = 64,
+
+  x_fit  = false,
+  y_fit  = false,
 }

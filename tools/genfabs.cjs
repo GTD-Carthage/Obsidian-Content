@@ -659,6 +659,9 @@ PREFABS.TAK4_Item_${title(name)}_Point =
   template = "TAK4_Item_${title(name)}",
   where  = "point",
   size   = 64,
+
+  x_fit  = false,
+  y_fit  = false,
 }
 `
   writeLua('item', name, lua)

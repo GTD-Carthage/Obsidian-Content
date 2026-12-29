@@ -26,4 +26,7 @@ PREFABS.TAK4_Item_Cache_Point =
   template = "TAK4_Item_Cache",
   where  = "point",
   size   = 64,
+
+  x_fit  = false,
+  y_fit  = false,
 }

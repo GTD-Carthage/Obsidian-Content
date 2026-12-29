@@ -26,4 +26,7 @@ PREFABS.TAK4_Item_Alcove_Point =
   template = "TAK4_Item_Alcove",
   where  = "point",
   size   = 64,
+
+  x_fit  = false,
+  y_fit  = false,
 }
