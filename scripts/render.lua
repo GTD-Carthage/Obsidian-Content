@@ -1765,27 +1765,33 @@ function Render_void_area(LEVEL, A, S, SEEDS)
           brushlib.set_mat(LEVEL, q, "_DEFAULT", "_DEFAULT")
           Trans.brush(q)
         end
-        quad(VS.x1, VS.y1, VS.x2, VS.y2, lo - 16, lo)
-        quad(VS.x1, VS.y1, VS.x2, VS.y2, hi, hi + 16)
+        -- Cap slabs are 32 thick (never thinner): the shortest seal
+        -- brush is 32 units high.
+        quad(VS.x1, VS.y1, VS.x2, VS.y2, lo - 32, lo)
+        quad(VS.x1, VS.y1, VS.x2, VS.y2, hi, hi + 32)
+        local shi = math.max(hi, lo + 32)
         local function nseed(dx, dy)
           local c = SEEDS[VS.sx + dx]
           local N = type(c) == "table" and c[VS.sy + dy]
           return type(N) == "table" and N or nil
         end
         local S = nseed(0, -1)
-        if not S or S.area ~= VS.area then quad(VS.x1, VS.y1 - 8, VS.x2, VS.y1 + 8, lo, hi) end
+        if not S or S.area ~= VS.area then quad(VS.x1, VS.y1 - 8, VS.x2, VS.y1 + 8, lo, shi) end
         local Nn = nseed(0, 1)
-        if not Nn or Nn.area ~= VS.area then quad(VS.x1, VS.y2 - 8, VS.x2, VS.y2 + 8, lo, hi) end
+        if not Nn or Nn.area ~= VS.area then quad(VS.x1, VS.y2 - 8, VS.x2, VS.y2 + 8, lo, shi) end
         local W = nseed(-1, 0)
-        if not W or W.area ~= VS.area then quad(VS.x1 - 8, VS.y1, VS.x1 + 8, VS.y2, lo, hi) end
+        if not W or W.area ~= VS.area then quad(VS.x1 - 8, VS.y1, VS.x1 + 8, VS.y2, lo, shi) end
         local E = nseed(1, 0)
-        if not E or E.area ~= VS.area then quad(VS.x2 - 8, VS.y1, VS.x2 + 8, VS.y2, lo, hi) end
+        if not E or E.area ~= VS.area then quad(VS.x2 - 8, VS.y1, VS.x2 + 8, VS.y2, lo, shi) end
         Trans.TRANSFORM = saved
       else
-        -- Extend well past neighbouring floors/ceilings: the pocket
-        -- void above the seal must not connect round the column top.
-        lo = lo - 256
-        hi = hi + 1024
+        -- Post-process extents: lower the top and raise the bottom to
+        -- just past the neighbouring ceiling/floor (32 past each),
+        -- instead of extending to the map's upper/lower bounds.
+        -- The shortest seal brush is 32 units high.
+        lo = lo - 32
+        hi = hi + 32
+        if hi - lo < 32 then hi = lo + 32 end
         -- Entity brushes survive CSG in void sectors (world brushes
         -- there are dropped), so seal with a func_wall column.
         local b = TAK4_MACHINERY.builder()

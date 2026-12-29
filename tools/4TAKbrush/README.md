@@ -34,6 +34,17 @@ to the face plane, with scale fields exactly 1. The generator enforces the
 same invariant on its own output; this remains for external/hand-authored
 maps.
 
+### `probe_region.js` / `probe_class.js` — leak-trace probes
+
+`node tools/4TAKbrush/probe_region.js <map> <x1> <y1> <x2> <y2>`
+`node tools/4TAKbrush/probe_class.js <map> <x1> <y1> <x2> <y2> [classname]`
+
+Region brush/entity listing (worldspawn brushes by true bbox, sorted
+by bottom z) and per-classname brush listing (`func_wall` by default).
+Start from a q2tool `.pts` leak path: probe the world brushes around
+each path point, then the entity brushes — a gap in either explains
+the leak route. Built during the 4TAK_01 pocket-leak hunt.
+
 ### Rotating-brush checks (in the generator, no standalone script)
 
 `source/4TAK_checks.h` verifies every `func_rotating`: origin inside the
