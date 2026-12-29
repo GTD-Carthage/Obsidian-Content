@@ -695,7 +695,6 @@ function OBS_RESOURCE_PACK_EPIC_TEXTURES.synthesize_procedural_themes()
 
     -- pick one texture from a group in theme
     gui.printf(table.tostr(t).."\n")
-    gui.printf(room_theme_pick .. "\n")
     if not t or table.empty(t) then return end
     result = rand.key_by_probs(RT[room_theme_pick][texture_type])
     return result
