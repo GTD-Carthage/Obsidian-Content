@@ -26,6 +26,7 @@ gui.import("prefab")
 gui.import("prefab_4TAK")
 gui.import("geometry_4TAK")
 gui.import("facility_4TAK")
+gui.import("machinery_4TAK")
 gui.import("nav_4TAK")gui.import("autodetail")
 
 gui.import("seed")

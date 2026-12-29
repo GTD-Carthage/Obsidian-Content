@@ -653,11 +653,18 @@ function Fab_load_map(def)
   fab.models = {}
   fab.entities = {}
 
-  local filename = assert(def.dir_name) .. "/" .. def.file
+  local text
 
-  gui.debugf("Loading map-fab %s\n", filename)
+  if def.map_text then
+    -- Parametric machinery assembly generated in Lua (see machinery_4TAK).
+    text = def.map_text
+  else
+    local filename = assert(def.dir_name) .. "/" .. def.file
 
-  local text = gui.load_text_file(filename)
+    gui.debugf("Loading map-fab %s\n", filename)
+
+    text = gui.load_text_file(filename)
+  end
   local entities = TAK4FAB.parse(text)
 
   -- Self-contained mechanisms use __AUTO__ placeholders for targetnames.

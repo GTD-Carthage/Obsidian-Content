@@ -8,7 +8,7 @@
 # inherits each room theme's palette.  Fixed accent textures give each
 # group its own character.
 
-. "$PSScriptRoot/q2map_lib.ps1"
+. "$PSScriptRoot/4TAKmap_lib.ps1"
 
 $root = Join-Path $PSScriptRoot '..\games\4TAK\fabs'
 

@@ -15,11 +15,9 @@ PREFABS.TAK4_Yard_Post =
 {
   file="architecture/yard_post.map", kind="fixture", where="point", prob=100,
 }
-PREFABS.TAK4_Freight =
-{
-  file="architecture/freight.map", kind="machinery", where="seeds",
-  prob=100, clearance=368,
-}
+-- (The freight elevator is assembled parametrically by
+-- TAK4_MACHINERY.elevator in scripts/machinery_4TAK.lua; the authored
+-- architecture/freight.map remains as a reference recipe only.)
 -- Ceiling machines are rigid: never stretch a rotor or its swept clearance.
 PREFABS.TAK4_Fan_Service =
 {

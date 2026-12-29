@@ -386,38 +386,83 @@ end
 
 -- Reserve a through-car beside a long landing, before crates or spots.
 -- The original stairs remain usable even with the car stopped upstairs.
+-- Floors are planner-derived: ground, the mezzanine level, and any
+-- extra builder decks the ceiling headroom allows (deck surfaces at
+-- base+rise, base+2*rise, ...; the ground deck steps up 16 from base).
 local function freight_site(LEVEL, SEEDS, M, info)
-  if LEVEL.freight or M.rise ~= 128 or M.ceil_h-M.base_h < PREFABS.TAK4_Freight.clearance or
-     (M.kind ~= "balcony" and M.kind ~= "bridge") then return end
+  if LEVEL.freight or (M.kind ~= "balcony" and M.kind ~= "bridge") then return end
+  local rise = M.rise
+  if not rise or rise < 96 then return end
+  local avail = M.ceil_h - M.base_h
+  local n_max = math.min(6, math.floor((avail - 96) / rise) + 1)
+  if n_max < 2 then return end
+  local n = n_max
+  local shaft_top = (n - 1) * rise + 96
+  local need_ceil = M.base_h + shaft_top + 16
   local function clear(S)
     return mez_seed_usable(S) and S.area == M.area and S:z_span_count() == 0 and
       (S.floor_h or S.area.floor_h) == M.base_h and
-      (S.ceil_h or S.area.ceil_h) >= M.base_h+368 and
+      (S.ceil_h or S.area.ceil_h) >= need_ceil and
       not info.exits[info.dir][S] and not (info.second and info.exits[info.second][S])
   end
-  for _,dir in ipairs({4,6,2,8}) do
-    local vertical = dir == 4 or dir == 6
-    local lo,hi = M.y1,M.y2
-    if not vertical then lo,hi = M.x1,M.x2 end
-    if hi-lo < 384 then goto skip_side end
-    for _,c in ipairs({lo+64,hi-64}) do
-      local x = vertical and (dir == 4 and M.x1+64 or M.x2-64) or c
-      local y = vertical and c or (dir == 2 and M.y1+64 or M.y2-64)
-      local D = Seed_from_coord(x,y,SEEDS)
-      local S = D:raw_neighbor(dir,1,SEEDS)
-      local apron = D:raw_neighbor(dir,2,SEEDS)
-      if clear(S) and clear(apron) then
-        local lift = {dir=dir,c=c,shaft=S,deck=D,apron=apron,base=M.base_h}
-        LEVEL.freight, M.freight, info.freight = lift,lift,lift
-        S.must_walk, apron.must_walk, D.must_walk = true,true,true
-        S:add_z_span({z1=M.base_h,z2=M.base_h+352,owner=M,kind="machinery",name="freight"})
-        for _,cell in ipairs({S,apron,D}) do
-          table.insert(M.room.solid_ents,{x=cell.x1+64,y=cell.y1+64,r=64,z=M.base_h,h=352})
+  local function local_decks()
+    local decks = {}
+    for k = 0, n - 1 do decks[k + 1] = (k == 0) and 16 or k * rise end
+    return decks
+  end
+  for _,wide in ipairs({true, false}) do
+    for _,dir in ipairs({4,6,2,8}) do
+      local vertical = dir == 4 or dir == 6
+      local lo,hi = M.y1,M.y2
+      if not vertical then lo,hi = M.x1,M.x2 end
+      if hi-lo < (wide and 512 or 384) then goto skip_side end
+      local off = wide and 128 or 64
+      for _,c in ipairs({lo+off,hi-off}) do
+        local x = vertical and (dir == 4 and M.x1+64 or M.x2-64) or c
+        local y = vertical and c or (dir == 2 and M.y1+64 or M.y2-64)
+        local D = Seed_from_coord(x,y,SEEDS)
+        local S = D:raw_neighbor(dir,1,SEEDS)
+        local apron = D:raw_neighbor(dir,2,SEEDS)
+        if not (S and apron) then goto next_c end
+        local S2 = nil
+        if wide then
+          local fdirs = vertical and {2,8} or {4,6}
+          for _,fd in ipairs(fdirs) do
+            local cand = S:raw_neighbor(fd,1,SEEDS)
+            if cand and clear(cand) then S2 = cand break end
+          end
+          if not S2 then goto next_c end
         end
-        return
+        if clear(S) and clear(apron) then
+          local rx1, ry1 = S.x1, S.y1
+          local rx2, ry2 = S.x2, S.y2
+          if S2 then
+            rx1 = math.min(rx1, S2.x1) ry1 = math.min(ry1, S2.y1)
+            rx2 = math.max(rx2, S2.x2) ry2 = math.max(ry2, S2.y2)
+          end
+          local decks = local_decks()
+          local world_floors = {}
+          for k, dz in ipairs(decks) do world_floors[k] = M.base_h + dz end
+          local lift = { dir = dir, c = c, shaft = S, shaft2 = S2, deck = D,
+                         apron = apron, base = M.base_h, rise = rise, n = n,
+                         floors = world_floors, top = M.base_h + shaft_top,
+                         shaft_top = shaft_top, shaft_w = wide and 256 or 128,
+                         rect = { x1 = rx1, y1 = ry1, x2 = rx2, y2 = ry2 } }
+          LEVEL.freight, M.freight, info.freight = lift,lift,lift
+          S.must_walk, apron.must_walk, D.must_walk = true,true,true
+          if S2 then S2.must_walk = true end
+          for _,cell in ipairs({S,S2,apron,D}) do
+            if cell then
+              cell:add_z_span({z1=M.base_h,z2=M.base_h+shaft_top,owner=M,kind="machinery",name="freight"})
+              table.insert(M.room.solid_ents,{x=cell.x1+64,y=cell.y1+64,r=64,z=M.base_h,h=shaft_top})
+            end
+          end
+          return
+        end
+        ::next_c::
       end
+      ::skip_side::
     end
-    ::skip_side::
   end
 end
 
@@ -673,28 +718,44 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
   if MEZ.freight then
     local F = MEZ.freight
     local S,D = F.shaft,F.deck
+    local rect = F.rect
     local rot = ({[4]=2,[6]=8,[2]=6,[8]=4})[F.dir]
-    local T = Trans.box_transform(S.x1,S.y1,S.x2,S.y2,base,rot)
-    Fabricate(LEVEL,R,PREFABS.TAK4_Freight,T,{})
-    -- Leave the side toward the balcony center open for a walk-off return.
-    mez_emit_box(LEVEL,D.x1,D.y1,D.x2,D.y2,base+240,base+256,wall_mat,floor_mat,ceil_mat)
-    local function guard(x,y,X,Y)
-      mez_emit_box(LEVEL,x,y,X,Y,base+256,base+296,rail_mat,rail_mat,rail_mat)
+    local T = Trans.box_transform(rect.x1,rect.y1,rect.x2,rect.y2,base,rot)
+    local decks = {}
+    for k = 0, F.n - 1 do decks[k + 1] = (k == 0) and 16 or k * rise end
+    TAK4_MACHINERY.elevator(LEVEL, R, T,
+      { floors = decks, shaft_w = F.shaft_w, shaft_d = 128 })
+    -- Extra landing decks above the mezzanine floor (k >= 2). Leave the
+    -- side toward the balcony centre open for a walk-off return.
+    local function guard_at(dz)
+      local function guard(x,y,X,Y)
+        mez_emit_box(LEVEL,x,y,X,Y,dz,dz+40,rail_mat,rail_mat,rail_mat)
+      end
+      if F.dir == 4 or F.dir == 6 then
+        local x = F.dir == 4 and D.x2-8 or D.x1
+        local y = D.y1 == y1 and D.y1 or D.y2-8
+        guard(x,D.y1,x+8,D.y2)
+        guard(D.x1,y,D.x2,y+8)
+      else
+        local x = D.x1 == x1 and D.x1 or D.x2-8
+        local y = F.dir == 2 and D.y2-8 or D.y1
+        guard(x,D.y1,x+8,D.y2)
+        guard(D.x1,y,D.x2,y+8)
+      end
     end
-    if F.dir == 4 or F.dir == 6 then
-      local x = F.dir == 4 and D.x2-8 or D.x1
-      local y = D.y1 == y1 and D.y1 or D.y2-8
-      guard(x,D.y1,x+8,D.y2)
-      guard(D.x1,y,D.x2,y+8)
-    else
-      local x = D.x1 == x1 and D.x1 or D.x2-8
-      local y = F.dir == 2 and D.y2-8 or D.y1
-      guard(x,D.y1,x+8,D.y2)
-      guard(D.x1,y,D.x2,y+8)
+    for k = 2, F.n - 1 do
+      local dz = base + k * rise
+      mez_emit_box(LEVEL,D.x1,D.y1,D.x2,D.y2,dz-16,dz,wall_mat,floor_mat,ceil_mat)
+      guard_at(dz)
     end
-    raw_add_entity({id="item_armor_body",x=D.x1+64,y=D.y1+64,z=base+280})
-    gui.printf("4TAK freight: %s car %d,%d deck %d,%d stops %d/%d/%d\n",
-      R.name,S.x1,S.y1,D.x1,D.y1,base+16,base+128,base+256)
+    if F.n >= 3 then
+      raw_add_entity({id="item_armor_body",x=D.x1+64,y=D.y1+64,
+                      z=base+(F.n-1)*rise+24})
+    end
+    local stop_list = {}
+    for _, dz in ipairs(F.floors) do table.insert(stop_list, dz) end
+    gui.printf("4TAK freight: %s car %d,%d deck %d,%d shaft_w=%d floors %s\n",
+      R.name,rect.x1,rect.y1,D.x1,D.y1,F.shaft_w,table.concat(stop_list, "/"))
   end
   mez_emit_rails(LEVEL, x1, y1, x2, y2, z1, rail_mat, info)
 

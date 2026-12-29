@@ -53,7 +53,7 @@
 {
 "classname" "func_rotating"
 "origin" "48 48 72"
-"spawnflags" "1"
+"spawnflags" "5"
 "speed" "120"
 {
 ( 38 38 80 ) ( 38 58 80 ) ( 58 38 80 ) e1u1/support1_1 [ 1 0 0 0 ] [ 0 1 0 0 ] 0 1 1

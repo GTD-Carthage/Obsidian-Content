@@ -1075,12 +1075,15 @@ function NavTAK4_build(LEVEL)
   local F = LEVEL.freight
   if F then
     local vertical = F.dir == 4 or F.dir == 6
+    local rcx = F.rect and (F.rect.x1 + F.rect.x2) / 2 or F.shaft.x1 + 64
+    local rcy = F.rect and (F.rect.y1 + F.rect.y2) / 2 or F.shaft.y1 + 64
+    local rtop = F.floors and (F.floors[#F.floors] + 72) or (F.base + 320)
     local blocked = 0
     for _,u in ipairs({-44,0,44}) do
       for _,v in ipairs({-32,-16,0,16,32}) do
-        local x = F.shaft.x1+64+(vertical and u or v)
-        local y = F.shaft.y1+64+(vertical and v or u)
-        if gui.trace_ray(x,y,F.base+20,x,y,F.base+320,"p") then blocked = blocked+1 end
+        local x = rcx + (vertical and u or v)
+        local y = rcy + (vertical and v or u)
+        if gui.trace_ray(x,y,F.base+20,x,y,rtop-16,"p") then blocked = blocked+1 end
       end
     end
     if blocked > 0 then table.insert(issues, "freight shaft obstructed at "..blocked.." samples") end

@@ -1,7 +1,7 @@
 # Generates the starter 4TAK fab library.
 # Run from the repository root:  pwsh -File tools/gen_tak4_fabs.ps1
 
-. "$PSScriptRoot/q2map_lib.ps1"
+. "$PSScriptRoot/4TAKmap_lib.ps1"
 
 $root = Join-Path $PSScriptRoot '..\games\4TAK\fabs'
 

@@ -4,10 +4,13 @@
 // Only retain entity fields; skip coordinates and texture data entirely.
 #include <fstream>
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -19,6 +22,10 @@ struct BuildChecks
     {
         std::map<std::string, std::string> fields;
         bool brushes = false;
+        // Per-brush bounds (minx,miny,minz,maxx,maxy,maxz); rotor vertex
+        // points are retained for the fan sweep check.
+        std::vector<std::array<double, 6>> brush_boxes;
+        std::vector<std::array<double, 3>> points;
         std::string get(const std::string &key) const
         {
             auto it = fields.find(key);
@@ -43,17 +50,72 @@ struct BuildChecks
         std::ifstream in(file);
         std::vector<Entity> entities;
         int depth = 0;
+        long faces = 0, line_no = 0;
+        bool density_reported = false;
+        // Face planes (nx,ny,nz,d) of the brush being read; box corners
+        // are recovered by intersecting plane triples (face points in
+        // the file need not be box corners).
+        std::vector<std::array<double, 4>> cur_planes;
         std::string line;
         while (std::getline(in, line))
         {
+            ++line_no;
             if (line.empty()) continue;
             if (line[0] == '{')
             {
                 if (++depth == 1) entities.emplace_back();
-                else if (depth == 2) entities.back().brushes = true;
+                else if (depth == 2) { entities.back().brushes = true; cur_planes.clear(); }
             }
             else if (line[0] == '}')
             {
+                if (depth == 2 && cur_planes.size() >= 4)
+                {
+                    auto cross3 = [](const std::array<double, 4> &A, const std::array<double, 4> &B) {
+                        return std::array<double, 3>{A[1] * B[2] - A[2] * B[1],
+                                                     A[2] * B[0] - A[0] * B[2],
+                                                     A[0] * B[1] - A[1] * B[0]};
+                    };
+                    std::vector<std::array<double, 3>> corners;
+                    const size_t np = cur_planes.size();
+                    for (size_t i = 0; i < np; ++i)
+                        for (size_t j = i + 1; j < np; ++j)
+                            for (size_t k = j + 1; k < np; ++k)
+                            {
+                                const auto &A = cur_planes[i], &B = cur_planes[j], &C = cur_planes[k];
+                                auto c23 = cross3(B, C), c31 = cross3(C, A), c12 = cross3(A, B);
+                                const double det = A[0] * c23[0] + A[1] * c23[1] + A[2] * c23[2];
+                                if (std::abs(det) < 1e-7) continue;
+                                std::array<double, 3> p;
+                                for (int t = 0; t < 3; ++t)
+                                    p[t] = (A[3] * c23[t] + B[3] * c31[t] + C[3] * c12[t]) / det;
+                                bool inside = true;
+                                for (const auto &pl : cur_planes)
+                                    if (pl[0] * p[0] + pl[1] * p[1] + pl[2] * p[2] - pl[3] > 0.05)
+                                        inside = false;
+                                if (!inside) continue;
+                                bool dup = false;
+                                for (const auto &q : corners)
+                                    if (std::abs(q[0] - p[0]) < 0.02 && std::abs(q[1] - p[1]) < 0.02 &&
+                                        std::abs(q[2] - p[2]) < 0.02)
+                                        dup = true;
+                                if (!dup) corners.push_back(p);
+                            }
+                    if (!corners.empty())
+                    {
+                        std::array<double, 6> bb = {1e30, 1e30, 1e30, -1e30, -1e30, -1e30};
+                        for (const auto &p : corners)
+                            for (int i = 0; i < 3; ++i)
+                            {
+                                bb[i] = std::min(bb[i], p[i]);
+                                bb[i + 3] = std::max(bb[i + 3], p[i]);
+                            }
+                        entities.back().brush_boxes.push_back(bb);
+                        if (entities.back().get("classname") == "func_rotating")
+                            entities.back().points.insert(entities.back().points.end(),
+                                                          corners.begin(), corners.end());
+                    }
+                    cur_planes.clear();
+                }
                 if (--depth < 0) break;
             }
             else if (depth == 1 && line[0] == '"')
@@ -63,7 +125,66 @@ struct BuildChecks
                 if (split != std::string::npos && end >= split + 3)
                     entities.back().fields[line.substr(1, split - 1)] = line.substr(split + 3, end - split - 3);
             }
+            else if (depth == 2 && line[0] == '(')
+            {
+                // Texture density: UV axes must be unit, orthogonal to
+                // each other and to the face plane, scales exactly 1x.
+                std::istringstream ss(line);
+                char c1, c2, c3, c4, c5, c6, b1, b2, b2b, b3;
+                double ax, ay, az, bx2, by2, bz2, cx2, cy2, cz2;
+                double ux, uy, uz, du, vx, vy, vz, dv, rotv, su, sv;
+                std::string tex;
+                ss >> c1 >> ax >> ay >> az >> c2 >> c3 >> bx2 >> by2 >> bz2 >> c4 >>
+                   c5 >> cx2 >> cy2 >> cz2 >> c6 >> tex >> b1 >> ux >> uy >> uz >> du >>
+                   b2 >> b2b >> vx >> vy >> vz >> dv >> b3 >> rotv >> su >> sv;
+                const bool ok = !ss.fail();
+                if (!ok)
+                {
+                    if (!density_reported)
+                    {
+                        Error(prefix + "unparseable face at line " + std::to_string(line_no));
+                        density_reported = true;
+                    }
+                }
+                else
+                {
+                    ++faces;
+                    // Match parse.js plane(): cross(p0-p1, p2-p1) gives
+                    // outward normals for the writer's face winding.
+                    const double e1x = ax - bx2, e1y = ay - by2, e1z = az - bz2;
+                    const double e2x = cx2 - bx2, e2y = cy2 - by2, e2z = cz2 - bz2;
+                    double nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+                    const double nl = std::sqrt(nx * nx + ny * ny + nz * nz);
+                    double err = 1e30;
+                    if (nl > 0)
+                    {
+                        nx /= nl; ny /= nl; nz /= nl;
+                        auto dot = [](double ax_, double ay_, double az_, double bx_, double by_, double bz_) {
+                            return ax_ * bx_ + ay_ * by_ + az_ * bz_;
+                        };
+                        err = std::max({std::abs(dot(ux, uy, uz, ux, uy, uz) - 1),
+                                        std::abs(dot(vx, vy, vz, vx, vy, vz) - 1),
+                                        std::abs(dot(ux, uy, uz, vx, vy, vz)),
+                                        std::abs(dot(ux, uy, uz, nx, ny, nz)),
+                                        std::abs(dot(vx, vy, vz, nx, ny, nz)),
+                                        std::abs(su - 1), std::abs(sv - 1)});
+                    }
+                    if (!(err < 1e-5) && !density_reported)
+                    {
+                        Error(prefix + "non-unit or skewed texture frame at line " +
+                              std::to_string(line_no));
+                        density_reported = true;
+                    }
+                    if (nl > 0)
+                    {
+                        const double d = nx * ax + ny * ay + nz * az;
+                        cur_planes.push_back({nx, ny, nz, d});
+                    }
+                }
+            }
         }
+        if (!faces) Error(prefix + "no faces in map");
+        else lines.push_back(prefix + "texture density 1x checked (" + std::to_string(faces) + " faces)");
         if (!in.eof() || depth || entities.empty() || entities.front().get("classname") != "worldspawn")
         {
             Error(prefix + "unreadable or incomplete map: " + file);
@@ -132,6 +253,73 @@ struct BuildChecks
         }
         for (const auto &key : plannedKeys)
             if (!locks.count(key)) Error(prefix + "missing planned key trigger for " + key);
+        // Rotating brushes (func_rotating): the authored origin must
+        // lie within the rotor brushes, and the swept cylinder around
+        // the rotation axis must clear every world brush.  Axis follows
+        // the game DLL spawnflag mapping: bit 4 (X_AXIS) rotates about
+        // world Z, bit 8 (Y_AXIS) about world X, otherwise about Y.
+        // Both axis bits set is ambiguous and rejected.
+        for (const auto &e : entities)
+        {
+            if (e.get("classname") != "func_rotating")
+                continue;
+            if (e.brush_boxes.empty() || e.points.empty())
+            {
+                Error(prefix + "rotor has no usable brushes");
+                continue;
+            }
+            double org[3] = {0, 0, 0};
+            {
+                std::istringstream os(e.get("origin"));
+                if (!(os >> org[0] >> org[1] >> org[2]))
+                {
+                    Error(prefix + "rotor has no usable origin");
+                    continue;
+                }
+            }
+            const long sflags = std::strtol(e.get("spawnflags").c_str(), nullptr, 10);
+            const bool ax_x = (sflags & 4) != 0, ax_y = (sflags & 8) != 0;
+            if (ax_x && ax_y)
+            {
+                Error(prefix + "rotor has both axis flags set");
+                continue;
+            }
+            const int axis = ax_x ? 2 : (ax_y ? 0 : 1);
+            const int u = (axis + 1) % 3, v = (axis + 2) % 3;
+            // Pivot inside the union of rotor brush bounds.
+            {
+                double mn[3] = {1e30, 1e30, 1e30}, mx[3] = {-1e30, -1e30, -1e30};
+                for (const auto &bb : e.brush_boxes)
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        mn[i] = std::min(mn[i], bb[i]);
+                        mx[i] = std::max(mx[i], bb[i + 3]);
+                    }
+                if (org[0] < mn[0] || org[0] > mx[0] ||
+                    org[1] < mn[1] || org[1] > mx[1] ||
+                    org[2] < mn[2] || org[2] > mx[2])
+                    Error(prefix + "rotor origin outside its brushes");
+            }
+            double radius = 0, alo = 1e30, ahi = -1e30;
+            for (const auto &p : e.points)
+            {
+                radius = std::max(radius, std::hypot(p[u] - org[u], p[v] - org[v]));
+                alo = std::min(alo, p[axis]);
+                ahi = std::max(ahi, p[axis]);
+            }
+            if (!(radius > 0))
+                Error(prefix + "rotor has zero sweep radius");
+            const auto &world = entities.front().brush_boxes;
+            bool obstructed = false;
+            for (const auto &wb : world)
+            {
+                if (wb[axis + 3] <= alo || wb[axis] >= ahi) continue;
+                const double du = std::max({wb[u] - org[u], org[u] - wb[u + 3], 0.0});
+                const double dv = std::max({wb[v] - org[v], org[v] - wb[v + 3], 0.0});
+                if (std::hypot(du, dv) < radius) { obstructed = true; break; }
+            }
+            if (obstructed) Error(prefix + "rotor sweep obstructed");
+        }
         if (freight)
         {
             int controllers = 0;
@@ -141,11 +329,18 @@ struct BuildChecks
                 if (e.get("classname") != "trigger_elevator" || train.find("_freight") == std::string::npos)
                     continue;
                 ++controllers;
+                const int errors_before = errors;
                 const auto &car = named[train];
                 if (car.size() != 1 || car.front()->get("classname") != "func_train" ||
                     car.front()->get("target") != train + "_0")
                     Error(prefix + "invalid freight train " + train);
-                for (int i = 0; i < 3; ++i)
+                int stop_count = 0;
+                while (stop_count < 64 && named.count(train + "_" + std::to_string(stop_count)) &&
+                       !named[train + "_" + std::to_string(stop_count)].empty())
+                    ++stop_count;
+                if (stop_count < 2)
+                    Error(prefix + "freight elevator has fewer than 2 stops: " + train);
+                for (int i = 0; i < stop_count; ++i)
                 {
                     const auto stop = train + "_" + std::to_string(i);
                     const auto &corner = named[stop];
@@ -157,34 +352,37 @@ struct BuildChecks
                             // button shootable instead of +use-pressed.
                             if (!button->get("health").empty())
                                 Error(prefix + "shootable freight button for stop " + stop);
-                            // Landing calls face the landings (angle 0/180)
-                            // and are fixed to the shaft. Car selectors
-                            // face the player (angle 90), ride with the
-                            // car via movewith=<train>, and are the single
-                            // shared panel (one per destination). All must
-                            // be touch buttons: no targetname (disables touch).
+                            // Landing calls are fixed to the shaft. Car
+                            // selectors ride with the car via
+                            // movewith=<train> (one per destination on the
+                            // shared panel). Classify by movewith, not
+                            // angle: prefab rotation rewrites angles.
+                            // All must be touch buttons: no targetname
+                            // (disables touch).
                             if (!button->get("targetname").empty())
                                 Error(prefix + "freight button would not be touchable for stop " + stop);
-                            if (button->get("angle") == "90")
+                            if (button->get("movewith") == train)
                             {
                                 ++selectors;
-                                if (button->get("movewith") != train)
-                                    Error(prefix + "freight selector does not move with car for stop " + stop);
+                            }
+                            else if (button->get("movewith").empty())
+                            {
+                                ++calls;
                             }
                             else
                             {
-                                ++calls;
-                                if (!button->get("movewith").empty())
-                                    Error(prefix + "landing call moves with car for stop " + stop);
+                                Error(prefix + "freight button moves with wrong entity for stop " + stop);
                             }
                         }
                     if (corner.size() != 1 || corner.front()->get("classname") != "path_corner" ||
                         calls < 1 || selectors != 1)
                         Error(prefix + "incomplete freight stop or controls: " + stop);
                 }
+                if (errors == errors_before)
+                    lines.push_back(prefix + "freight: " + std::to_string(stop_count) +
+                                    " stops, landing calls and car-riding pushable selectors checked");
             }
             if (controllers != 1) Error(prefix + "expected one freight controller");
-            else lines.push_back(prefix + "freight: 3 stops, landing calls and car-riding pushable selectors checked");
         }
         std::string summary = prefix + std::to_string(counts["info_player_start"]) + " SP / " +
             std::to_string(counts["info_player_coop"]) + " co-op starts, " +
