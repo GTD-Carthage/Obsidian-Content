@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdio>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -62,6 +63,17 @@ class MapWriter
 
     double bottom_cap;
     double top_cap;
+
+    // Neighbour-aware caps for omitted bottom planes, precomputed by
+    // WorldBrushes (see BrushBottomCap fallback for brushes written
+    // outside that pass).
+    std::map<const csg_brush_c *, double> bottom_caps;
+    double BottomCapFor(const csg_brush_c *B) const;
+    // Same treatment for brushes with BOTH planes omitted (detail
+    // columns/trims): cap the top at the highest real surface of a
+    // neighbouring brush + 16 instead of the global top cap.
+    std::map<const csg_brush_c *, double> top_caps;
+    double TopCapFor(const csg_brush_c *B) const;
 
     void WriteBrush(const csg_brush_c *B, const double *lo, const double *hi);
     void PrintSide(const double p[3][3], const std::string &tex, const uv_matrix_c *uv, int contents, int surf,
