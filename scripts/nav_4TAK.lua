@@ -252,6 +252,7 @@ function NavTAK4_build(LEVEL)
   ----------------------------------------------------------------
 
   local seed_nodes = {}
+  local probe_count = 0
   local seed_is_stair = {}
 
   for _, R in pairs(LEVEL.rooms) do
@@ -291,6 +292,8 @@ function NavTAK4_build(LEVEL)
         end
 
         for _, S in pairs(A.seeds or {}) do
+          probe_count = probe_count + 1
+          if probe_count % 256 == 0 and gui.abort() then return end
           local x, y = S.mid_x, S.mid_y
           local guess = S.floor_h or A.floor_h
 
@@ -387,6 +390,7 @@ function NavTAK4_build(LEVEL)
   local MAX_STAIR_STEP = 160
 
   for sx, row in pairs(seed_nodes) do
+    if gui.abort() then return end
     for sy, ids in pairs(row) do
       for _, d in ipairs({ { 1, 0 }, { 0, 1 }, { 1, 1 }, { 1, -1 }, { 2, 0 } }) do
         local nrow = seed_nodes[sx + d[1]]
@@ -693,6 +697,7 @@ function NavTAK4_build(LEVEL)
   end
 
   for _, C in pairs(LEVEL.conns or {}) do
+    if gui.abort() then return end
     local R1, R2 = C.R1, C.R2
     if R1 and R2 and C.kind ~= "teleporter" then
       local keys = door_keys_of(C)
@@ -727,6 +732,7 @@ function NavTAK4_build(LEVEL)
   -- same-room clusters through any trace-validated nearby pair,
   -- using the same criteria as the cross-room links above.
   for id1, N1 in pairs(nodes) do
+    if gui.abort() then return end
     for _, id2 in ipairs(nearby(N1.x, N1.y)) do
       if id2 > id1 then
         local N2 = nodes[id2]
@@ -757,7 +763,8 @@ function NavTAK4_build(LEVEL)
 
     if #rnodes > 1 then
       local guard = 0
-      while guard < 48 do
+      while guard < 16 do
+        if gui.abort() then return end
         guard = guard + 1
         local subset = {}
         for _, id in ipairs(rnodes) do subset[id] = true end
@@ -769,17 +776,36 @@ function NavTAK4_build(LEVEL)
         if ncomp <= 1 then break end
 
         -- try the closest few cross-component pairs (the single
-        -- closest may face a rock spur while a neighbour pair is open)
+        -- closest may face a rock spur while a neighbour pair is open).
+        -- Candidates come from a spatial hash (256u cells, 3x3
+        -- neighbourhood): the closest pairs are local by definition,
+        -- and the old all-pairs scan per iteration dominated build
+        -- time on dense graphs (GUI previews appeared frozen).
         local pairs_list = {}
+        local BCELL = 256
+        local bhash = {}
+        for _, id in ipairs(rnodes) do
+          local N = nodes[id]
+          local key = math.floor(N.x / BCELL) .. "," .. math.floor(N.y / BCELL)
+          local lst = bhash[key]
+          if not lst then lst = {} ; bhash[key] = lst end
+          table.insert(lst, id)
+        end
         for _, a in ipairs(rnodes) do
-          for _, b in ipairs(rnodes) do
-            if comp[a] ~= comp[b] then
-              local A, B = nodes[a], nodes[b]
+          local A = nodes[a]
+          local cx, cy = math.floor(A.x / BCELL), math.floor(A.y / BCELL)
+          for dx = -1, 1 do
+            for dy = -1, 1 do
+              for _, b in ipairs(bhash[(cx + dx) .. "," .. (cy + dy)] or {}) do
+                if b > a and comp[a] ~= comp[b] then
+                  local B = nodes[b]
 
-              -- mezzanine ring nodes must connect via the stairs,
-              -- never directly across the slab edge
-              if not ((A.ring or B.ring) and A.ring ~= B.ring) then
-                pairs_list[#pairs_list + 1] = {(A.x - B.x) ^ 2 + (A.y - B.y) ^ 2, a, b}
+                  -- mezzanine ring nodes must connect via the stairs,
+                  -- never directly across the slab edge
+                  if not ((A.ring or B.ring) and A.ring ~= B.ring) then
+                    pairs_list[#pairs_list + 1] = {(A.x - B.x) ^ 2 + (A.y - B.y) ^ 2, a, b}
+                  end
+                end
               end
             end
           end
