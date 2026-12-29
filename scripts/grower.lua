@@ -3754,6 +3754,109 @@ end
   end
 
 
+  -- focal point selection with the fewest possible candidate seeds
+  local function focal_area_can_anchor(area_num, A)
+    if A.room ~= R then return false end
+
+    -- links have their own matching rules
+    if area_num == "link" then
+      return A.mode == "chunk" and
+             A.chunk and A.chunk.kind == "link"
+    end
+
+    -- hallways use hallway chunks instead of floor areas
+    if R.is_hallway then
+      return A.mode == "chunk" and
+             A.chunk and A.chunk.kind == "hallway"
+    end
+
+    return A.mode == "floor"
+  end
+
+
+  local function choose_focal_search_anchor()
+    local best_area_num
+    local best_loc
+    local best_estimate = math.huge
+
+    for area_num, loc in pairs(cur_rule.focal_points) do
+      local estimate = 0
+
+      for _, A in pairs(R.areas) do
+        if focal_area_can_anchor(area_num, A) then
+          estimate = estimate + #A.seeds
+        end
+      end
+
+      if estimate < best_estimate then
+        best_estimate = estimate
+        best_area_num = area_num
+        best_loc = loc
+      end
+    end
+
+    if not best_loc then return nil end
+
+    return {
+      area_num = best_area_num,
+      loc = best_loc,
+      estimate = best_estimate
+    }
+  end
+
+
+  -- collect canonical seeds that can actually serve as the
+  -- focal point's matching seed in the SEEDS grid
+  local function collect_focal_search_seeds(anchor)
+    local candidates = {}
+    local seen = {}
+
+    for _, A in pairs(R.areas) do
+      if focal_area_can_anchor(anchor.area_num, A) then
+
+        for _, S in pairs(A.seeds) do
+          local sx, sy = S.sx, S.sy
+
+          if sx and sy and
+             sx > 1 and sx < SEED_W and
+             sy > 1 and sy < SEED_H
+          then
+            local column = SEEDS[sx]
+
+            if column and column[sy] == S and
+               S.area == A and
+               (not S.diagonal or
+                (S.top and S.top.area == A))
+            then
+              local seen_column = seen[sx]
+
+              if not seen_column then
+                seen_column = {}
+                seen[sx] = seen_column
+              end
+
+              if not seen_column[sy] then
+                seen_column[sy] = true
+                candidates[#candidates + 1] = S
+              end
+            end
+          end
+        end
+      end
+    end
+
+    table.sort(candidates, function(S1, S2)
+      if S1.sx ~= S2.sx then
+        return S1.sx < S2.sx
+      end
+
+      return S1.sy < S2.sy
+    end)
+
+    return candidates
+  end
+
+
   local function try_apply_a_rule(LEVEL)
     --
     -- Test all eight possible transforms (four rotations + mirroring)
@@ -3761,31 +3864,107 @@ end
     -- successful, pick it and apply the substitution.
     --
 
+
+    -- select the most restrictive focal point once per rule
+    local focal_anchor = choose_focal_search_anchor()
+
     -- helper function to test transforms
     local function try_transforms(transforms)
       for _, transform in pairs(transforms) do
-        local T = calc_transform(transform[1], transform[2], transform[3])
+        local T = calc_transform(
+          transform[1],
+          transform[2],
+          transform[3]
+        )
+
         local x1, y1, x2, y2 = get_iteration_range(T)
 
-        for x = x1, x2 do
-          for y = y1, y2 do
-            T.x, T.y = x, y
+        -- test and record a successful placement
+        local function test_position(x, y)
+          T.x, T.y = x, y
 
-            if match_all_focal_points(T) and match_or_install_pattern("TEST", T) then
-              best.T = table.copy(T)
-              best.score = 1
+          if match_all_focal_points(T) and
+             match_or_install_pattern("TEST", T)
+          then
+            best.T = table.copy(T)
+            best.score = 1
 
-              -- less memory hungry than copying the whole table
-              best.areas[1], best.areas[2], best.areas[3] = area_map[1], area_map[2], area_map[3]
+            best.areas[1],
+            best.areas[2],
+            best.areas[3] =
+              area_map[1], area_map[2], area_map[3]
 
-              best.link_chunk = link_chunk
-              return true -- early exit instead of goto
+            best.link_chunk = link_chunk
+            return true
+          end
+
+          return false
+        end
+
+
+        -- calculate the size of the original search rectangle
+        local position_count =
+          (x2 - x1 + 1) * (y2 - y1 + 1)
+
+
+        -- focal searching only when its estimated pool
+        -- is less than half the rectangular search space
+        local use_focal_search =
+          focal_anchor ~= nil and
+          focal_anchor.estimate * 2 < position_count
+
+
+        if use_focal_search then
+
+          -- build and sort the seed pool only when needed.
+          if not focal_anchor.seeds then
+            focal_anchor.seeds =
+              collect_focal_search_seeds(focal_anchor)
+          end
+
+          -- transformed focal coordinate is calculated
+          -- relative to an origin of (0, 0)
+          T.x, T.y = 0, 0
+
+          local dx, dy = transform_coord(
+            T,
+            focal_anchor.loc.gx,
+            focal_anchor.loc.gy
+          )
+
+          -- every matching focal seed determines exactly
+          -- one possible transformation origin
+          for _, S in ipairs(focal_anchor.seeds) do
+            local x = S.sx - dx
+            local y = S.sy - dy
+
+            -- Ignore origins outside the original search range.
+            if x >= x1 and x <= x2 and
+               y >= y1 and y <= y2
+            then
+              if test_position(x, y) then
+                return true
+              end
             end
           end
+
+        else
+
+          -- original rectangular search
+          for x = x1, x2 do
+            for y = y1, y2 do
+              if test_position(x, y) then
+                return true
+              end
+            end
+          end
+
         end
       end
+
       return false
     end
+
 
     gui.debugf("  Trying rule '" .. cur_rule.name .. "' in ROOM_" .. R.id .. "\n")
 
