@@ -2176,6 +2176,12 @@ function Render_ceiling(LEVEL, A, SEEDS)
     local c_brush = S:make_brush()
 
     table.insert(c_brush, { b=c_h })
+    -- 4TAK sky ceilings are thin slabs (plane..plane+16), not
+    -- columns to the writer cap: sky-textured side faces above
+    -- the plane show as convex corners protruding into space.
+    if GAME.format == "4TAK" and c_mat == "_SKY" then
+      table.insert(c_brush, { t=c_h + 16 })
+    end
 
     brushlib.set_mat(LEVEL, c_brush, c_side, c_mat)
 
@@ -5203,6 +5209,9 @@ function Render_cells(LEVEL, area)
 
     local bottom = { b=B.ceil_h }
     table.insert(c_brush, bottom)
+    if GAME.format == "4TAK" and B.is_sky then
+      table.insert(c_brush, { t=B.ceil_h + 16 })
+    end
 
     local c_mat
 

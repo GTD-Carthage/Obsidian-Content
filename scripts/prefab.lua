@@ -2709,7 +2709,8 @@ function Fab_render_sky(fab, room, T)
       error("Prefab with add_sky used in loose transform")
     end
 
-    local brush = brushlib.quad(T.bbox.x1, T.bbox.y1, T.bbox.x2, T.bbox.y2, room.zone.sky_h)
+    local sky_top = (GAME.format == "4TAK") and (room.zone.sky_h + 16) or nil
+    local brush = brushlib.quad(T.bbox.x1, T.bbox.y1, T.bbox.x2, T.bbox.y2, room.zone.sky_h, sky_top)
     brushlib.set_mat(brush, "_SKY", "_SKY")
     Trans.brush(brush)
   end

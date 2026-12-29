@@ -4466,15 +4466,60 @@ function Room_set_sky_heights(LEVEL)
         local plane = math.max(maxfloor + 192, (adjceil or maxfloor) + 16)
         plane = math.ceil(plane / 64) * 64
         reg.plane = plane
+        reg.maxfloor = maxfloor
         table.insert(regions, reg)
+      end
+    end
 
+    -- Coplanar union: contiguous sky footprints (within 2 seeds,
+    -- separated only by closed/chunk/scenic separators) must share
+    -- one plane, raised to the group maximum (worst case) — steps
+    -- between neighbouring sky planes show as protruding corners.
+    do
+      local parent = {}
+      for i in ipairs(regions) do parent[i] = i end
+      local function find(i)
+        while parent[i] ~= i do parent[i] = parent[parent[i]] ; i = parent[i] end
+        return i
+      end
+      local coord_region = {}
+      for i, reg in ipairs(regions) do
         for _, B in ipairs(reg.areas) do
-          B:set_ceil(plane)
-          B:set_ceil_mat("_SKY")
-          B._tak4_sky_region = reg
-          waste = waste + math.max(0, plane - maxfloor) * #(B.seeds or {})
+          for _, S in pairs(B.seeds or {}) do
+            coord_region[S.sx .. "," .. S.sy] = i
+          end
         end
       end
+      for i, reg in ipairs(regions) do
+        for _, B in ipairs(reg.areas) do
+          for _, S in pairs(B.seeds or {}) do
+            for dx = -2, 2 do
+              for dy = -2, 2 do
+                local j = coord_region[(S.sx + dx) .. "," .. (S.sy + dy)]
+                if j and j ~= i then
+                  local ra, rb = find(i), find(j)
+                  if ra ~= rb then parent[rb] = ra end
+                end
+              end
+            end
+          end
+        end
+      end
+      local group_plane = {}
+      for i, reg in ipairs(regions) do
+        local r = find(i)
+        group_plane[r] = math.max(group_plane[r] or 0, reg.plane)
+      end
+      for i, reg in ipairs(regions) do
+        reg.plane = group_plane[find(i)]
+        for _, B in ipairs(reg.areas) do
+          B:set_ceil(reg.plane)
+          B:set_ceil_mat("_SKY")
+          B._tak4_sky_region = reg
+          waste = waste + math.max(0, reg.plane - (reg.maxfloor or 0)) * #(B.seeds or {})
+        end
+      end
+      LEVEL._tak4_sky_groups = (function() local s = {} for i in ipairs(regions) do s[find(i)] = true end local n = 0 for _ in pairs(s) do n = n + 1 end return n end)()
     end
 
     -- scenic areas visible from a region inherit its plane; other
@@ -4533,8 +4578,8 @@ function Room_set_sky_heights(LEVEL)
         pmax = math.max(pmax or reg.plane, reg.plane)
       end
       LEVEL._tak4_sky_diag = string.format(
-        " | skydiag regions=%d planes=%s..%s waste=%d unseen_scenic_seeds=%d gables=%d",
-        #regions, tostring(pmin), tostring(pmax), waste,
+        " | skydiag regions=%d groups=%d planes=%s..%s waste=%d unseen_scenic_seeds=%d gables=%d",
+        #regions, LEVEL._tak4_sky_groups or #regions, tostring(pmin), tostring(pmax), waste,
         unseen_scenic_seeds, gables)
     end
   end

@@ -284,10 +284,30 @@ void SwapPoint(double p[3][3], int a, int b)
     }
 }
 
+// Cap for an omitted top plane: terminate the brush just above its
+// own highest real surface instead of extending a tall column to
+// the global top cap (sky slabs and ceiling caps alike).  Bottoms
+// deliberately keep the global cap: footing extensions below floors
+// (and liquid beds) rely on reaching the global bottom to seal.
+double BrushTopCap(const csg_brush_c *B, double top_cap, double bottom_cap)
+{
+    const bool uncapped = (B->t.z >= EXTREME_H - 1 || B->t.z <= bottom_cap + 1);
+    if (!uncapped) return top_cap;
+
+    double hi = -1e18;
+    for (const auto *v : B->verts)
+    {
+        const double z = B->b.CalcZ(v->x, v->y);
+        if (z > -EXTREME_H + 1 && z < EXTREME_H - 1) hi = std::max(hi, z);
+    }
+    if (hi <= -1e17) return top_cap;
+    return std::min(top_cap, hi + 16);
+}
+
 // Produce three points whose order matches q2tool's plane convention:
 //   normal = cross(p0 - p1, p2 - p1)
 void PlanePoints(const std::vector<PolyVertex> &poly, const brush_plane_c &P, bool is_top, double bottom_cap,
-                 double top_cap, double out[3][3])
+                 double top_cap, double top_out, double out[3][3])
 {
     int idx[3];
 
@@ -318,7 +338,7 @@ void PlanePoints(const std::vector<PolyVertex> &poly, const brush_plane_c &P, bo
 
         if (uncapped_top)
         {
-            out[i][2] = top_cap;
+            out[i][2] = top_out;
         }
         else if (uncapped_bottom)
         {
@@ -658,7 +678,7 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
         if (p.size() != 4 || p[0].y != p[1].y || p[1].x != p[2].x ||
             p[2].y != p[3].y || p[3].x != p[0].x) continue;
         double lo = (B->b.z <= -EXTREME_H + 1 || B->b.z >= top_cap - 1) ? bottom_cap : B->b.z;
-        double hi = (B->t.z >= EXTREME_H - 1 || B->t.z <= bottom_cap + 1) ? top_cap : B->t.z;
+        double hi = (B->t.z >= EXTREME_H - 1 || B->t.z <= bottom_cap + 1) ? BrushTopCap(B, top_cap, bottom_cap) : B->t.z;
         if (hi - lo < 0.01) continue;
         BoxKey key;
         for (int k = 0; k < 4; ++k)
@@ -920,7 +940,7 @@ void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double 
     // top
     {
         double p[3][3];
-        PlanePoints(poly, B->t, true, bottom_cap, top_cap, p);
+        PlanePoints(poly, B->t, true, bottom_cap, top_cap, BrushTopCap(B, top_cap, bottom_cap), p);
         if (hi) for (auto &point : p) point[2] = hi[2];
 
         int contents, surf, value;
@@ -937,7 +957,7 @@ void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double 
     // bottom
     {
         double p[3][3];
-        PlanePoints(poly, B->b, false, bottom_cap, top_cap, p);
+        PlanePoints(poly, B->b, false, bottom_cap, top_cap, top_cap, p);
         if (lo) for (auto &point : p) point[2] = lo[2];
 
         int contents, surf, value;
