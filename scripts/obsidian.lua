@@ -1781,6 +1781,10 @@ function ob_default_filename()
   local name_tab = {}
   if OB_CONFIG.game == "chex1" then
     name_tab = CHEX1.NAMES
+  elseif OB_CONFIG.game == "4TAK" then
+    -- doomish no longer matches 4TAK (see ob_match_game); the
+    -- filename word pool is just random title words
+    name_tab = DOOM.NAMES
   elseif ob_match_game({game = "doomish"}) then
     name_tab = DOOM.NAMES
   elseif OB_CONFIG.game == "hacx" then

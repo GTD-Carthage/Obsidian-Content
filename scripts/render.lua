@@ -34,7 +34,7 @@ function Render_add_exit_sign(E, z, SEEDS, LEVEL)
 
   if PARAM.bool_exit_signs ~= 1 then return end
 
-  if ob_match_game({ game = "doomish" }) then return end
+  if ob_match_game({ game = "doomish" }) or GAME.format == "4TAK" then return end
 
   local def
 
@@ -3623,7 +3623,7 @@ end
 
 function Render_all_street_markings(LEVEL)
 
-  if not ob_match_game({game = "doomish"}) then return end
+  if not (ob_match_game({game = "doomish"}) or GAME.format == "4TAK") then return end
 
   local road_fab_list =
   {
