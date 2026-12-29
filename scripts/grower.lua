@@ -1807,6 +1807,10 @@ function Grower_grammatical_pass(SEEDS, LEVEL, R, pass, apply_num, stop_prob,
   -- the current room
   local area_map = {}
 
+  -- cache area volumes during an individual rule search
+  -- reset before each new rule is tested
+  local focal_volume_cache = {}
+
   -- if rule matches a link ('@'), this is the link chunk
   local link_chunk
 
@@ -2633,13 +2637,25 @@ stderrf("prelim_conn %s --> %s : S=%s dir=%d\n", c_out.R1.name, c_out.R2.name, S
 
     -- don't create a brand new area when existing area is tiny
     if not R.is_hallway and
-      (cur_rule.has_new_areas or cur_rule.new_area or cur_rule.new_area2 or
-       cur_rule.new_area3 or cur_rule.new_area4) and
+      (cur_rule.has_new_areas or cur_rule.new_area or
+       cur_rule.new_area2 or cur_rule.new_area3 or
+       cur_rule.new_area4) and
       pass ~= "sprout"
     then
-      A:calc_volume()
+      -- calculate volume only once per area per rule search
+      local volume = focal_volume_cache[A]
+
+      if volume == nil then
+        A:calc_volume()
+        volume = A.svolume
+        focal_volume_cache[A] = volume
+      end
+
       local area_min_size = sel(R.symmetry, 8, 4)
-      if A.svolume < area_min_size then return false end
+
+      if volume < area_min_size then
+        return false
+      end
     end
 
     -- OK --
@@ -3977,6 +3993,9 @@ end
     GROWER_DEBUG_INFO[cur_rule.name].trials = GROWER_DEBUG_INFO[cur_rule.name].trials + 1
 
     best = { score=-1, areas={} }
+
+    -- each candidate rule gets a fresh volume cache
+    focal_volume_cache = {}
 
     -- exit rooms (and auxiliary pieces) do not rotate or mirror
     local found
