@@ -254,6 +254,79 @@ function NavTAK4_build(LEVEL)
   local seed_nodes = {}
   local probe_count = 0
   local seed_is_stair = {}
+  local seed_flags = {}
+
+  -- Probe one seed for standable node points.  Sparse mode keeps
+  -- the classic 2 nodes/seed; dense mode (reactive pass below)
+  -- probes a 16u grid and keeps up to 4 farthest-point nodes.
+  -- Outdoor (nature/scenic) areas probe only even seed columns
+  -- (half the horizontal density) unless forced by the caller.
+  local function probe_seed(S, R, A, flags, is_stair, z_lo, z_hi, dense_mode, force)
+    local x, y = S.mid_x, S.mid_y
+    local guess = S.floor_h or A.floor_h
+    if is_stair then guess = (z_lo + z_hi) / 2 end
+
+    if not force and (A.mode == "nature" or A.mode == "scenic")
+    and (S.sx % 2 == 1) then
+      return {}
+    end
+
+    local probe_offsets = {}
+    if dense_mode and not is_stair then
+      for _, ox in ipairs({0, 16, -16, 32, -32, 48, -48}) do
+        for _, oy in ipairs({0, 16, -16, 32, -32, 48, -48}) do
+          table.insert(probe_offsets, {ox, oy})
+        end
+      end
+      table.sort(probe_offsets, function(a, b)
+        return a[1] * a[1] + a[2] * a[2] < b[1] * b[1] + b[2] * b[2]
+      end)
+    else
+      probe_offsets = {{0, 0}, {32, 0}, {-32, 0}, {0, 32}, {0, -32},
+                       {32, 32}, {-32, -32}, {32, -32}, {-32, 32},
+                       {48, 0}, {-48, 0}, {0, 48}, {0, -48}}
+    end
+
+    local cands = {}
+    for _, o in ipairs(probe_offsets) do
+      local px, py = x + o[1], y + o[2]
+      if px > S.x1 + 8 and px < S.x2 - 8 and py > S.y1 + 8 and py < S.y2 - 8 then
+        local pz = probe_stand(px, py, guess, z_lo, z_hi)
+        if pz then table.insert(cands, {px, py, pz}) end
+      end
+      if is_stair and #cands >= 1 then break end
+    end
+
+    if #cands == 0 then return {} end
+
+    local chosen = {cands[1]}
+    if not is_stair then
+      local maxn = dense_mode and 4 or 2
+      local minsep2 = (dense_mode and 32 or 48) ^ 2
+      while #chosen < maxn do
+        local best, bestd
+        for _, c in ipairs(cands) do
+          local mind = math.huge
+          for _, s in ipairs(chosen) do
+            mind = math.min(mind, (c[1] - s[1]) ^ 2 + (c[2] - s[2]) ^ 2)
+          end
+          if mind >= minsep2 and (not bestd or mind > bestd) then
+            best, bestd = c, mind
+          end
+        end
+        if not best then break end
+        chosen[#chosen + 1] = best
+      end
+    end
+
+    local ids = {}
+    for ci, c in ipairs(chosen) do
+      local key = dense_mode and string.format("seed%d,%d,%d", S.sx, S.sy, ci) or nil
+      local id = add_node(c[1], c[2], c[3], R, A, flags, key)
+      ids[#ids + 1] = id
+    end
+    return ids
+  end
 
   for _, R in pairs(LEVEL.rooms) do
     for _, A in pairs(R.areas or {}) do
@@ -294,77 +367,10 @@ function NavTAK4_build(LEVEL)
         for _, S in pairs(A.seeds or {}) do
           probe_count = probe_count + 1
           if probe_count % 256 == 0 and gui.abort() then return end
-          local x, y = S.mid_x, S.mid_y
-          local guess = S.floor_h or A.floor_h
-
-          if is_stair then guess = (z_lo + z_hi) / 2 end
-
-          -- Multi-point probing: centre first, then offsets inside
-          -- the seed.  Rough terrain (rock at the midpoint, sloped
-          -- floors) often blocks the centre while a point 16-48
-          -- units away stands fine.  Dense mode (maps <=1600
-          -- seeds) probes a 16u grid and keeps up to 4 farthest-
-          -- point nodes per seed; sparse mode keeps the old two.
-          -- Outdoor (nature/scenic) areas probe only even columns:
-          -- half the horizontal density, coarser terrain facets.
-          local dense = (LEVEL.map_W * LEVEL.map_H) <= 3000
-          local outdoor_skip = (A.mode == "nature" or A.mode == "scenic")
-            and (S.sx % 2 == 1)
-          local probe_offsets = {}
-          if dense and not is_stair then
-            for _, ox in ipairs({0, 16, -16, 32, -32, 48, -48}) do
-              for _, oy in ipairs({0, 16, -16, 32, -32, 48, -48}) do
-                table.insert(probe_offsets, {ox, oy})
-              end
-            end
-            table.sort(probe_offsets, function(a, b)
-              return a[1] * a[1] + a[2] * a[2] < b[1] * b[1] + b[2] * b[2]
-            end)
-          else
-            probe_offsets = {{0, 0}, {32, 0}, {-32, 0}, {0, 32}, {0, -32},
-                             {32, 32}, {-32, -32}, {32, -32}, {-32, 32},
-                             {48, 0}, {-48, 0}, {0, 48}, {0, -48}}
-          end
-          local cands = {}
-          if not outdoor_skip then
-            for oi, o in ipairs(probe_offsets) do
-              local px, py = x + o[1], y + o[2]
-              if px > S.x1 + 8 and px < S.x2 - 8 and py > S.y1 + 8 and py < S.y2 - 8 then
-                local pz = probe_stand(px, py, guess, z_lo, z_hi)
-                if pz then table.insert(cands, {px, py, pz}) end
-              end
-              if is_stair and #cands >= 1 then break end
-            end
-          end
-
-          if #cands > 0 then
-            local chosen = {cands[1]}
-            if not is_stair then
-              local maxn = dense and 4 or 2
-              local minsep2 = (dense and 32 or 48) ^ 2
-              while #chosen < maxn do
-                local best, bestd
-                for _, c in ipairs(cands) do
-                  local mind = math.huge
-                  for _, s in ipairs(chosen) do
-                    mind = math.min(mind, (c[1] - s[1]) ^ 2 + (c[2] - s[2]) ^ 2)
-                  end
-                  if mind >= minsep2 and (not bestd or mind > bestd) then
-                    best, bestd = c, mind
-                  end
-                end
-                if not best then break end
-                chosen[#chosen + 1] = best
-              end
-            end
-
+          seed_flags[S.sx .. "," .. S.sy] = flags
+          local ids = probe_seed(S, R, A, flags, is_stair, z_lo, z_hi, false, false)
+          if #ids > 0 then
             seed_nodes[S.sx] = seed_nodes[S.sx] or {}
-            local ids = {}
-            for ci, c in ipairs(chosen) do
-              local key = dense and string.format("seed%d,%d,%d", S.sx, S.sy, ci) or nil
-              local id = add_node(c[1], c[2], c[3], R, A, flags, key)
-              ids[#ids + 1] = id
-            end
             seed_nodes[S.sx][S.sy] = ids
 
             if is_stair then
@@ -756,6 +762,7 @@ function NavTAK4_build(LEVEL)
   -- Run again after mezzanine nodes are added: a stair foot linked
   -- to an island cluster must be re-bridged to the main graph.
   local nav_diag = { frag = 0, topfail = 0, botfail = 0 }
+  local warn_rooms = {}
 
   local function bridge_room_fragments()
   for _, R in pairs(LEVEL.rooms) do
@@ -823,6 +830,7 @@ function NavTAK4_build(LEVEL)
         end
         if not linked then
           nav_diag.frag = nav_diag.frag + 1
+          warn_rooms[R] = true
           -- diagnostic: report the closest pair and why it fails
           if #pairs_list > 0 then
             local _, ba, bb = pairs_list[1][1], pairs_list[1][2], pairs_list[1][3]
@@ -863,6 +871,7 @@ function NavTAK4_build(LEVEL)
         for _ in pairs(sizes2) do n2 = n2 + 1 end
         if n2 > 1 then
           nav_diag.frag = nav_diag.frag + 1
+          warn_rooms[R] = true
           gui.printf("NAVBRIDGE room=%s comps=%d guard exhausted after %d linkage iterations\n",
             tostring(R.id), n2, guard)
         end
@@ -1142,6 +1151,153 @@ function NavTAK4_build(LEVEL)
   -- mezzanine stair feet may have linked to island clusters;
   -- re-bridge room fragments now that stair nodes exist
   bridge_room_fragments()
+
+  -- Reactive densification: only rooms that actually produced a
+  -- bridging warning (still split after bridging) get dense
+  -- re-probing of their problem seeds.  No assumptions elsewhere:
+  -- un-warned rooms keep the cheap sparse graph as-is.
+  do
+    local dense_rooms, dense_seeds = 0, 0
+    local comp_all = components_of()
+
+    for _, R in pairs(LEVEL.rooms) do
+      if warn_rooms[R] and not gui.abort() then
+        local sizes = {}
+        for _, id in ipairs(nodes_by_room[R] or {}) do
+          sizes[comp_all[id]] = (sizes[comp_all[id]] or 0) + 1
+        end
+        local largest, ncomp = nil, 0
+        for c, s in pairs(sizes) do
+          ncomp = ncomp + 1
+          if not largest or s > sizes[largest] then largest = c end
+        end
+
+        if ncomp > 1 then
+          dense_rooms = dense_rooms + 1
+
+          local seed_by_coord = {}
+          for _, A2 in pairs(R.areas or {}) do
+            for _, S in pairs(A2.seeds or {}) do
+              seed_by_coord[S.sx .. "," .. S.sy] = {S, A2}
+            end
+          end
+
+          local pseed = {}
+          for key, e in pairs(seed_by_coord) do
+            local S, A2 = e[1], e[2]
+            if A2.floor_h and A2.mode ~= "void" and A2.mode ~= "scenic" then
+              local ids = seed_nodes[S.sx] and seed_nodes[S.sx][S.sy]
+              local problem = false
+              if not ids then
+                problem = true
+              else
+                for _, id in ipairs(ids) do
+                  if comp_all[id] ~= largest and not nodes[id].ring then
+                    problem = true; break
+                  end
+                end
+              end
+              if problem then pseed[key] = e end
+            end
+          end
+
+          -- expand one seed in each direction (boundary bridging
+          -- needs both sides probed dense)
+          local expanded = {}
+          for key, e in pairs(pseed) do
+            expanded[key] = e
+            local S = e[1]
+            for _, d in ipairs({{1,0},{-1,0},{0,1},{0,-1}}) do
+              local nk = (S.sx + d[1]) .. "," .. (S.sy + d[2])
+              if seed_by_coord[nk] and not expanded[nk] then
+                expanded[nk] = seed_by_coord[nk]
+              end
+            end
+          end
+
+          local new_ids = {}
+          local new_seed_of = {}
+          for key, e in pairs(expanded) do
+            if gui.abort() then return end
+            local S, A2 = e[1], e[2]
+            local is_stair2 = A2.chunk and A2.chunk.kind == "stair"
+            local zlo, zhi = A2.floor_h - 24, A2.floor_h + 40
+            if A2.mode == "nature" or R.is_cave or R.is_outdoor then
+              zlo, zhi = A2.floor_h - 160, A2.floor_h + 160
+            end
+            local ids = probe_seed(S, R, A2, seed_flags[key] or 0,
+                                   is_stair2, zlo, zhi, true, true)
+            if #ids > 0 then
+              seed_nodes[S.sx] = seed_nodes[S.sx] or {}
+              local existing = seed_nodes[S.sx][S.sy] or {}
+              for _, id in ipairs(ids) do
+                table.insert(existing, id)
+                table.insert(new_ids, id)
+                new_seed_of[id] = S
+              end
+              seed_nodes[S.sx][S.sy] = existing
+              dense_seeds = dense_seeds + 1
+            end
+          end
+
+          for _, nid in ipairs(new_ids) do
+            if gui.abort() then return end
+            local N = nodes[nid]
+            local S = new_seed_of[nid]
+
+            for _, d in ipairs({{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1},{2,0},{-2,0}}) do
+              local row = seed_nodes[S.sx + d[1]]
+              local others = row and row[S.sy + d[2]]
+              if others then
+                for _, oid in ipairs(others) do
+                  if oid ~= nid and nodes[oid].room == R then
+                    local dz = math.abs(N.z - nodes[oid].z)
+                    local max_dz = MAX_STEP
+                    if seed_is_stair[S.sx] and seed_is_stair[S.sx][S.sy] then
+                      max_dz = MAX_STAIR_STEP
+                    end
+                    if dz <= max_dz then
+                      if link_ok(nid, oid) then
+                        add_link_once(nid, oid, link_type(dz), 0)
+                      elseif dz <= 64 and N.area and nodes[oid].area
+                      and N.area ~= nodes[oid].area then
+                        local junc = Junction_lookup(LEVEL, N.area, nodes[oid].area)
+                        if junc and ((junc.E1 and junc.E1.kind == "doorway")
+                                     or (junc.E2 and junc.E2.kind == "doorway")) then
+                          add_link_once(nid, oid, link_type(dz), 0)
+                        end
+                      end
+                    end
+                  end
+                end
+              end
+            end
+
+            for _, oid in ipairs(nearby(N.x, N.y)) do
+              if oid ~= nid and nodes[oid].room == R and not nodes[oid].mezz then
+                local O = nodes[oid]
+                local dz = math.abs(N.z - O.z)
+                local dist = math.sqrt((N.x - O.x) ^ 2 + (N.y - O.y) ^ 2)
+                if dz <= 160 and dist <= max_dist
+                and ((#(edges[nid] or {})) < 8 or (#(edges[oid] or {})) < 8)
+                and link_ok(nid, oid) then
+                  add_link_once(nid, oid, link_type(dz), 0)
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+
+    if dense_rooms > 0 then
+      LEVEL._tak4_dense_rooms = dense_rooms
+      LEVEL._tak4_dense_seeds = dense_seeds
+      gui.printf("NAV: reactive densify: %d warned room(s), %d seeds re-probed dense\n",
+        dense_rooms, dense_seeds)
+      bridge_room_fragments()
+    end
+  end
 
   local num_nodes = 0
   for _ in pairs(nodes) do num_nodes = num_nodes + 1 end
@@ -1563,11 +1719,13 @@ function NavTAK4_build(LEVEL)
     for _, lst in pairs(edges) do nlinks = nlinks + #lst end
     if fragrooms > 0 or nav_diag.topfail > 0 or nav_diag.botfail > 0
     or nav_diag.frag > 0 or (LEVEL._tak4_low_count or 0) > 0
+    or (LEVEL._tak4_dense_rooms or 0) > 0
     or num_nodes > 8000 or nlinks > 20000 then
       LEVEL._tak4_navdiag = string.format(
-        " | navdiag fragrooms=%d fragfail=%d mezz_topfail=%d mezz_botfail=%d lowfabs=%d nodes=%d links=%d",
+        " | navdiag fragrooms=%d fragfail=%d mezz_topfail=%d mezz_botfail=%d lowfabs=%d dense=%d/%d nodes=%d links=%d",
         fragrooms, nav_diag.frag, nav_diag.topfail, nav_diag.botfail,
-        LEVEL._tak4_low_count or 0, num_nodes, nlinks)
+        LEVEL._tak4_low_count or 0, LEVEL._tak4_dense_rooms or 0,
+        LEVEL._tak4_dense_seeds or 0, num_nodes, nlinks)
     end
   end
 
