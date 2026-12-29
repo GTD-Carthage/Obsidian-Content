@@ -3939,3 +3939,155 @@ function Quest_validate_reachability(LEVEL)
 
   return false
 end
+
+
+-- Layout quality metrics for short-circuit detection, evaluated on
+-- the room/conn graph after quests are assigned (pre-render).  A
+-- layout is rejected (caller returns "runt" so Level_make_level
+-- reseeds and retries) when:
+--   * the exit is unreachable in the layered key/switch graph, or
+--   * a lock is bypassable: both its rooms are already connected
+--     through unlocked connections, so the lock gates nothing, or
+--   * too much of the level is avoidable: the shortest
+--     start->exit route (full graph, svolume-weighted, secrets
+--     excluded) covers less than 55% of the level, so a player
+--     can skip large portions outright.
+function Quest_layout_metrics(LEVEL)
+  local start = LEVEL.start_room
+  local finish = LEVEL.exit_room
+  local m = {ok=true, reachable=true, bypass=0, avoidable=0, reasons={}}
+  if not start or not finish then return m end
+
+  local function bfs_from(src, pass)
+    local seen = {[src]=true}
+    local q = {src}
+    for _, R in ipairs(q) do
+      for _, C in ipairs(R.conns or {}) do
+        if pass(C) then
+          local N = C:other_room(R)
+          if N and not seen[N] then
+            seen[N] = true
+            table.insert(q, N)
+          end
+        end
+      end
+    end
+    return seen
+  end
+
+  -- layered progression reachability (same semantics as validate)
+  local reach = {[start]=true}
+  local keys, switches = {}, {}
+  local function goal_satisfied(G)
+    if G.kind == "KEY" then
+      if not G.item then return true end
+      return keys[G.item] == true
+    elseif G.kind == "SWITCH" then
+      local id = G.item or G.tag
+      if not id then return true end
+      return switches[id] == true
+    end
+    return true
+  end
+  local changed = true
+  while changed do
+    changed = false
+    for _, Q in ipairs(LEVEL.quests or {}) do
+      for _, G in ipairs(Q.goals or {}) do
+        if G.room and reach[G.room] then
+          if G.kind == "KEY" and G.item and not keys[G.item] then
+            keys[G.item] = true
+            changed = true
+          elseif G.kind == "SWITCH" then
+            local id = G.item or G.tag
+            if id and not switches[id] then
+              switches[id] = true
+              changed = true
+            end
+          end
+        end
+      end
+    end
+    for _, C in ipairs(LEVEL.conns or {}) do
+      local a, b = C.R1, C.R2
+      if a and b and (reach[a] ~= reach[b]) then
+        local pass = true
+        if C.lock then
+          for _, G in ipairs(C.lock.goals or {}) do
+            if not goal_satisfied(G) then pass = false break end
+          end
+        end
+        if pass then
+          if reach[a] then reach[b] = true else reach[a] = true end
+          changed = true
+        end
+      end
+    end
+  end
+  m.reachable = reach[finish] and true or false
+
+  -- bypassable locks: both sides already connected unlockedly
+  local open_seen = bfs_from(start, function(C)
+    return not C.lock and not C.is_secret and C.kind ~= "teleporter"
+  end)
+  for _, C in ipairs(LEVEL.conns or {}) do
+    if C.lock and C.R1 and C.R2 and open_seen[C.R1] and open_seen[C.R2] then
+      m.bypass = m.bypass + 1
+    end
+  end
+
+  -- avoidable fraction: share of the level a player can skip by
+  -- taking the shortest start->exit route (full graph, locks
+  -- ignored, secrets excluded).  1 - (rooms on a shortest path /
+  -- total rooms), svolume-weighted via BFS layers: rooms at BFS
+  -- depth d are "on a shortest path" only along one chain, so use
+  -- the room count along one shortest path instead.
+  local pass_all = function(C) return not C.is_secret end
+  local dist = {[start]=0}
+  local q = {start}
+  for _, R in ipairs(q) do
+    for _, C in ipairs(R.conns or {}) do
+      if pass_all(C) then
+        local N = C:other_room(R)
+        if N and not dist[N] then
+          dist[N] = dist[R] + 1
+          table.insert(q, N)
+        end
+      end
+    end
+  end
+  local tot, path_weight = 0, 0
+  if dist[finish] then
+    -- weight of one shortest path: walk back greedily choosing the
+    -- largest-svolume predecessor at each depth
+    local cur, guard = finish, 0
+    while cur and guard < 10000 do
+      path_weight = path_weight + (cur.svolume or 1)
+      if cur == start then break end
+      local best
+      for _, C in ipairs(cur.conns or {}) do
+        local N = C:other_room(cur)
+        if N and dist[N] == dist[cur] - 1 then
+          if not best or (N.svolume or 1) > (best.svolume or 1) then best = N end
+        end
+      end
+      cur = best
+      guard = guard + 1
+    end
+  end
+  for _, R in ipairs(LEVEL.rooms) do
+    if not R.is_secret then tot = tot + (R.svolume or 1) end
+  end
+  m.avoidable = tot > 0 and (1 - path_weight / tot) or 0
+  m.pathlen = dist[finish] and (dist[finish] + 1) or 0
+
+  if not m.reachable then table.insert(m.reasons, "exit unreachable") end
+  if m.bypass > 0 then
+    table.insert(m.reasons, string.format("%d lock(s) bypassable via unlocked routes", m.bypass))
+  end
+  if m.avoidable > 0.45 then
+    table.insert(m.reasons, string.format("avoidable fraction %.2f > 0.45", m.avoidable))
+  end
+  m.ok = #m.reasons == 0
+  return m
+end

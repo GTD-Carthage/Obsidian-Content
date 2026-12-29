@@ -2679,6 +2679,23 @@ function Level_build_it(LEVEL, SEEDS)
 
   if GAME.format == "4TAK" then
     LEVEL.tak4_quest_reachable = Quest_validate_reachability(LEVEL)
+
+    -- Short-circuit / layout-quality gate: unreachable exits,
+    -- bypassable locks and oversized avoidable regions reroll the
+    -- layout (via the existing "runt" retry in Level_make_level)
+    -- instead of rendering a broken map.
+    if not LEVEL.is_procedural_gotcha then
+      local lm = Quest_layout_metrics(LEVEL)
+      LEVEL.tak4_layout_metrics = lm
+      gui.printf("4TAK layout metrics: reachable=%s bypass=%d avoidable=%.2f pathlen=%d\n",
+        tostring(lm.reachable), lm.bypass, lm.avoidable, lm.pathlen or 0)
+      if not lm.ok then
+        LEVEL.is_dead = true
+        LEVEL.dead_reason = "layout metrics: " .. table.concat(lm.reasons, "; ") .. "\n"
+        gui.printf("4TAK layout reroll: %s", LEVEL.dead_reason)
+        return "runt"
+      end
+    end
   end
 
   Room_build_all(LEVEL, SEEDS)
