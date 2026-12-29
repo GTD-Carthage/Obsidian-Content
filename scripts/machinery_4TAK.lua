@@ -185,17 +185,8 @@ function TAK4_MACHINERY.elevator(LEVEL, room, T, opts)
     b:box(W / 2 - 32, D / 2 - 12, H - 16, W / 2 + 32, D / 2 + 12, H - 12, LAMP)
 
     for idx, deck in ipairs(floors) do
-      local j = idx - 1
       -- back wall panel for this floor
       b:box(16, D - 12, deck + 16, W - 16, D, deck + 68, STEEL)
-      -- illuminated pips above the panel position at this floor
-      local jp = math.min(j, math.max(0, math.floor((W - 46) / 32)))
-      for jj = 0, jp do
-        for i = 0, jj do
-          local x = 30 + 32 * jj + 6 * i - 3 * jj
-          b:box(x, D - 15, deck + 56, x + 4, D - 12, deck + 62, LAMP, trim)
-        end
-      end
       -- east landing face: panel, lamp trim and call surround
       b:box(W - 28, 0, deck + 12, W - 8, 16, deck + 60, STEEL)
       b:box(W - 20, 0, deck + 60, W - 8, 16, deck + 66, LAMP, trim)
@@ -224,6 +215,17 @@ function TAK4_MACHINERY.elevator(LEVEL, room, T, opts)
     if movewith then props.movewith = base end
     b:entity("func_button", props, function()
       b:box(x, y, z, X, Y, Z, tex, 0)
+      if movewith then
+        -- Floor-indicator pips ride with their button (part of the
+        -- same brush entity): stop+1 lamps above the button face.
+        -- Static shaft-wall pips would be clipped by passing buttons.
+        local n = math.min(stop + 1, 6)
+        local total = n * 5 - 2
+        local x0 = math.floor(x + ((X - x) - total) / 2)
+        for j = 0, n - 1 do
+          b:box(x0 + j * 5, Y - 4, Z + 6, x0 + j * 5 + 3, Y, Z + 12, LAMP, trim)
+        end
+      end
     end)
   end
 

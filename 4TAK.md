@@ -458,11 +458,12 @@ shaft footprint (1–2 seeds wide), the mezzanine rise, and the floor list
 (ground step-up deck, the mezzanine level, plus extra builder decks at
 each additional rise the ceiling headroom allows, up to 6 floors). The
 car and its destination panel are rigid — buttons stay 24×24 on a 32
-pitch and wrap into grid rows as floors grow — while shaft posts, wall
-panels and the top cap stretch to the reserved size/height. The panel
-rides inside the car via `movewith` set to the train, like a real
-elevator; shaft-wall light marks at each stop align just above the panel
-when the car is at that floor. Each stop also has a fixed landing call.
+pitch in a single row (the shaft widens to 2 seeds above 3 floors) —
+while shaft posts, wall panels and the top cap stretch to the reserved
+size/height. The panel rides inside the car via `movewith` set to the
+train, like a real elevator, with floor-indicator pips mounted above
+each button as part of its brush entity. Each stop also has a fixed
+landing call.
 All freight buttons are pushable (`func_button` with no `health` and no
 `targetname`, so they fire on touch, animate, and cannot be shot). Use
 the lower side entrance or walk onto the car from the balcony. Push the
