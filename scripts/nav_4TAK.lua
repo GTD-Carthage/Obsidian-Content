@@ -110,11 +110,17 @@ function NavTAK4_build(LEVEL)
     return id
   end
 
+  -- NAV3 file stores link targets/indices as s16: total directed
+  -- links must stay under 32767 or the whole .nav is dropped.
+  local link_total = 0
+  local LINK_BUDGET = 26000
+
   local function add_link(a, b, ltype, flags, door_keys)
     if a == b then return end
 
     gui.nav_add_link(a, b, ltype, flags or 0)
     gui.nav_add_link(b, a, ltype, flags or 0)
+    link_total = link_total + 2
 
     edges[a] = edges[a] or {}
     edges[b] = edges[b] or {}
@@ -194,6 +200,11 @@ function NavTAK4_build(LEVEL)
 
     if linked_pairs[pair] then return end
     linked_pairs[pair] = true
+
+    -- NAV3 s16 limit: stop adding fill links past the budget
+    -- (structural links added via add_link directly still land;
+    -- navdiag reports the final count)
+    if link_total >= LINK_BUDGET then return end
 
     add_link(a, b, ltype, flags, door_keys)
   end
