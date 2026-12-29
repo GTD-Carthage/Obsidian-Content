@@ -700,7 +700,12 @@ void MergeBoxes(std::vector<WorldBox> &boxes, std::vector<bool> &removed)
             size_t count = 0;
             for (const WorldBox &b : boxes)
             {
-                if (count && span(boxes[count-1]) == span(b) && boxes[count-1].hi[axis] >= b.lo[axis])
+                // Keep merged boxes local: without a size cap the
+                // per-seed sky slabs merge into one brush spanning
+                // the full map extents, unusable in an editor.
+                const double MAX_MERGE_DIM = 1024.0;
+                if (count && span(boxes[count-1]) == span(b) && boxes[count-1].hi[axis] >= b.lo[axis]
+                    && std::max(boxes[count-1].hi[axis], b.hi[axis]) - boxes[count-1].lo[axis] <= MAX_MERGE_DIM)
                 {
                     WorldBox &a = boxes[count-1];
                     a.hi[axis] = std::max(a.hi[axis], b.hi[axis]);
@@ -742,9 +747,17 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
     bottom_caps.clear();
     top_caps.clear();
     {
-        const double CELL = 512.0, EXPAND = 64.0;
+        // Only footprints that actually touch count as neighbours:
+        // searching 64 units out let a deep pit cell beyond a wall
+        // drag whole floor/wall runs hundreds of units down.
+        const double CELL = 512.0, EXPAND = 2.0;
         std::vector<double> lowest(brushes.size(), 1e18);
         std::vector<double> highest(brushes.size(), -1e18);
+        // Derive footprints from vertices: min_x/max_x are not
+        // reliably maintained for transformed prefab brushes, and a
+        // stale box silently corrupts the neighbour search.
+        std::vector<double> bx1(brushes.size()), bx2(brushes.size()),
+                            by1(brushes.size()), by2(brushes.size());
         std::map<std::pair<int, int>, std::vector<size_t>> cells;
         auto cell_of = [&](double v) { return (int)std::floor(v / CELL); };
         for (size_t i = 0; i < brushes.size(); ++i)
@@ -753,8 +766,14 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
             if (!B || B->verts.empty()) continue;
             lowest[i] = BrushLowestReal(B, bottom_cap, top_cap);
             highest[i] = BrushHighestReal(B, bottom_cap, top_cap);
-            for (int cx = cell_of(B->min_x); cx <= cell_of(B->max_x); ++cx)
-                for (int cy = cell_of(B->min_y); cy <= cell_of(B->max_y); ++cy)
+            bx1[i] = by1[i] = 1e18; bx2[i] = by2[i] = -1e18;
+            for (const auto *v : B->verts)
+            {
+                bx1[i] = std::min(bx1[i], v->x); bx2[i] = std::max(bx2[i], v->x);
+                by1[i] = std::min(by1[i], v->y); by2[i] = std::max(by2[i], v->y);
+            }
+            for (int cx = cell_of(bx1[i]); cx <= cell_of(bx2[i]); ++cx)
+                for (int cy = cell_of(by1[i]); cy <= cell_of(by2[i]); ++cy)
                     cells[{cx, cy}].push_back(i);
         }
         for (size_t i = 0; i < brushes.size(); ++i)
@@ -767,8 +786,8 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
             if (!need_bottom && !need_top) continue;
             double cap = (lowest[i] < 1e17) ? lowest[i] - 16 : 1e18;
             double tcap = -1e18;
-            const double x1 = B->min_x - EXPAND, x2 = B->max_x + EXPAND;
-            const double y1 = B->min_y - EXPAND, y2 = B->max_y + EXPAND;
+            const double x1 = bx1[i] - EXPAND, x2 = bx2[i] + EXPAND;
+            const double y1 = by1[i] - EXPAND, y2 = by2[i] + EXPAND;
             for (int cx = cell_of(x1); cx <= cell_of(x2); ++cx)
             {
                 for (int cy = cell_of(y1); cy <= cell_of(y2); ++cy)
@@ -778,9 +797,13 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
                     for (size_t j : it->second)
                     {
                         if (j == i) continue;
-                        const auto *N = brushes[j];
-                        if (N->max_x < x1 || N->min_x > x2 || N->max_y < y1 || N->min_y > y2)
+                        if (bx2[j] < x1 || bx1[j] > x2 || by2[j] < y1 || by1[j] > y2)
                             continue;
+                        // Tall seal columns/foundations already span
+                        // the full edge themselves; letting neighbours
+                        // follow their far plane drags whole floor
+                        // runs to the world bottom by contagion.
+                        if (highest[j] - lowest[j] > 512) continue;
                         if (lowest[j] < 1e17) cap = std::min(cap, lowest[j] - 16);
                         if (highest[j] > -1e17) tcap = std::max(tcap, highest[j] + 16);
                     }

@@ -1866,39 +1866,60 @@ function Render_void_area(LEVEL, A, S, SEEDS)
 
   local function seal_seed(VS)
     local lo, hi = nil, nil
+    local lo1 = nil
     local function consider(fh, ch)
       lo = math.min(lo or fh, fh)
       hi = math.max(hi or ch, ch)
     end
-    local function consider_seed(N)
+    local function consider_lo(fh, ch)
+      lo1 = math.min(lo1 or fh, fh)
+    end
+    local function consider_both(fh, ch)
+      consider(fh, ch)
+      consider_lo(fh, ch)
+    end
+    local function consider_seed(N, fn)
+      fn = fn or consider
       if not N then return end
       if N.floor_h or N.ceil_h then
         local fh = N.floor_h or 0
-        consider(fh, N.ceil_h or (fh + 256))
+        fn(fh, N.ceil_h or (fh + 256))
       end
       for _, NA in ipairs(seed_areas[N] or {}) do
         local fh = NA.floor_h or N.floor_h or 0
         local ch = NA.ceil_h or N.ceil_h or (fh + 256)
-        consider(fh, ch)
+        fn(fh, ch)
       end
       for _, span in ipairs(N.z_spans or {}) do
         local ow = span.owner
         if ow and ow.mode ~= "void" then
-          consider(span.z1, span.z2)
+          fn(span.z1, span.z2)
         end
       end
     end
-    consider_seed(VS)
+    consider_seed(VS, consider_both)
+    -- Immediate neighbours also feed the bottom clamp below.
+    for _, d in ipairs({{1,0},{-1,0},{0,1},{0,-1}}) do
+      local col = SEEDS[VS.sx + d[1]]
+      consider_seed(col and col[VS.sy + d[2]], consider_both)
+    end
     -- Distance-2 neighbourhood: a void seed between void seeds and a
     -- room (concave notch) may have only void neighbours of its own.
+    -- Its heights feed the TOP of the seal (notch channels can pass
+    -- over a low strip), but not the bottom: a deep pit two seeds
+    -- away otherwise drags building-edge seal strips hundreds of
+    -- units below every local floor.  The bottom clamp keeps the
+    -- strip foot at the lowest immediate-neighbour floor.
     for dx = -2, 2 do
       for dy = -2, 2 do
-        if dx ~= 0 or dy ~= 0 then
+        local axis1 = (math.abs(dx) == 1 and dy == 0) or (math.abs(dy) == 1 and dx == 0)
+        if not axis1 and not (dx == 0 and dy == 0) then
           local col = SEEDS[VS.sx + dx]
           consider_seed(col and col[VS.sy + dy])
         end
       end
     end
+    if lo1 then lo = lo1 end
     if lo then
       if VS.area and VS.area.mode == "chunk" then
         -- Whole-chunk seeds in a notch: cap with world floor/ceiling
