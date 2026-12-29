@@ -1147,6 +1147,7 @@ void game_interface_c::EndLevel()
         const auto it            = linked.find(E);
         const bool has_brushes   = (it != linked.end());
 
+
         // a brush entity whose brushes were all consumed by CSG would
         // become a bmodel with no model, which the engine rejects
         if (has_link_id && !has_brushes)

@@ -131,7 +131,7 @@ function edgeFrame(openW, openH, o = {}) {
 
 function doorFab(name, openW, openH, o = {}) {
   const { keyed = true, colors = false } = o
-  const [boxes, dents] = edgeFrame(openW, openH, o)
+  const [boxes, dents] = edgeFrame(openW, openH, { panelTex: METAL, ...o })
   writeFab('door', name, boxes, [...dents, lightEnt(64, 16, (o.ceilZ || 128) - 18)])
   const T = title(name)
   let lua = `--\n-- 4TAK ${name.replace(/_/g, ' ')} door (generated component)\n--\n\n`
@@ -374,7 +374,10 @@ function stairStraight(name, nsteps, rise, o = {}) {
   const { width = 128, rails = false, treadTex = null } = o
   const tread = Math.floor(128 / nsteps)
   const ceilZ = nsteps * rise + 128
-  const boxes = [[0, 0, -16, 16, 128, ceilZ, METAL], [112, 0, -16, 128, 128, ceilZ, METAL],
+  // side walls along the run (y edges), open at both run ends --
+  // like the existing stair fabs; walls at the x ends would block
+  // entry/exit and isolate mezzanine upper floors
+  const boxes = [[0, 0, -16, 128, 16, ceilZ, METAL], [0, 112, -16, 128, 128, ceilZ, METAL],
                  [0, 0, ceilZ, 128, 128, ceilZ + 16, CEIL]]
   if (width < 128) {
     boxes.push([0, 0, -16, 128, 64 - width / 2, 0, FLAT])

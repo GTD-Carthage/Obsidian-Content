@@ -1812,6 +1812,17 @@ function Render_void_area(LEVEL, A, S, SEEDS)
         end)
         local T = Trans.box_transform(VS.x1, VS.y1, VS.x2, VS.y2, 0, 2)
         TAK4_MACHINERY.fabricate(LEVEL, nil, "TAK4_VoidSeal", b:text(), T)
+        -- Belt and braces: also plug the seed with a world column.
+        -- In void channels between rooms (where the region stays
+        -- alive) the world brush survives CSG and actually blocks
+        -- the q2tool leak fill, which func_wall bmodels do not;
+        -- in dead void sectors it is dropped harmlessly.
+        local saved = Trans.TRANSFORM
+        Trans.set({})
+        local qb = brushlib.quad(VS.x1, VS.y1, VS.x2, VS.y2, lo, hi)
+        brushlib.set_mat(LEVEL, qb, "_DEFAULT", "_DEFAULT")
+        Trans.brush(qb)
+        Trans.TRANSFORM = saved
       end
     end
   end
@@ -1871,6 +1882,64 @@ function Render_void_area(LEVEL, A, S, SEEDS)
       end
     end
     for CS in pairs(exposed_set) do seal_seed(CS) end
+  end
+
+  -- Sky-cap + perimeter insurance: outdoor/nature seeds (and void
+  -- strips at the map edge) sometimes lose their fitted sky slab
+  -- or edge wall to CSG/generation gaps, letting the void flood
+  -- straight down or in at ground level.  Lay a world sky slab
+  -- over every seed well above the highest ceiling, plus
+  -- full-height world strips on every edge of a non-void seed
+  -- that faces void or outside the grid; duplicates merge
+  -- harmlessly in the writer.
+  if not LEVEL._tak4_skysealed then
+    LEVEL._tak4_skysealed = true
+    local top_z, bot_z = 0, math.huge
+    for _, AA in ipairs(LEVEL.areas or {}) do
+      if AA.ceil_h then top_z = math.max(top_z, AA.ceil_h) end
+      if AA.floor_h then
+        top_z = math.max(top_z, AA.floor_h + 256)
+        bot_z = math.min(bot_z, AA.floor_h)
+      end
+    end
+    top_z = top_z + 256
+    if bot_z == math.huge then bot_z = 0 end
+    bot_z = bot_z - 256
+    local saved = Trans.TRANSFORM
+    Trans.set({})
+    local function seed_at2(sx, sy)
+      local c = SEEDS[sx]
+      local N = type(c) == "table" and c[sy]
+      return type(N) == "table" and N or nil
+    end
+    for sx, col in pairs(SEEDS) do
+      if type(col) == "table" then
+        for sy, S in pairs(col) do
+          if type(S) == "table" and S.sx == sx and S.sy == sy and
+             not S.is_dead then
+            local q = brushlib.quad(S.x1, S.y1, S.x2, S.y2, top_z, top_z + 16)
+            brushlib.set_mat(LEVEL, q, "_SKY", "_SKY")
+            Trans.brush(q)
+            if S.area and S.area.mode ~= "void" then
+              for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+                local N = seed_at2(sx + d[1], sy + d[2])
+                if not N or not N.area or N.area.mode == "void" then
+                  local x1, y1, x2, y2 = S.x1, S.y1, S.x2, S.y2
+                  if d[1] > 0 then x1, x2 = S.x2 - 8, S.x2 + 8
+                  elseif d[1] < 0 then x1, x2 = S.x1 - 8, S.x1 + 8
+                  elseif d[2] > 0 then y1, y2 = S.y2 - 8, S.y2 + 8
+                  else y1, y2 = S.y1 - 8, S.y1 + 8 end
+                  local wq = brushlib.quad(x1, y1, x2, y2, bot_z, top_z)
+                  brushlib.set_mat(LEVEL, wq, "_DEFAULT", "_DEFAULT")
+                  Trans.brush(wq)
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+    Trans.TRANSFORM = saved
   end
 end
 

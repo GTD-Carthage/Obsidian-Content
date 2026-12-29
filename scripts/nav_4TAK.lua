@@ -166,17 +166,22 @@ function NavTAK4_build(LEVEL)
     local A, B = nodes[a], nodes[b]
     if not A or not B then return false end
 
-    local dz = math.abs(A.z - B.z)
-    -- avoid sampling exactly on the seed boundary (a wall face plane)
-    local samples = (dz <= 24) and { 0.33, 0.66 } or { 0.2, 0.4, 0.6, 0.8 }
+    -- Sample roughly every 48 units along the span (steep spans
+    -- denser), with floor search widened so sloped terrain under
+    -- the interpolated line still validates.  Avoid sampling
+    -- exactly on seed boundaries (wall face planes).
+    local dist = math.sqrt((B.x - A.x) ^ 2 + (B.y - A.y) ^ 2)
+    local nsamp = math.min(12, math.max(2, math.ceil(dist / 48)))
+    if math.abs(A.z - B.z) > 24 then nsamp = math.min(12, nsamp + 2) end
 
-    for _, t in ipairs(samples) do
+    for i = 1, nsamp do
+      local t = i / (nsamp + 1)
       local x = A.x + (B.x - A.x) * t
       local y = A.y + (B.y - A.y) * t
       local z = A.z + (B.z - A.z) * t
 
       if gui.trace_ray(x, y, z + 16, x, y, z + 56, "p") then return false end
-      if not gui.trace_ray(x, y, z + 16, x, y, z - 48, "p") then return false end
+      if not gui.trace_ray(x, y, z + 16, x, y, z - 64, "p") then return false end
     end
 
     return true
@@ -280,26 +285,45 @@ function NavTAK4_build(LEVEL)
 
           if is_stair then guess = (z_lo + z_hi) / 2 end
 
-          local z = probe_stand(x, y, guess, z_lo, z_hi)
-
-          if not z then
-            -- centre blocked (rock/decor at the seed midpoint):
-            -- fall back to offset probe points inside the seed
-            for _, o in ipairs({{32, 0}, {-32, 0}, {0, 32}, {0, -32},
-                                {32, 32}, {-32, -32}, {32, -32}, {-32, 32}}) do
-              local px, py = x + o[1], y + o[2]
-              if px > S.x1 + 8 and px < S.x2 - 8 and py > S.y1 + 8 and py < S.y2 - 8 then
-                z = probe_stand(px, py, guess, z_lo, z_hi)
-                if z then x, y = px, py break end
-              end
+          -- Multi-point probing: centre first, then offsets inside
+          -- the seed.  Rough terrain (rock at the midpoint, sloped
+          -- floors) often blocks the centre while a point 32-48
+          -- units away stands fine; take up to two nodes per seed
+          -- (the second at least 48 away from the first) so links
+          -- can route around local obstructions instead of dying
+          -- at a single unlucky sample.
+          local probe_offsets = {{0, 0}, {32, 0}, {-32, 0}, {0, 32}, {0, -32},
+                                 {32, 32}, {-32, -32}, {32, -32}, {-32, 32},
+                                 {48, 0}, {-48, 0}, {0, 48}, {0, -48}}
+          local cands = {}
+          for _, o in ipairs(probe_offsets) do
+            local px, py = x + o[1], y + o[2]
+            if px > S.x1 + 8 and px < S.x2 - 8 and py > S.y1 + 8 and py < S.y2 - 8 then
+              local pz = probe_stand(px, py, guess, z_lo, z_hi)
+              if pz then table.insert(cands, {px, py, pz}) end
             end
+            if is_stair and #cands >= 1 then break end
           end
 
-          if z then
-            local id = add_node(x, y, z, R, A, flags)
+          if #cands > 0 then
+            local chosen = {cands[1]}
+            if not is_stair then
+              for _, c in ipairs(cands) do
+                local dx, dy = c[1] - chosen[1][1], c[2] - chosen[1][2]
+                if dx * dx + dy * dy >= 48 * 48 then
+                  chosen[#chosen + 1] = c
+                  break
+                end
+              end
+            end
 
             seed_nodes[S.sx] = seed_nodes[S.sx] or {}
-            seed_nodes[S.sx][S.sy] = id
+            local ids = {}
+            for _, c in ipairs(chosen) do
+              local id = add_node(c[1], c[2], c[3], R, A, flags)
+              ids[#ids + 1] = id
+            end
+            seed_nodes[S.sx][S.sy] = ids
 
             if is_stair then
               seed_is_stair[S.sx] = seed_is_stair[S.sx] or {}
@@ -324,22 +348,28 @@ function NavTAK4_build(LEVEL)
   local MAX_STAIR_STEP = 160
 
   for sx, row in pairs(seed_nodes) do
-    for sy, id in pairs(row) do
+    for sy, ids in pairs(row) do
       for _, d in ipairs({ { 1, 0 }, { 0, 1 } }) do
         local nrow = seed_nodes[sx + d[1]]
-        local other = nrow and nrow[sy + d[2]]
+        local others = nrow and nrow[sy + d[2]]
 
-        if other and nodes[other].room == nodes[id].room then
-          local dz = math.abs(nodes[id].z - nodes[other].z)
-
+        if others then
           local max_dz = MAX_STEP
           if (seed_is_stair[sx] and seed_is_stair[sx][sy]) or
              (seed_is_stair[sx + d[1]] and seed_is_stair[sx + d[1]][sy + d[2]]) then
             max_dz = MAX_STAIR_STEP
           end
 
-          if dz <= max_dz and link_ok(id, other) then
-            add_link_once(id, other, link_type(dz), 0)
+          for _, id in ipairs(ids) do
+            for _, other in ipairs(others) do
+              if nodes[other].room == nodes[id].room then
+                local dz = math.abs(nodes[id].z - nodes[other].z)
+
+                if dz <= max_dz and link_ok(id, other) then
+                  add_link_once(id, other, link_type(dz), 0)
+                end
+              end
+            end
           end
         end
       end
