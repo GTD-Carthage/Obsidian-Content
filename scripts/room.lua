@@ -4641,6 +4641,10 @@ function Room_build_all(LEVEL, SEEDS)
 
   if GAME.format == "4TAK" then TAK4_FACILITY.connect(LEVEL, SEEDS) end
 
+  -- reserve cross-room machinery routes before borders/rendering so
+  -- junction forcing and z-span reservations take effect
+  if GAME.format == "4TAK" then TAK4_FACILITY.plan_routes(LEVEL, SEEDS) end
+
   -- 4TAK can stack a real second floor inside a room; this registers
   -- the vertical occupancy of both floors on the shared seeds.
   Mezzanine_build_all(LEVEL, SEEDS)

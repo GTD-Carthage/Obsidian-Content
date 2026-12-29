@@ -467,6 +467,343 @@ function TAK4_MACHINERY.conveyor(LEVEL, room, T, opts)
 end
 
 ----------------------------------------------------------------
+-- Route helpers shared by cross-room trains and conveyors.  A route
+-- is an ordered list of adjacent seed objects (128x128, axis aligned)
+-- at one floor level.  Geometry is authored in route-local coords
+-- (origin at the route bbox minimum) and fabricated unrotated, so
+-- bends are just axis-aligned runs meeting at corner seeds.
+--
+-- Minimum dimensions (planner enforces): both assemblies need a
+-- 1-seed (128) wide corridor; trains need 128 clear height (bed cap
+-- 96 + margin), conveyors 64.  Bends need the corner seed opened on
+-- all sides (car sweep).  Train stations need one extra seed beside
+-- the track for the platform (route depth 256 there).
+
+local DIR_ANGLE = {["1,0"] = 0, ["0,1"] = 90, ["-1,0"] = 180, ["0,-1"] = 270}
+
+local function route_runs(seeds)
+  -- group consecutive collinear seeds into runs sharing bend seeds;
+  -- returns {dirx, diry, first, last} seed-index ranges
+  local runs, start = {}, 1
+  local function dir_at(i)
+    local a, b = seeds[i], seeds[i + 1]
+    return {b.x1 - a.x1 == 0 and 0 or (b.x1 > a.x1 and 1 or -1),
+            b.y1 - a.y1 == 0 and 0 or (b.y1 > a.y1 and 1 or -1)}
+  end
+  local cur = dir_at(1)
+  for i = 2, #seeds - 1 do
+    local d = dir_at(i)
+    if d[1] ~= cur[1] or d[2] ~= cur[2] then
+      runs[#runs + 1] = {cur[1], cur[2], start, i}
+      start, cur = i, d
+    end
+  end
+  runs[#runs + 1] = {cur[1], cur[2], start, #seeds}
+  return runs
+end
+
+local function route_frame(seeds)
+  local ox, oy, X, Y = math.huge, math.huge, -math.huge, -math.huge
+  for _, S in ipairs(seeds) do
+    ox, oy = math.min(ox, S.x1), math.min(oy, S.y1)
+    X, Y = math.max(X, S.x2), math.max(Y, S.y2)
+  end
+  return ox, oy, X - ox, Y - oy
+end
+
+local function seed_center_local(S, ox, oy)
+  return (S.x1 + S.x2) / 2 - ox, (S.y1 + S.y2) / 2 - oy
+end
+
+-- Elevator-mode train following a multi-corner route across rooms.
+-- opts: seeds, z (floor), stops (set of seed indices that are
+-- elevator stops; every corner must be a stop -- the C++ machinery
+-- check requires a landing call + riding selector at every named
+-- corner), SEEDS (grid, for platform side choice), speed, car_len,
+-- car_wid.  Returns the fab def.
+function TAK4_MACHINERY.train_route(LEVEL, room, opts)
+  local seeds = assert(opts.seeds)
+  local CL, CW = opts.car_len or 192, opts.car_wid or 96
+  local runs = route_runs(seeds)
+  local ncorner = #runs + 1
+  assert(ncorner >= 2 and ncorner <= 6, "train route: panel holds at most 6 stops")
+
+  local b = TAK4_MACHINERY.builder()
+  local base = "__AUTO___trainroute"
+  local detail = DETAIL
+
+  -- which seed indices are corners (run boundaries)
+  local corner_idx = {}
+  for _, r in ipairs(runs) do corner_idx[r[4]] = true end
+  corner_idx[1] = true
+
+  -- Precompute station platforms (side choice + slab rects in world
+  -- coords) so the route frame can include platform extents: local
+  -- authored coords must start at 0 and match the fitted size.
+  local function sdiff(A, B)
+    return (A.x1 > B.x1 and 1 or A.x1 < B.x1 and -1 or 0),
+           (A.y1 > B.y1 and 1 or A.y1 < B.y1 and -1 or 0)
+  end
+  local route_set = {}
+  for _, S in ipairs(seeds) do route_set[S] = true end
+  local platforms = {}
+  local nseeds = #seeds
+  for si, S in ipairs(seeds) do
+    if opts.stops[si] then
+      local dx, dy
+      if si < nseeds then dx, dy = sdiff(seeds[si + 1], S)
+      else dx, dy = sdiff(S, seeds[si - 1]) end
+      local sides = {{-dy, dx}, {dy, -dx}}
+      local chosen
+      for _, sd in ipairs(sides) do
+        local col = opts.SEEDS and opts.SEEDS[S.sx + sd[1]]
+        local N = type(col) == "table" and col[S.sy + sd[2]]
+        if type(N) == "table" and not route_set[N] and N.area and
+           N.area.mode == "floor" and N.area.room == S.area.room then
+          chosen = sd
+          break
+        end
+      end
+      chosen = chosen or sides[1]
+      local px, py = chosen[1], chosen[2]
+      local x1, y1, x2, y2 = S.x1, S.y1, S.x2, S.y2
+      if px > 0 then x2 = x2 + 64 elseif px < 0 then x1 = x1 - 64 end
+      if py > 0 then y2 = y2 + 64 elseif py < 0 then y1 = y1 - 64 end
+      if dx ~= 0 then x1, x2 = x1 - 16, x2 + 16 else y1, y2 = y1 - 16, y2 + 16 end
+      platforms[si] = {x1 = x1, y1 = y1, x2 = x2, y2 = y2, px = px, py = py}
+    end
+  end
+  local sox, soy, sW, sD = route_frame(seeds)
+  local minx, miny, maxx, maxy = sox, soy, sox + sW, soy + sD
+  -- the car (authored at the first seed, along the first run) is
+  -- longer than a seed: include its rect (plus riding-panel margin)
+  do
+    local S1 = seeds[1]
+    local ccx, ccy = (S1.x1 + S1.x2) / 2, (S1.y1 + S1.y2) / 2
+    local hu, hv = CL / 2, CW / 2 + 8
+    local ex = runs[1][1] ~= 0 and hu or hv
+    local ey = runs[1][1] ~= 0 and hv or hu
+    minx, miny = math.min(minx, ccx - ex), math.min(miny, ccy - ey)
+    maxx, maxy = math.max(maxx, ccx + ex), math.max(maxy, ccy + ey)
+  end
+  for _, P in pairs(platforms) do
+    minx, miny = math.min(minx, P.x1), math.min(miny, P.y1)
+    maxx, maxy = math.max(maxx, P.x2), math.max(maxy, P.y2)
+  end
+  ox, oy, W, D = minx, miny, maxx - minx, maxy - miny
+
+  b:world(function()
+    for _, r in ipairs(runs) do
+      local dx, dy, i1, i2 = r[1], r[2], r[3], r[4]
+      local A, B = seeds[i1], seeds[i2]
+      local x1, y1 = math.min(A.x1, B.x1) - ox, math.min(A.y1, B.y1) - oy
+      local x2, y2 = math.max(A.x2, B.x2) - ox, math.max(A.y2, B.y2) - oy
+      -- track bed (full seed width) with ties and rails
+      b:box(x1, y1, 0, x2, y2, 96, STEEL, CLIP)
+      local horiz = dx ~= 0
+      local along_len = horiz and (x2 - x1) or (y2 - y1)
+      local function tie_box(a0, a1)
+        if horiz then b:box(a0, y1 + 12, 4, a1, y1 + 20 + CW, 7, HAZARD, detail)
+        else b:box(x1 + 12, a0, 4, x1 + 20 + CW, a1, 7, HAZARD, detail) end
+      end
+      for a = 16, along_len - 24, 32 do
+        if horiz then tie_box(x1 + a, x1 + a + 8) else tie_box(y1 + a, y1 + a + 8) end
+      end
+      if horiz then
+        b:box(x1, y1 + 16, 4, x2, y1 + 24, 8, STEEL)
+        b:box(x1, y1 + 16 + CW, 4, x2, y1 + 24 + CW, 8, STEEL)
+      else
+        b:box(x1 + 16, y1, 4, x1 + 24, y2, 8, STEEL)
+        b:box(x1 + 16 + CW, y1, 4, x1 + 24 + CW, y2, 8, STEEL)
+      end
+    end
+    -- end buffers at both route terminals
+    local function buffer(S, dx, dy)
+      local x1, y1 = S.x1 - ox, S.y1 - oy
+      if dx > 0 then b:box(x1, y1 + 8, 0, x1 + 8, y1 + 120, 32, HAZARD)
+      elseif dx < 0 then b:box(x1 + 120, y1 + 8, 0, x1 + 128, y1 + 120, 32, HAZARD)
+      elseif dy > 0 then b:box(x1 + 8, y1, 0, x1 + 120, y1 + 8, 32, HAZARD)
+      else b:box(x1 + 8, y1 + 120, 0, x1 + 120, y1 + 128, 32, HAZARD) end
+    end
+    buffer(seeds[1], seeds[2].x1 - seeds[1].x1 == 0 and 0 or (seeds[2].x1 > seeds[1].x1 and 1 or -1),
+           seeds[2].y1 - seeds[1].y1 == 0 and 0 or (seeds[2].y1 > seeds[1].y1 and 1 or -1))
+    local n = #seeds
+    buffer(seeds[n], seeds[n].x1 - seeds[n - 1].x1 == 0 and 0 or (seeds[n].x1 > seeds[n - 1].x1 and 1 or -1),
+           seeds[n].y1 - seeds[n - 1].y1 == 0 and 0 or (seeds[n].y1 > seeds[n - 1].y1 and 1 or -1))
+
+    -- station platforms + call posts at every stop (precomputed)
+    for si, S in ipairs(seeds) do
+      local P = platforms[si]
+      if P then
+        local cx, cy = seed_center_local(S, ox, oy)
+        local px, py = P.px, P.py
+        b:box(P.x1 - ox, P.y1 - oy, 0, P.x2 - ox, P.y2 - oy, 16, STEEL)
+        -- call post at the platform's far edge (64 deep from the bed
+        -- edge = 120 from the seed centre), centred on the seed;
+        -- button box on its track-facing side
+        local pcx, pcy = cx + px * 120, cy + py * 120
+        local cbox
+        if px > 0 then
+          b:box(pcx - 4, cy - 12, 16, pcx + 4, cy + 12, 64, STEEL)
+          cbox = {pcx - 12, cy - 12, 36, pcx - 4, cy + 12, 60}
+        elseif px < 0 then
+          b:box(pcx - 4, cy - 12, 16, pcx + 4, cy + 12, 64, STEEL)
+          cbox = {pcx + 4, cy - 12, 36, pcx + 12, cy + 12, 60}
+        elseif py > 0 then
+          b:box(cx - 12, pcy - 4, 16, cx + 12, pcy + 4, 64, STEEL)
+          cbox = {cx - 12, pcy - 12, 36, cx + 12, pcy - 4, 60}
+        else
+          b:box(cx - 12, pcy - 4, 16, cx + 12, pcy + 4, 64, STEEL)
+          cbox = {cx - 12, pcy + 4, 36, cx + 12, pcy + 12, 60}
+        end
+        S._tak4_call = {box = cbox, angle = DIR_ANGLE[(-px) .. "," .. (-py)] or 0}
+      end
+    end
+  end)
+
+  -- car, authored along the first segment's direction (u axis),
+  -- centred on the first seed; v is the left perpendicular
+  local S1 = seeds[1]
+  local ux, uy = runs[1][1], runs[1][2]
+  local vx, vy = -uy, ux
+  local c1x, c1y = seed_center_local(S1, ox, oy)
+  local function uvbox(u0, v0, z0, u1, v1, z1, tex, flags)
+    local ax, ay = c1x + ux * u0 + vx * v0, c1y + uy * u0 + vy * v0
+    local bx, by = c1x + ux * u1 + vx * v1, c1y + uy * u1 + vy * v1
+    b:box(math.min(ax, bx), math.min(ay, by), z0,
+          math.max(ax, bx), math.max(ay, by), z1, tex, flags)
+  end
+  b:entity("func_train",
+    { targetname = base, target = base .. "_0",
+      speed = opts.speed or 80, dmg = 10 },
+    function()
+      uvbox(-CL / 2, -CW / 2, 4, CL / 2, CW / 2, 12, STEEL, 0)
+      uvbox(-CL / 2 + 8, -CW / 2, 12, CL / 2 - 8, CW / 2, 16, TREAD, 0)
+      uvbox(-CL / 2, -CW / 2, 16, -CL / 2 + 8, CW / 2, 48, STEEL, 0)
+      uvbox(CL / 2 - 8, -CW / 2, 16, CL / 2, CW / 2, 48, STEEL, 0)
+      for _, pu in ipairs({-CL / 2, CL / 2 - 8}) do
+        for _, pv in ipairs({-CW / 2, CW / 2 - 8}) do
+          uvbox(pu, pv, 16, pu + 8, pv + 8, 64, BEAM, 0)
+        end
+      end
+      if CL >= 160 then
+        uvbox(-CL / 2 + 24, -CW / 2 + 12, 16, -CL / 2 + 72, -CW / 2 + 44, 48, BEAM, 0)
+        uvbox(-CL / 2 + 84, -CW / 2 + 24, 16, -CL / 2 + 124, -CW / 2 + 56, 40, HAZARD, 0)
+      end
+    end)
+
+  -- elevator control + path corners (one per stop, in route order;
+  -- straight through-seeds are not corners)
+  b:entity("trigger_elevator",
+    { origin = string.format("%d %d %d", math.floor(c1x), math.floor(c1y), 80),
+      targetname = base .. "_control", target = base })
+  local corners, stop_list = {}, {}
+  for i, S in ipairs(seeds) do
+    if opts.stops[i] then stop_list[#stop_list + 1] = i end
+  end
+  for ci, si in ipairs(stop_list) do
+    local S = seeds[si]
+    local dx, dy
+    if si == 1 then dx, dy = ux, uy
+    else dx, dy = S.x1 - seeds[si - 1].x1 == 0 and 0 or (S.x1 > seeds[si - 1].x1 and 1 or -1),
+                S.y1 - seeds[si - 1].y1 == 0 and 0 or (S.y1 > seeds[si - 1].y1 and 1 or -1) end
+    local along_x = dx ~= 0
+    local w, d = along_x and CL or CW, along_x and CW or CL
+    local cx, cy = seed_center_local(S, ox, oy)
+    corners[ci] = {cx - w / 2, cy - d / 2, 4, wait = -1}
+  end
+  TAK4_MACHINERY.path(b, base, corners, false)
+
+  -- buttons: riding selectors on the car (u frame, right side),
+  -- landing calls on the station posts
+  for ci, si in ipairs(stop_list) do
+    local i = ci - 1
+    local pb = {c1x + ux * (-CL / 2 + 8 + i * 32) + vx * (-CW / 2 - 8),
+                c1y + uy * (-CL / 2 + 8 + i * 32) + vy * (-CW / 2 - 8), 42}
+    local box = {
+      math.min(pb[1], pb[1] + ux * 24 + vx * 8), math.min(pb[2], pb[2] + uy * 24 + vy * 8), 42,
+      math.max(pb[1], pb[1] + ux * 24 + vx * 8), math.max(pb[2], pb[2] + uy * 24 + vy * 8), 66}
+    TAK4_MACHINERY.button(b,
+      { target = base .. "_control", stop = base .. "_" .. i,
+        angle = 270, box = box, tex = "lbutt5_3", movewith = base, pips = ci })
+    local call = seeds[si]._tak4_call
+    seeds[si]._tak4_call = nil
+    if call then
+      TAK4_MACHINERY.button(b,
+        { target = base .. "_control", stop = base .. "_" .. i,
+          angle = call.angle, box = call.box, tex = HAZARD })
+    end
+  end
+
+  local T = Trans.box_transform(ox, oy, ox + W, oy + D, opts.z, 2)
+  return TAK4_MACHINERY.fabricate(LEVEL, room, "TAK4_Machinery_TrainRoute", b:text(), T)
+end
+
+-- Multi-corner conveyor route: one func_conveyor entity per
+-- straight run (contents bits carry riders along each run's
+-- direction), corner plates at bends.
+function TAK4_MACHINERY.conveyor_route(LEVEL, room, opts)
+  local seeds = assert(opts.seeds)
+  local Wd = opts.width or 64
+  local top = opts.top or 32
+  local ox, oy, W, D = route_frame(seeds)
+  local runs = route_runs(seeds)
+  local CUR = {["1,0"] = 262144, ["0,1"] = 524288, ["-1,0"] = 1048576, ["0,-1"] = 2097152}
+  local bit_of = function(dx, dy) return CUR[dx .. "," .. dy] or 262144 end
+
+  local b = TAK4_MACHINERY.builder()
+  b:world(function()
+    for _, r in ipairs(runs) do
+      local dx, dy, i1, i2 = r[1], r[2], r[3], r[4]
+      local A, B = seeds[i1], seeds[i2]
+      local x1, y1 = math.min(A.x1, B.x1) - ox, math.min(A.y1, B.y1) - oy
+      local x2, y2 = math.max(A.x2, B.x2) - ox, math.max(A.y2, B.y2) - oy
+      local horiz = dx ~= 0
+      local function rbox(a0, p0, a1, p1, z0, z1, tex, flags)
+        if horiz then b:box(a0, p0, z0, a1, p1, z1, tex, flags)
+        else b:box(p0, a0, z0, p1, a1, z1, tex, flags) end
+      end
+      local lo_a = horiz and x1 or y1
+      local hi_a = horiz and x2 or y2
+      local lo_p = horiz and y1 or x1
+      local hi_p = horiz and y2 or x2
+      for a = lo_a + 16, hi_a - 16, 128 do
+        rbox(a, lo_p + Wd / 2 - 2, a + 16, lo_p + Wd / 2 + 10, 0, top - 8, BEAM)
+      end
+      rbox(lo_a, lo_p, hi_a, lo_p + 6, top - 16, top + 4, STEEL)
+      rbox(lo_a, hi_p - 6, hi_a, hi_p, top - 16, top + 4, STEEL)
+      rbox(lo_a, lo_p, lo_a + 8, hi_p, top - 24, top - 8, HAZARD)
+      rbox(hi_a - 8, lo_p, hi_a, hi_p, top - 24, top - 8, HAZARD)
+    end
+    -- corner plates at bends
+    for _, r in ipairs(runs) do
+      local S = seeds[r[3]]
+      if r[3] > 1 then
+        b:box(S.x1 - ox, S.y1 - oy, top - 8, S.x2 - ox, S.y2 - oy, top, HAZARD, DETAIL)
+      end
+    end
+  end)
+  for _, r in ipairs(runs) do
+    local dx, dy, i1, i2 = r[1], r[2], r[3], r[4]
+    local A, B = seeds[i1], seeds[i2]
+    local x1, y1 = math.min(A.x1, B.x1) - ox, math.min(A.y1, B.y1) - oy
+    local x2, y2 = math.max(A.x2, B.x2) - ox, math.max(A.y2, B.y2) - oy
+    local horiz = dx ~= 0
+    local lo_a = horiz and x1 or y1
+    local hi_a = horiz and x2 or y2
+    local lo_p = horiz and y1 or x1
+    b:entity("func_conveyor", { speed = opts.speed or 100, spawnflags = 1 },
+      function()
+        if horiz then b:box(lo_a, lo_p + 6, top - 8, hi_a, lo_p + 6 + Wd, top, "belt1_2", 1 + bit_of(dx, dy))
+        else b:box(lo_p + 6, lo_a, top - 8, lo_p + 6 + Wd, hi_a, top, "belt1_2", 1 + bit_of(dx, dy)) end
+      end)
+  end
+
+  local T = Trans.box_transform(ox, oy, ox + W, oy + D, opts.z, 2)
+  return TAK4_MACHINERY.fabricate(LEVEL, room, "TAK4_Machinery_ConveyorRoute", b:text(), T)
+end
+
+----------------------------------------------------------------
 -- Hinged rotating door.  Local frame matches the legacy door fab:
 -- opening along X (w wide, h tall), frame depth 64, hinge origin
 -- brush at the panel's left edge.  Axis flag 64 rotates about world

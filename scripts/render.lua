@@ -107,6 +107,12 @@ function Render_edge(LEVEL, E, SEEDS, walls)
     return
   end
 
+  -- machinery route crossings stay fully open (no door frame or
+  -- wall segment; trains/conveyors pass through here)
+  if E.S and E.S.tak4_route_open and E.dir and E.S.tak4_route_open[E.dir] then
+    return
+  end
+
 
   local A   = assert(E.area)
   local dir = assert(E.dir)
@@ -920,6 +926,11 @@ function Render_junction(LEVEL, A, S, dir, SEEDS, walls)
 
   -- proper EDGE objects are handled elsewhere (so don't clobber them here)
   if S.edge[dir] and S.edge[dir].kind ~= "ignore" then
+    return
+  end
+
+  -- machinery route crossings stay fully open (128 wide, no wall)
+  if S.tak4_route_open and S.tak4_route_open[dir] then
     return
   end
 

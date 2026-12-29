@@ -327,11 +327,13 @@ struct BuildChecks
         {
             std::set<std::string> elevator_trains;
             std::map<std::string, std::string> elevator_control;
+            std::map<std::string, int> elevator_control_count;
             for (const auto &e : entities)
                 if (e.get("classname") == "trigger_elevator")
                 {
                     elevator_trains.insert(e.get("target"));
                     elevator_control[e.get("target")] = e.get("targetname");
+                    elevator_control_count[e.get("target")]++;
                 }
             // Movewith buttons must be touch buttons: a health value
             // would make them shootable, a targetname disables touch.
@@ -344,7 +346,6 @@ struct BuildChecks
                 if (!e.get("targetname").empty())
                     Error(prefix + "movewith button would not be touchable for " + e.get("pathtarget"));
             }
-            int controllers = 0;
             for (const auto &e : entities)
             {
                 if (e.get("classname") != "func_train")
@@ -373,7 +374,11 @@ struct BuildChecks
                 }
                 if (chain_ok && elevator_trains.count(train))
                 {
-                    ++controllers;
+                    // each elevator train (freight lift, route trains)
+                    // must have exactly one controller
+                    if (elevator_control_count[train] != 1)
+                        Error(prefix + "elevator train " + train + " controller count " +
+                              std::to_string(elevator_control_count[train]));
                     const std::string &control = elevator_control[train];
                     const int errors_before = errors;
                     if (e.get("target") != train + "_0")
@@ -421,7 +426,6 @@ struct BuildChecks
                     Error(prefix + "train " + train + " path has fewer than 2 corners");
                 }
             }
-            if (controllers > 1) Error(prefix + "multiple elevator controllers");
             // Rotating doors: origin inside the door brushes, a
             // positive distance, and unambiguous axis flags.
             for (const auto &e : entities)

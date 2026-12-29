@@ -537,11 +537,284 @@ local function reserve_run(LEVEL, A, run, top, name)
   end
 end
 
+-- Cross-room machinery routes, planned pre-render (called from
+-- Room_build_all after TAK4_FACILITY.connect).  A route is an
+-- ordered list of adjacent clear floor seeds, possibly bending,
+-- possibly crossing several rooms at one floor level.  Route seeds
+-- are reserved with machinery z-spans, and junctions along the
+-- route are forced open (full 128 width, no door frames) at render
+-- time via S.tak4_route_open marks.  Boundary crossings are only
+-- allowed between rooms already connected by an unlocked route, so
+-- a train corridor can never bypass a quest lock.
+--
+-- Minimum dimensions: trains need a 1-seed-wide corridor with 128
+-- clear height along the whole route (bed cap 96 + margin); bends
+-- open the corner seed on all sides for the car sweep.  Conveyors
+-- need 64 clear height.  Stations (train stops) additionally use
+-- the seed beside the track for the platform.
+
+local ROUTE_DIRS = {{1, 0, 4}, {-1, 0, 6}, {0, 1, 2}, {0, -1, 8}}
+
+local function route_seed_ok(S, min_clear)
+  if not S or S.is_dead or S.diagonal or S.top then return false end
+  local A = S.area
+  if not A or A.mode ~= "floor" or A.is_outdoor or A.is_cave or
+     not A.floor_h or not A.ceil_h then return false end
+  if A.ceil_h - A.floor_h < min_clear then return false end
+  local R = A.room
+  if not R or R.is_secret or R.is_outdoor or R.is_cave then return false end
+  local C = S.chunk
+  if C and (C.kind ~= "floor" or C.is_bossy) then return false end
+  if S:z_span_count() > 0 then return false end
+  return true
+end
+
+-- Decorative chunk content on a route seed gets buried by the track
+-- bed; allow it (the planner penalises such seeds) but never bossy
+-- or non-floor chunks.
+local function route_seed_penalty(S)
+  local C = S.chunk
+  local p = (C and C.content and C.content ~= "NOTHING") and 40 or 0
+  -- must_walk seeds are the well-connected interior/doorway seeds a
+  -- route needs; allow them, with a small preference for others
+  if S.must_walk then p = p + 5 end
+  return p
+end
+
+local function unlocked_components(LEVEL)
+  local comp, id = {}, 0
+  for _, R in ipairs(LEVEL.rooms) do
+    if not comp[R] then
+      id = id + 1
+      local queue = {R}
+      comp[R] = id
+      for _, X in ipairs(queue) do
+        for _, C in ipairs(X.conns or {}) do
+          local N = C:other_room(X)
+          if N and not comp[N] and not C.lock and not C.is_secret and
+             C.kind ~= "teleporter" and N.quest == X.quest then
+            comp[N] = id
+            table.insert(queue, N)
+          end
+        end
+      end
+    end
+  end
+  return comp
+end
+
+local function plan_one_route(LEVEL, SEEDS, comp, opts)
+  local function seed_at(sx, sy)
+    local c = SEEDS[sx]
+    local N = type(c) == "table" and c[sy]
+    return type(N) == "table" and N or nil
+  end
+  local function role_of(S)
+    local R = S.area and S.area.room
+    return R and R.tak4_plan and R.tak4_plan.name
+  end
+  -- Dijkstra over (seed, incoming dir) states, run per source seed:
+  -- a multi-source run would make every path short by construction,
+  -- but we want genuinely long routes between terminal rooms.
+  -- State record: {S, dir, cost, steps, bends, roomchg, prev}
+  local sources = {}
+  for sx, col in pairs(SEEDS) do
+    if type(col) == "table" then
+      for sy, S in pairs(col) do
+        if S.sx == sx and S.sy == sy and not opts.reserved[S] and
+           opts.roles[role_of(S) or ""] and route_seed_ok(S, opts.min_clear) then
+          sources[#sources + 1] = S
+        end
+      end
+    end
+  end
+  local best, best_score
+  for _, SRC in ipairs(sources) do
+    local states, open = {}, {}
+    local function add_state(rec)
+      local key = rec.S.sx .. "," .. rec.S.sy .. "," .. rec.dir
+      local old = states[key]
+      if not old or rec.cost < old.cost then
+        rec.key = key
+        states[key] = rec
+        open[#open + 1] = rec
+      end
+    end
+    add_state({S = SRC, dir = 0, cost = 0, steps = 1, bends = 0, roomchg = 0})
+    while #open > 0 do
+      local bi = 1
+      for i = 2, #open do if open[i].cost < open[bi].cost then bi = i end end
+      local cur = table.remove(open, bi)
+      if states[cur.key] ~= cur then goto cont end
+      local S = cur.S
+      -- candidate terminal: different room, terminal role, long enough
+      if cur.steps >= opts.min_seeds and cur.roomchg >= 1 and
+         opts.roles[role_of(S) or ""] then
+        local score = cur.steps * 10 - cur.bends * 20 + cur.roomchg * 10
+        if not best_score or score > best_score then
+          best, best_score = cur, score
+        end
+      end
+      for _, d in ipairs(ROUTE_DIRS) do
+        local N = seed_at(S.sx + d[1], S.sy + d[2])
+        if N and not opts.reserved[N] and route_seed_ok(N, opts.min_clear) and
+           N.area.floor_h == S.area.floor_h then
+          local same_room = N.area.room == S.area.room
+          if same_room or comp[N.area.room] == comp[SRC.area.room] then
+            local bends = cur.bends + ((cur.dir ~= 0 and cur.dir ~= d[3]) and 1 or 0)
+            if bends <= opts.max_bends then
+              add_state({S = N, dir = d[3],
+                         cost = cur.cost + 10 + (cur.dir ~= 0 and cur.dir ~= d[3] and 25 or 0) +
+                                (same_room and 0 or 15) + route_seed_penalty(N),
+                         steps = cur.steps + 1, bends = bends,
+                         roomchg = cur.roomchg + (same_room and 0 or 1),
+                         prev = cur})
+            end
+          end
+        end
+      end
+      ::cont::
+    end
+  end
+  if not best then return nil end
+  local seeds, st = {}, best
+  while st do
+    table.insert(seeds, 1, st.S)
+    st = st.prev
+  end
+  return {seeds = seeds, z = seeds[1].area.floor_h}
+end
+
+local function route_corners(route)
+  local idx = {1, #route.seeds}
+  for i = 2, #route.seeds - 1 do
+    local a, b, c = route.seeds[i - 1], route.seeds[i], route.seeds[i + 1]
+    local d1x, d1y = b.sx - a.sx, b.sy - a.sy
+    local d2x, d2y = c.sx - b.sx, c.sy - b.sy
+    if d1x ~= d2x or d1y ~= d2y then table.insert(idx, i) end
+  end
+  table.sort(idx)
+  return idx
+end
+
+local function reserve_route(route, top, name)
+  for _, S in ipairs(route.seeds) do
+    S:add_z_span({z1 = route.z, z2 = route.z + top, owner = S.area,
+                  kind = "machinery", name = name})
+    table.insert(S.area.room.solid_ents,
+      {x = (S.x1 + S.x2) / 2, y = (S.y1 + S.y2) / 2, r = 64,
+       z = route.z, h = top})
+    S.tak4_route_open = S.tak4_route_open or {}
+  end
+  local function open_between(A, B)
+    for _, d in ipairs(ROUTE_DIRS) do
+      if A.sx + d[1] == B.sx and A.sy + d[2] == B.sy then
+        A.tak4_route_open[d[3]] = true
+        B.tak4_route_open[10 - d[3]] = true
+      end
+    end
+  end
+  for i = 1, #route.seeds - 1 do open_between(route.seeds[i], route.seeds[i + 1]) end
+  -- bends: open the corner seed on all sides for the car sweep,
+  -- plus the perpendicular sides of the seeds just before/after
+  -- the bend (the 192-long car sweeps ~43 past the bed sides while
+  -- rotating through 45 degrees)
+  for _, i in ipairs(route_corners(route)) do
+    if i > 1 and i < #route.seeds then
+      for _, d in ipairs({2, 4, 6, 8}) do route.seeds[i].tak4_route_open[d] = true end
+      for _, j in ipairs({i - 1, i + 1}) do
+        local S = route.seeds[j]
+        local horiz = route.seeds[j].sy == route.seeds[j - 1].sy or
+                      (route.seeds[j + 1] and route.seeds[j].sy == route.seeds[j + 1].sy)
+        if horiz then
+          S.tak4_route_open[2] = true
+          S.tak4_route_open[8] = true
+        else
+          S.tak4_route_open[4] = true
+          S.tak4_route_open[6] = true
+        end
+      end
+    end
+  end
+end
+
+function TAK4_FACILITY.plan_routes(LEVEL, SEEDS)
+  if GAME.format ~= "4TAK" then return end
+  LEVEL.tak4_routes = {}
+  local comp = unlocked_components(LEVEL)
+  local reserved = {}
+  local train = plan_one_route(LEVEL, SEEDS, comp,
+    {roles = {freight = true, transit = true, storage = true,
+              processing = true, yard = true},
+     min_clear = 128, min_seeds = 6, max_bends = 4, reserved = reserved})
+  if train then
+    -- stops: every corner (ends + bends), plus points of interest
+    -- (seeds in very large rooms) up to the 6-button panel limit
+    local stops = {}
+    for _, i in ipairs(route_corners(train)) do stops[i] = true end
+    local pois = {}
+    for i, S in ipairs(train.seeds) do
+      if not stops[i] and S.area.room.svolume >= 20 then
+        pois[#pois + 1] = {i = i, pri = S.area.room.svolume}
+      end
+    end
+    table.sort(pois, function(a, b) return a.pri > b.pri end)
+    local nstops = 0
+    for _ in pairs(stops) do nstops = nstops + 1 end
+    for _, p in ipairs(pois) do
+      if nstops >= 6 then break end
+      stops[p.i] = true
+      nstops = nstops + 1
+    end
+    train.stops = stops
+    reserve_route(train, 128, "train_route")
+    for _, S in ipairs(train.seeds) do reserved[S] = true end
+    LEVEL.tak4_routes.train = train
+    gui.printf("4TAK train route: %d seeds, %d stops, rooms %s..%s\n",
+      #train.seeds, nstops, train.seeds[1].area.room.name,
+      train.seeds[#train.seeds].area.room.name)
+  end
+  local conv = plan_one_route(LEVEL, SEEDS, comp,
+    {roles = {processing = true, power = true, freight = true,
+              storage = true, transit = true},
+     min_clear = 64, min_seeds = 5, max_bends = 8, reserved = reserved})
+  if conv then
+    reserve_route(conv, 64, "conveyor_route")
+    LEVEL.tak4_routes.conveyor = conv
+    gui.printf("4TAK conveyor route: %d seeds, rooms %s..%s\n",
+      #conv.seeds, conv.seeds[1].area.room.name,
+      conv.seeds[#conv.seeds].area.room.name)
+  end
+  if not LEVEL.tak4_routes.train and not LEVEL.tak4_routes.conveyor then
+    gui.printf("4TAK routes: none qualified (train=%s conveyor=%s)\n",
+      train and "ok" or "none", conv and "ok" or "none")
+  end
+end
+
 -- One cycle train and one conveyor along wall runs in suitable
 -- rooms, plus one wall lever in a lever-weighted room.
 local function install_machinery(LEVEL, SEEDS)
   local train_done, conv_done, lever_done =
     LEVEL.tak4_train_done, LEVEL.tak4_conv_done, LEVEL.tak4_lever_done
+  -- cross-room routes planned pre-render take precedence; the
+  -- single-room wall-run assemblies below are the fallback
+  local routes = LEVEL.tak4_routes
+  if routes and routes.train and not train_done then
+    TAK4_MACHINERY.train_route(LEVEL, routes.train.seeds[1].area.room,
+      {seeds = routes.train.seeds, z = routes.train.z,
+       stops = routes.train.stops, SEEDS = SEEDS, speed = 80})
+    train_done = true
+    LEVEL.tak4_train_done = true
+    gui.printf("4TAK train route installed: %d seeds\n", #routes.train.seeds)
+  end
+  if routes and routes.conveyor and not conv_done then
+    TAK4_MACHINERY.conveyor_route(LEVEL, routes.conveyor.seeds[1].area.room,
+      {seeds = routes.conveyor.seeds, z = routes.conveyor.z,
+       width = 64, top = 32, speed = 100})
+    conv_done = true
+    LEVEL.tak4_conv_done = true
+    gui.printf("4TAK conveyor route installed: %d seeds\n", #routes.conveyor.seeds)
+  end
   for _, R in ipairs(LEVEL.rooms) do
     local p = R.tak4_plan
     if not p then goto next_room end
