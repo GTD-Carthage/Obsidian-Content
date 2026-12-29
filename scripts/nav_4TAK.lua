@@ -766,6 +766,7 @@ function NavTAK4_build(LEVEL)
   -- to an island cluster must be re-bridged to the main graph.
   local nav_diag = { frag = 0, topfail = 0, botfail = 0 }
   local warn_rooms = {}
+  local bridge_diag_done = {}
 
   local function bridge_room_fragments()
   for _, R in pairs(LEVEL.rooms) do
@@ -784,6 +785,22 @@ function NavTAK4_build(LEVEL)
         local ncomp = 0
         for _ in pairs(sizes) do ncomp = ncomp + 1 end
         if ncomp <= 1 then break end
+
+        -- Futility short-circuit: each iteration links at most one
+        -- pair, so a room needing more merges than the remaining
+        -- guard iterations can never finish here (massively
+        -- fragmented terrain rooms).  Densify/access pads handle
+        -- those downstream; don't burn rebuilds proving it.
+        if (ncomp - 1) > (16 - guard + 1) then
+          nav_diag.frag = nav_diag.frag + 1
+          warn_rooms[R] = true
+          if not bridge_diag_done[R] then
+            bridge_diag_done[R] = true
+            gui.printf("NAVBRIDGE room=%s comps=%d bridging skipped (needs %d links, budget %d)\n",
+              tostring(R.id), ncomp, ncomp - 1, 16 - guard + 1)
+          end
+          break
+        end
 
         -- try the closest few cross-component pairs (the single
         -- closest may face a rock spur while a neighbour pair is open).
@@ -854,10 +871,13 @@ function NavTAK4_build(LEVEL)
                 why = string.format("floor@%.0f,%.0f,%.0f", x, y, z) ; break
               end
             end
-            gui.printf("NAVBRIDGE room=%s comps=%d bestpair=(%.0f,%.0f,%.0f ring=%s mezz=%s)-(%.0f,%.0f,%.0f ring=%s mezz=%s) dz=%.0f %s (tried %d pairs)\n",
-              tostring(R.id), ncomp, A.x, A.y, A.z, tostring(A.ring), tostring(A.mezz ~= nil),
-              B.x, B.y, B.z, tostring(B.ring), tostring(B.mezz ~= nil),
-              math.abs(A.z - B.z), why, math.min(64, #pairs_list))
+            if not bridge_diag_done[R] then
+              bridge_diag_done[R] = true
+              gui.printf("NAVBRIDGE room=%s comps=%d bestpair=(%.0f,%.0f,%.0f ring=%s mezz=%s)-(%.0f,%.0f,%.0f ring=%s mezz=%s) dz=%.0f %s (tried %d pairs)\n",
+                tostring(R.id), ncomp, A.x, A.y, A.z, tostring(A.ring), tostring(A.mezz ~= nil),
+                B.x, B.y, B.z, tostring(B.ring), tostring(B.mezz ~= nil),
+                math.abs(A.z - B.z), why, math.min(64, #pairs_list))
+            end
           end
           break
         end
@@ -875,8 +895,11 @@ function NavTAK4_build(LEVEL)
         if n2 > 1 then
           nav_diag.frag = nav_diag.frag + 1
           warn_rooms[R] = true
-          gui.printf("NAVBRIDGE room=%s comps=%d guard exhausted after %d linkage iterations\n",
-            tostring(R.id), n2, guard)
+          if not bridge_diag_done[R] then
+            bridge_diag_done[R] = true
+            gui.printf("NAVBRIDGE room=%s comps=%d guard exhausted after %d linkage iterations\n",
+              tostring(R.id), n2, guard)
+          end
         end
       end
     end
