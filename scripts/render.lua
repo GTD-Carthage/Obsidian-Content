@@ -1000,6 +1000,36 @@ function Render_junction(LEVEL, A, S, dir, SEEDS, walls)
     end
   end
 
+  -- 4TAK gable seal over plain openings: beside a sky region, the
+  -- closed side's ceiling is below the region plane, so the band
+  -- between them must be filled or the yard connects over the
+  -- neighbouring roof to the outside void.
+  if GAME.format == "4TAK" and N and N.area and N.area ~= A
+  and N.area._tak4_sky_region and A.ceil_h
+  and A.ceil_h < N.area._tak4_sky_region.plane then
+    local x1, y1, x2, y2 = S:line_coords(dir)
+    LEVEL._tak4_gable_done = LEVEL._tak4_gable_done or {}
+    local gkey = table.concat({ math.min(x1,x2), math.min(y1,y2),
+                                math.max(x1,x2), math.max(y1,y2) }, ":")
+    if not LEVEL._tak4_gable_done[gkey] then
+      LEVEL._tak4_gable_done[gkey] = true
+      local bx1, by1, bx2, by2 = x1, y1, x2, y2
+      if dir == 2 or dir == 8 then
+        by1, by2 = y1 - 8, y1 + 8
+        bx1, bx2 = math.min(bx1, bx2) - 64, math.max(bx1, bx2) + 64
+      elseif dir == 4 or dir == 6 then
+        bx1, bx2 = x1 - 8, x1 + 8
+        by1, by2 = math.min(by1, by2) - 64, math.max(by1, by2) + 64
+      end
+      if bx1 > bx2 then bx1, bx2 = bx2, bx1 end
+      if by1 > by2 then by1, by2 = by2, by1 end
+      local mat = A.wall_mat or A.floor_mat or N.area.floor_mat or "e1u1/floor3_1"
+      local brush = brushlib.quad(bx1, by1, bx2, by2, A.ceil_h, N.area._tak4_sky_region.plane)
+      brushlib.set_mat(LEVEL, brush, mat, mat)
+      Trans.brush(brush)
+    end
+  end
+
   -- proper EDGE objects are handled elsewhere (so don't clobber them here)
   if S.edge[dir] and S.edge[dir].kind ~= "ignore" then
     return
@@ -1035,6 +1065,36 @@ function Render_junction(LEVEL, A, S, dir, SEEDS, walls)
   E.dir  = dir
   E.long = 1
   E.deep = 16
+
+  -- 4TAK floor-seam seal: plain openings (no wall backing, no fab
+  -- floor slab) leave the inset gap between neighbouring floor
+  -- slabs open to the under-floor void.  Fill the strip at the
+  -- lower floor level (shared dedupe with the threshold seal).
+  if GAME.format == "4TAK" and (E.kind == "nothing" or E.kind == "ignore")
+  and N and N.area and N.area.floor_h and A.floor_h then
+    local x1, y1, x2, y2 = S:line_coords(dir)
+    LEVEL._tak4_filler_done = LEVEL._tak4_filler_done or {}
+    local fkey = table.concat({ math.min(x1,x2), math.min(y1,y2),
+                                math.max(x1,x2), math.max(y1,y2) }, ":")
+    if not LEVEL._tak4_filler_done[fkey] then
+      LEVEL._tak4_filler_done[fkey] = true
+      local ztop = math.min(A.floor_h, N.area.floor_h)
+      local bx1, by1, bx2, by2 = x1, y1, x2, y2
+      if dir == 2 or dir == 8 then
+        by1, by2 = y1 - 8, y1 + 8
+        bx1, bx2 = math.min(bx1, bx2) - 64, math.max(bx1, bx2) + 64
+      elseif dir == 4 or dir == 6 then
+        bx1, bx2 = x1 - 8, x1 + 8
+        by1, by2 = math.min(by1, by2) - 64, math.max(by1, by2) + 64
+      end
+      if bx1 > bx2 then bx1, bx2 = bx2, bx1 end
+      if by1 > by2 then by1, by2 = by2, by1 end
+      local mat = A.floor_mat or N.area.floor_mat or "e1u1/floor3_1"
+      local brush = brushlib.quad(bx1, by1, bx2, by2, ztop - 16, ztop)
+      brushlib.set_mat(LEVEL, brush, mat, mat)
+      Trans.brush(brush)
+    end
+  end
 
   Render_edge(LEVEL, E, SEEDS, walls)
 end
