@@ -572,6 +572,7 @@ void MergeBoxes(std::vector<WorldBox> &boxes, std::vector<bool> &removed)
 size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
 {
     std::map<BoxKey, size_t> styles;
+    std::vector<BoxKey> style_keys;
     std::vector<WorldBox> boxes;
     std::vector<bool> removed(brushes.size());
     std::vector<PolyVertex> p;
@@ -592,6 +593,7 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
         key[4] = OutputFace(B, B->b.face, B->b.uv_mat, DEFAULT_CEIL);
         key[5] = OutputFace(B, B->t.face, B->t.uv_mat, DEFAULT_FLOOR);
         const auto style = styles.emplace(key, styles.size()).first->second;
+        if (style == style_keys.size()) style_keys.push_back(key);
         boxes.push_back({i, style, {p[0].x,p[0].y,lo}, {p[2].x,p[2].y,hi}});
     }
 
@@ -600,11 +602,60 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
     for (const auto &box : boxes)
         if (box.changed) replacements[box.index] = &box;
 
-    // Preserve output order and leave the CSG objects used for navigation,
-    // entity placement and collision untouched.
+    // Emit world brushes in canonical (bbox, texture) order so the
+    // written map is byte-stable for a given layout regardless of
+    // Lua hash iteration order upstream.  The CSG objects used for
+    // navigation, entity placement and collision are untouched.
+    std::vector<size_t> order;
+    order.reserve(brushes.size());
     for (size_t i = 0; i < brushes.size(); ++i)
+        if (!removed[i]) order.push_back(i);
+    auto sort_rect = [&](size_t i, double r[6]) {
+        const auto *box = replacements[i];
+        if (box)
+        {
+            for (int k = 0; k < 3; ++k) { r[k] = box->lo[k]; r[k + 3] = box->hi[k]; }
+        }
+        else
+        {
+            const auto *B = brushes[i];
+            r[0] = B->min_x; r[1] = B->min_y; r[2] = B->b.z;
+            r[3] = B->max_x; r[4] = B->max_y; r[5] = B->t.z;
+        }
+    };
+    auto sort_key = [&](size_t i) {
+        const auto *box = replacements[i];
+        if (box && box->style < style_keys.size())
+        {
+            std::string s;
+            for (const auto &fk : style_keys[box->style])
+            {
+                s += std::get<0>(fk);
+                s += "|" + std::to_string(std::get<1>(fk));
+                s += "|" + std::to_string(std::get<2>(fk));
+                s += "|" + std::to_string(std::get<3>(fk));
+                s += std::get<4>(fk) ? "|1" : "|0";
+                for (float v : std::get<5>(fk)) s += "|" + std::to_string(v);
+                s += '\n';
+            }
+            return s;
+        }
+        const auto *B = brushes[i];
+        return B->verts.empty() ? std::string()
+                                : FaceTexture(B->verts[0]->face, DEFAULT_WALL);
+    };
+    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        double ra[6], rb[6];
+        sort_rect(a, ra);
+        sort_rect(b, rb);
+        for (int k = 0; k < 6; ++k)
+        {
+            if (ra[k] != rb[k]) return ra[k] < rb[k];
+        }
+        return sort_key(a) < sort_key(b);
+    });
+    for (size_t i : order)
     {
-        if (removed[i]) continue;
         const auto *B = brushes[i];
         const auto *box = replacements[i];
         if (!box)
