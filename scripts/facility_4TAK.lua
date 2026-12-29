@@ -78,7 +78,7 @@ end
 layout("receiving",   0.90, 0,160,0.7,nil,0.5,0)
 layout("security",    0.80, 0,144,0.8,  1,0.2,0)
 layout("dispatch",    0.95, 0,160,1.0,  1,0.5,0)
-layout("freight",     1.25, 1,256,1.8,nil,6.0,2)
+layout("freight",     1.50, 1,640,1.8,nil,6.0,2)
 layout("transit",     1.10, 1,224,1.6,nil,4.0,2)
 layout("storage",     1.15, 0,192,0.8,nil,2.0,1)
 layout("processing",  1.25, 1,256,1.6, -1,1.5,2)
