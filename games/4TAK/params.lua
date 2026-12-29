@@ -24,8 +24,20 @@ TAK4.PARAMETERS =
   -- q2tools -qbsp supports +/- 32768
   map_limit = 32768,
 
-  -- 4TAK players collide; keep passages at least two players wide
-  min_passage_width = 64,
+  -- 4TAK players collide; passages must admit co-op players passing
+  -- each other and large monsters: 192 wide x 128 high everywhere
+  -- passable (doors, corridors, obstructions).  Shallow secret
+  -- alcoves (closet chunks: reach in, do not enter) are exempt.
+  -- A 192-wide opening needs a 2-seed (256u) wall run / corridor.
+  min_passage_width = 192,
+  min_clear_height  = 128,
+
+  -- typical floor-to-floor pitch: 144 clear + 48 slab.  The slab may
+  -- be carved upward (coffers/recesses) by up to 32, leaving >= 16.
+  floor_pitch       = 192,
+  slab_thickness    = 48,
+  slab_recess_max   = 32,
+  slab_min_thickness = 16,
 
   max_name_length = 32,
   max_screen_lines = 16,

@@ -89,4 +89,6 @@ PREFABS.TAK4_Joiner_Door_AllKeys =
   file = "joiner/4TAK_triple_door.map",
   prob = 500,
   key = "k_ALL",
+  seed_w = 2,
+  seed_h = 3,
 }

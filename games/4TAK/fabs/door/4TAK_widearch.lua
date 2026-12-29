@@ -11,7 +11,7 @@ PREFABS.TAK4_Arch_Widearch =
   where  = "edge",
   kind   = "arch",
   
-  seed_w = 1,
+  seed_w = 2,
   
   deep = 16,
   over = 16,
@@ -19,5 +19,5 @@ PREFABS.TAK4_Arch_Widearch =
   x_fit  = "stretch",
   
   bound_z1 = 0,
-  bound_z2 = 128,
+  bound_z2 = 144,
 }

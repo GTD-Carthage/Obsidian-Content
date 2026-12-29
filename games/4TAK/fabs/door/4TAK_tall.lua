@@ -13,14 +13,14 @@ PREFABS.TAK4_Door_Tall =
   
   door_action = "S1_OpenDoor",
   
-  seed_w = 1,
+  seed_w = 2,
   
   deep = 16,
   over = 16,
   x_fit  = "stretch",
   
   bound_z1 = 0,
-  bound_z2 = 144,
+  bound_z2 = 160,
 }
 
 PREFABS.TAK4_Door_Tall_keyed =

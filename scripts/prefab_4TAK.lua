@@ -825,7 +825,7 @@ function Fab_is_passable_kind(kind)
   return PASSABLE_KINDS[kind] or false
 end
 
-function Fab_check_clearance(fab, min_width)
+function Fab_check_clearance(fab, min_width, min_height)
   min_width = min_width or 64
 
   if not fab.brushes or #fab.brushes == 0 then
@@ -840,6 +840,7 @@ function Fab_check_clearance(fab, min_width)
   local MOVER_PREFIXES =
   {
     "func_door", "func_plat", "func_train", "func_button", "func_areaportal",
+    "trigger_",  -- volumes the player passes through, not obstacles
   }
 
   for _, E in pairs(fab.entities or {}) do
@@ -882,11 +883,135 @@ function Fab_check_clearance(fab, min_width)
   local nx = math.max(1, math.floor((x2 - x1) / res))
   local ny = math.max(1, math.floor((y2 - y1) / res))
 
-  local best = 0
+  local best = nil
 
   local is_edge = (fab.where == "edge")
 
-  for _, dz in ipairs({ 8, 24, 40, 56 }) do
+  if not is_edge then
+    -- Passage pieces (halls, stairs, joins, bridges): a column
+    -- qualifies when it has at least min_clear_height of free
+    -- space above some surface (a tread, a deck, the floor), or
+    -- is open-topped (no ceiling in the fab -- the room's height
+    -- then governs).  The width is the widest span of qualifying
+    -- free columns at any level, in either axis.  This measures
+    -- headroom from the local walking surface, so solid stair
+    -- blocks do not falsely fail the way absolute-level slicing
+    -- would.
+    local min_h = min_height or 128
+    local r3 = 16
+    local gx = math.max(1, math.floor((x2 - x1) / r3))
+    local gy = math.max(1, math.floor((y2 - y1) / r3))
+    local gz = math.max(1, math.floor((z2 - z1) / r3))
+
+    local solid3 = {}
+    for i = 1, gx do solid3[i] = {} end
+
+    for _, B in ipairs(fab.brushes) do
+      if B[1].m ~= "spot" and B[1].m ~= "light"
+      and not mover_links[B[1].link_entity] and not B[1].detail then
+        local b, t = nil, nil
+        local poly = {}
+        local bx1, by1, bx2, by2 = 1e9, 1e9, -1e9, -1e9
+        for _, C in ipairs(B) do
+          if C.x then
+            table.insert(poly, C)
+            bx1 = math.min(bx1, C.x) ; bx2 = math.max(bx2, C.x)
+            by1 = math.min(by1, C.y) ; by2 = math.max(by2, C.y)
+          end
+          if C.b then b = C.b end
+          if C.t then t = C.t end
+        end
+        if b and t and #poly >= 3 then
+          local i1 = math.max(1, math.floor((bx1 - x1) / r3) + 1)
+          local i2 = math.min(gx, math.ceil((bx2 - x1) / r3))
+          local j1 = math.max(1, math.floor((by1 - y1) / r3) + 1)
+          local j2 = math.min(gy, math.ceil((by2 - y1) / r3))
+          local k1 = math.max(1, math.floor((b - z1) / r3) + 1)
+          local k2 = math.min(gz, math.ceil((t - z1) / r3))
+          for i = i1, i2 do
+            local px = x1 + (i - 0.5) * r3
+            for j = j1, j2 do
+              local py = y1 + (j - 0.5) * r3
+              local inside = false
+              for e = 1, #poly do
+                local C1 = poly[e]
+                local C2 = poly[e % #poly + 1]
+                if (C1.y > py) ~= (C2.y > py) then
+                  local xint = C1.x + (py - C1.y) * (C2.x - C1.x) / (C2.y - C1.y)
+                  if px < xint then inside = not inside end
+                end
+              end
+              if inside then
+                solid3[i][j] = solid3[i][j] or {}
+                for k = k1, k2 do solid3[i][j][k] = true end
+              end
+            end
+          end
+        end
+      end
+    end
+
+    local good = {}
+    for i = 1, gx do
+      good[i] = {}
+      for j = 1, gy do
+        local col = solid3[i] and solid3[i][j]
+        local ok = false
+        local run = 0
+        for k = 1, gz do
+          if col and col[k] then
+            if run * r3 >= min_h then ok = true end
+            run = 0
+          else
+            run = run + 1
+          end
+        end
+        -- open-topped column: no ceiling in the fab above it, so
+        -- the enclosing room's height governs, not the fab's bbox
+        if not (col and col[gz]) then ok = true end
+        if run * r3 >= min_h then ok = true end
+        good[i][j] = ok
+      end
+    end
+
+    local span = 0
+    local k_lo = (gz >= 8) and 3 or 1  -- skip the floor-slab level (tall fabs only)
+    for k = k_lo, gz do
+      for j = 1, gy do
+        local run, longest = 0, 0
+        for i = 1, gx do
+          local col = solid3[i] and solid3[i][j]
+          if good[i][j] and not (col and col[k]) then
+            run = run + 1 ; longest = math.max(longest, run)
+          else run = 0 end
+        end
+        span = math.max(span, longest)
+      end
+      for i = 1, gx do
+        local run, longest = 0, 0
+        for j = 1, gy do
+          local col = solid3[i] and solid3[i][j]
+          if good[i][j] and not (col and col[k]) then
+            run = run + 1 ; longest = math.max(longest, run)
+          else run = 0 end
+        end
+        span = math.max(span, longest)
+      end
+    end
+
+    local width3 = span * r3
+    return width3 >= min_width, width3
+  end
+
+  -- Sample from just above the walkable floor up to (but not past)
+  -- the 128-unit minimum clear height: the required width must be
+  -- free at *every* level, so a low lintel fails even if the floor
+  -- span is wide.  Levels are relative to the fab bbox bottom
+  -- (typically 16 under the floor slab, so 24..120 is 8..104 above
+  -- the walking surface; the 128 ceiling itself is checked via
+  -- bound_z / room heights, this guards against lintels below it).
+  for _, dz in ipairs({ 24, 56, 88, 120 }) do
+    local level_best = 0
     local z = z1 + dz
     if z < z2 then
       local solid = {}
@@ -900,7 +1025,7 @@ function Fab_check_clearance(fab, min_width)
 
           for _, B in ipairs(fab.brushes) do
             if B[1].m ~= "spot" and B[1].m ~= "light"
-            and not mover_links[B[1].link_entity] then
+            and not mover_links[B[1].link_entity] and not B[1].detail then
               local b, t = nil, nil
               local poly = {}
 
@@ -947,34 +1072,34 @@ function Fab_check_clearance(fab, min_width)
             end
           end
 
-          best = math.max(best, longest)
+          level_best = math.max(level_best, longest)
         end
       else
-        -- largest circle that fits: for each free cell, distance to the
-        -- nearest solid cell or the fab border (in cells)
-        for i = 1, nx do
-          for j = 1, ny do
-            if not solid[i][j] then
-              local d = math.min(i, j, nx + 1 - i, ny + 1 - j)
-
-              for a = 1, nx do
-                for b = 1, ny do
-                  if solid[a][b] then
-                    local dd = math.sqrt((a - i) ^ 2 + (b - j) ^ 2)
-                    if dd < d then d = dd end
-                  end
-                end
-              end
-
-              best = math.max(best, d)
-            end
+        -- passage pieces (halls, stairs, joins): the clear span in
+        -- either axis.  A corridor piece is only one seed long, so
+        -- an inscribed-circle test would cap the result at the
+        -- piece length instead of its width.
+        for j = 1, ny do
+          local run, longest = 0, 0
+          for i = 1, nx do
+            if solid[i][j] then run = 0 else run = run + 1 ; longest = math.max(longest, run) end
           end
+          level_best = math.max(level_best, longest)
+        end
+        for i = 1, nx do
+          local run, longest = 0, 0
+          for j = 1, ny do
+            if solid[i][j] then run = 0 else run = run + 1 ; longest = math.max(longest, run) end
+          end
+          level_best = math.max(level_best, longest)
         end
       end
+
+      if best == nil or level_best < best then best = level_best end
     end
   end
 
-  local width = is_edge and (best * res) or (best * res * 2)
+  local width = (best or 0) * res
 
   return width >= min_width, width
 end

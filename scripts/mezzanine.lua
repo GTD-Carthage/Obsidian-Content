@@ -31,15 +31,19 @@
 
 MEZZANINE =
 {
-  height        = 128,  -- lower floor to mezzanine floor
-  slab          = 16,   -- platform thickness
+  -- 192 floor-to-floor pitch: 144 clear below a 48 slab (the slab
+  -- may be recessed upward by 32, leaving 16; see TAK4 slab notes
+  -- in games/4TAK/params.lua).  Stair width and headroom follow the
+  -- 192x128 minimum clearance.
+  height        = 192,  -- lower floor to mezzanine floor
+  slab          = 48,   -- platform thickness
   rail_h        = 32,   -- railing height above the platform
   rail_thick    = 8,
   open_inset    = 96,   -- slab ring width around the vista opening
   step_rise     = 16,
   step_tread    = 24,
-  stair_width   = 64,
-  min_headroom  = 72,   -- free space above the mezzanine floor
+  stair_width   = 192,
+  min_headroom  = 128,  -- free space above the mezzanine floor
   max_per_level = 2,
 }
 
@@ -329,7 +333,7 @@ local function mez_find_in_area(LEVEL, SEEDS, A)
                 else
                   local bonus = other and 3 or 0
                   offer("gallery",score+bonus,candidate(other))
-                  if top-base-rise >= 112 then
+                  if top-base-rise >= 128 then
                     offer("upper_room",score+bonus,candidate(other))
                   end
                 end
@@ -414,8 +418,9 @@ local function freight_site(LEVEL, SEEDS, M, info)
   -- width): a 1-seed shaft fits 3 buttons, a 2-seed shaft fits 7.
   -- More than 3 floors therefore require the wide shaft; if none is
   -- found, serve 3 floors on the narrow shaft.
-  local attempts = (n > 3) and { {wide = true, n = n}, {wide = false, n = 3} }
-                            or { {wide = true, n = n}, {wide = false, n = n} }
+  -- 192 clearance: the 1-seed (128u) narrow shaft is no longer
+  -- legal, so only the 2-seed wide shaft is attempted.
+  local attempts = { {wide = true, n = n} }
   for _,att in ipairs(attempts) do
     local wide = att.wide
     n = att.n
@@ -747,7 +752,7 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
     local decks = {}
     for k = 0, F.n - 1 do decks[k + 1] = (k == 0) and 16 or k * rise end
     TAK4_MACHINERY.elevator(LEVEL, R, T,
-      { floors = decks, shaft_w = F.shaft_w, shaft_d = 128, rect = rect })
+      { floors = decks, shaft_w = F.shaft_w, shaft_d = 256, rect = rect })
     -- Extra landing decks above the mezzanine floor (k >= 2). Leave the
     -- side toward the balcony centre open for a walk-off return.
     local function guard_at(dz)

@@ -11,7 +11,7 @@ PREFABS.TAK4_Joiner_Low =
   where  = "seeds",
   shape  = "I",
   
-  seed_w = 1,
+  seed_w = 2,
   seed_h = 1,
   
   deep = 16,
@@ -21,5 +21,5 @@ PREFABS.TAK4_Joiner_Low =
   y_fit  = "stretch",
   
   bound_z1 = 0,
-  bound_z2 = 96,
+  bound_z2 = 144,
 }

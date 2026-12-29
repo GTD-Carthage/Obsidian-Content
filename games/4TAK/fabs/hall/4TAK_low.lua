@@ -22,4 +22,6 @@ PREFABS.TAK4_Hall_Low =
   
   bound_z1 = 0,
   bound_z2 = 96,
+  -- 96u low ceiling: secrets / secondary paths only
+  allow_low = true,
 }

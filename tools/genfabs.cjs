@@ -93,16 +93,18 @@ const title = s => s.split('_').map(p => p ? p[0].toUpperCase() + p.slice(1) : p
 // ---------------------------------------------------------------- doors
 function edgeFrame(openW, openH, o = {}) {
   const { ceilZ = 128, jambTex = METAL, lintelTex = METAL, depth = 32, sillZ = null,
-          glassTex = null, panelTex = null, panel2 = false, bars = 0, centerPost = false } = o
-  const j = (128 - openW) / 2
-  const boxes = [slabFloor(128, depth), slabCeil(128, depth, ceilZ)]
+          glassTex = null, panelTex = null, panel2 = false, bars = 0, centerPost = false,
+          width = 128 } = o
+  const W = width
+  const j = (W - openW) / 2
+  const boxes = [slabFloor(W, depth), slabCeil(W, depth, ceilZ)]
   boxes.push([0, 0, 0, j, depth, ceilZ, jambTex])
-  boxes.push([128 - j, 0, 0, 128, depth, ceilZ, jambTex])
-  if (openH < ceilZ) boxes.push([j, 0, openH, 128 - j, depth, ceilZ, lintelTex])
-  if (sillZ !== null) boxes.push([j, 0, 0, 128 - j, depth, sillZ, jambTex])
+  boxes.push([W - j, 0, 0, W, depth, ceilZ, jambTex])
+  if (openH < ceilZ) boxes.push([j, 0, openH, W - j, depth, ceilZ, lintelTex])
+  if (sillZ !== null) boxes.push([j, 0, 0, W - j, depth, sillZ, jambTex])
   const ents = []
-  if (glassTex) boxes.push([j, 12, sillZ || 0, 128 - j, 20, openH, glassTex])
-  if (centerPost) boxes.push([60, 0, 0, 68, depth, openH, jambTex])
+  if (glassTex) boxes.push([j, 12, sillZ || 0, W - j, 20, openH, glassTex])
+  if (centerPost) boxes.push([W / 2 - 4, 0, 0, W / 2 + 4, depth, openH, jambTex])
   if (bars && !panelTex) {
     for (let i = 0; i < bars; i++) {
       const bx = bars > 1 ? j + 12 + i * Math.floor((openW - 24) / (bars - 1)) : j + 12
@@ -112,13 +114,13 @@ function edgeFrame(openW, openH, o = {}) {
   if (panelTex) {
     const doorEnt = pb => ent('func_door', [['angle', '0'], ['speed', '200'], ['wait', '-1']], pb)
     if (panel2) {
-      for (const [px0, px1] of [[j, 60], [68, 128 - j]]) {
+      for (const [px0, px1] of [[j, W / 2 - 4], [W / 2 + 4, W - j]]) {
         const pb = [[px0, 8, 0, px1, 24, openH, panelTex]]
         if (bars) for (let i = 0; i < bars; i++) pb.push([px0 + 8 + i * 10, 4, 0, px0 + 13 + i * 10, 8, openH, SUP])
         ents.push(doorEnt(pb))
       }
     } else {
-      const pb = [[j, 8, 0, 128 - j, 24, openH, panelTex]]
+      const pb = [[j, 8, 0, W - j, 24, openH, panelTex]]
       if (bars) for (let i = 0; i < bars; i++) {
         const bx = bars > 1 ? j + 10 + i * Math.floor((openW - 20) / (bars - 1)) : j + 10
         pb.push([bx, 4, 0, bx + 5, 8, openH, SUP])
@@ -132,12 +134,12 @@ function edgeFrame(openW, openH, o = {}) {
 function doorFab(name, openW, openH, o = {}) {
   const { keyed = true, colors = false } = o
   const [boxes, dents] = edgeFrame(openW, openH, { panelTex: METAL, ...o })
-  writeFab('door', name, boxes, [...dents, lightEnt(64, 16, (o.ceilZ || 128) - 18)])
+  writeFab('door', name, boxes, [...dents, lightEnt((o.width || 128) / 2, 16, (o.ceilZ || 128) - 18)])
   const T = title(name)
   let lua = `--\n-- 4TAK ${name.replace(/_/g, ' ')} door (generated component)\n--\n\n`
   lua += luaDef('TAK4_Door_' + T, [fFile('door', name), '',
     'prob   = 400,', '', 'where  = "edge",', 'kind   = "door",', '',
-    'door_action = "S1_OpenDoor",', '', 'seed_w = 1,', '', 'deep = 16,', 'over = 16,',
+    'door_action = "S1_OpenDoor",', '', `seed_w = ${o.seedW || 1},`, '', 'deep = 16,', 'over = 16,',
     'x_fit  = "stretch",', '', 'bound_z1 = 0,', `bound_z2 = ${o.ceilZ || 128},`])
   if (keyed) lua += `
 PREFABS.TAK4_Door_${T}_keyed =
@@ -163,39 +165,45 @@ PREFABS.TAK4_Door_${T}_${cn} =
   writeLua('door', name, lua)
 }
 
-doorFab('wide', 112, 96, { colors: true })
-doorFab('tall', 80, 120, { ceilZ: 144, colors: true })
-doorFab('low', 80, 64)
-doorFab('narrow', 48, 96)
-doorFab('double', 96, 96, { panelTex: METAL, panel2: true, colors: true })
-doorFab('hazard', 80, 96, { panelTex: HAZ, lintelTex: HAZ, colors: true })
-doorFab('grate', 80, 96, { panelTex: GRATE })
-doorFab('barred', 80, 96, { panelTex: METAL, bars: 4 })
-doorFab('secret', 80, 96, { panelTex: METAL21, jambTex: METAL21, lintelTex: METAL21 })
+// 192x128 minimum clearance: all door fabs are 256 wide (2 seeds)
+// with a 192 opening, 128 high, ceiling plane at 144 (192 pitch).
+const DOOR192 = { width: 256, seedW: 2, ceilZ: 144 }
+doorFab('door_1', 192, 128, { ...DOOR192, colors: true })
+doorFab('wide', 192, 128, { ...DOOR192, colors: true })
+doorFab('medium', 192, 128, { ...DOOR192, colors: true })
+doorFab('tall', 192, 144, { ...DOOR192, ceilZ: 160, colors: true })
+doorFab('low', 192, 128, { ...DOOR192 })
+doorFab('narrow', 192, 128, { ...DOOR192 })
+doorFab('double', 192, 128, { ...DOOR192, panelTex: METAL, panel2: true, colors: true })
+doorFab('hazard', 192, 128, { ...DOOR192, panelTex: HAZ, lintelTex: HAZ, colors: true })
+doorFab('grate', 192, 128, { ...DOOR192, panelTex: GRATE })
+doorFab('barred', 192, 128, { ...DOOR192, panelTex: METAL, bars: 4 })
+doorFab('secret', 192, 128, { ...DOOR192, panelTex: METAL21, jambTex: METAL21, lintelTex: METAL21 })
 
 // ---------------------------------------------------------------- arch
 function archFab(name, openW, openH, o = {}) {
-  const { ceilZ = 128, stepped = false, center = false } = o
-  let [boxes] = edgeFrame(openW, openH, { ceilZ, centerPost: center })
+  const { ceilZ = 128, stepped = false, center = false, width = 128, seedW = 1 } = o
+  let [boxes] = edgeFrame(openW, openH, { ceilZ, centerPost: center, width })
   if (stepped) {
-    const j = (128 - openW) / 2
+    const j = (width - openW) / 2
     boxes = boxes.filter(b => !(b[2] === openH && b[5] === ceilZ))
     boxes.push([j, 0, openH, j + 32, 32, ceilZ, METAL])
-    boxes.push([128 - j - 32, 0, openH, 128 - j, 32, ceilZ, METAL])
-    boxes.push([j + 32, 0, openH + 16, 128 - j - 32, 32, ceilZ, METAL])
+    boxes.push([width - j - 32, 0, openH, width - j, 32, ceilZ, METAL])
+    boxes.push([j + 32, 0, openH + 16, width - j - 32, 32, ceilZ, METAL])
   }
-  writeFab('door', name, boxes, [lightEnt(64, 16, ceilZ - 18)])
+  writeFab('door', name, boxes, [lightEnt(width / 2, 16, ceilZ - 18)])
   let lua = `--\n-- 4TAK ${name.replace(/_/g, ' ')} arch (generated component)\n--\n\n`
   lua += luaDef('TAK4_Arch_' + title(name), [fFile('door', name), '',
     'prob   = 400,', '', 'where  = "edge",', 'kind   = "arch",', '',
-    'seed_w = 1,', '', 'deep = 16,', 'over = 16,', '',
+    `seed_w = ${seedW},`, '', 'deep = 16,', 'over = 16,', '',
     'x_fit  = "stretch",', '', 'bound_z1 = 0,', `bound_z2 = ${ceilZ},`])
   writeLua('door', name, lua)
 }
-archFab('widearch', 112, 96)
-archFab('tallarch', 80, 120, { ceilZ: 144 })
-archFab('steppedarch', 96, 96, { stepped: true })
-archFab('postarch', 96, 96, { center: true })
+archFab('arch_1', 192, 128, { width: 256, seedW: 2, ceilZ: 144 })
+archFab('widearch', 192, 128, { width: 256, seedW: 2, ceilZ: 144 })
+archFab('tallarch', 192, 144, { width: 256, seedW: 2, ceilZ: 160 })
+archFab('steppedarch', 192, 128, { width: 256, seedW: 2, ceilZ: 144, stepped: true })
+archFab('postarch', 192, 128, { width: 256, seedW: 2, ceilZ: 144, center: true })
 
 // ---------------------------------------------------------------- windows
 function windowFab(name, glassW, z0, z1, o = {}) {
@@ -303,12 +311,14 @@ function hallFab(name, closed, o = {}) {
   }
   writeFab('hall', name, boxes, [lightEnt(64, 64, h - 32)])
   let lua = `--\n-- 4TAK ${name.replace(/_/g, ' ')} hall (generated component)\n--\n\n`
-  lua += luaDef('TAK4_Hall_' + title(name), [fFile('hall', name), '',
+  const hallFields = [fFile('hall', name), '',
     'prob   = 400,', '', 'where  = "seeds",', '',
     `shape  = "${o.shape || 'any'}",`, 'group  = "any",', 'key    = "any",', '',
     'seed_w = 1,', 'seed_h = 1,', '',
     'x_fit  = "stretch",', 'y_fit  = "stretch",', '',
-    'bound_z1 = 0,', `bound_z2 = ${h},`])
+    'bound_z1 = 0,', `bound_z2 = ${h},`]
+  if (h < 128) hallFields.push('-- 96u low ceiling: secrets / secondary paths only', 'allow_low = true,')
+  lua += luaDef('TAK4_Hall_' + title(name), hallFields)
   writeLua('hall', name, lua)
 }
 // NOTE: bent hall variants (corner/tee/cross/deadend) were tried and
@@ -351,9 +361,27 @@ function joinerFab(name, w, d, o = {}) {
 // NOTE: multi-seed and bent joiners (1x2/2x1/2x2/corner/tee) were tried
 // and dropped: joiner placement only rotates straight-through pieces
 // correctly, bent/multi-seed variants block room connections.
-joinerFab('wide', 128, 128, { axis: 'y', jamb: 8, shape: 'I' })
-joinerFab('tall', 128, 128, { axis: 'y', ceilZ: 192, shape: 'I' })
-joinerFab('low', 128, 128, { axis: 'y', ceilZ: 96, shape: 'I' })
+joinerFab('wide', 256, 128, { axis: 'y', jamb: 32, shape: 'I' })
+joinerFab('tall', 256, 128, { axis: 'y', jamb: 32, ceilZ: 192, shape: 'I' })
+joinerFab('low', 256, 128, { axis: 'y', jamb: 32, ceilZ: 144, shape: 'I' })
+
+// triple-key corridor: three func_door panels in series, each
+// 192 wide x 128 high (the k_ALL lock gates on all three keys)
+function tripleDoorFab() {
+  const W = 256, D = 384, openH = 128, ceilZ = 144
+  const boxes = [slabFloor(W, D), slabCeil(W, D, ceilZ)]
+  boxes.push([0, 0, 0, 32, D, ceilZ, METAL])
+  boxes.push([W - 32, 0, 0, W, D, ceilZ, METAL])
+  boxes.push([32, 0, openH, W - 32, D, ceilZ, METAL])
+  const ents = []
+  for (const cy of [64, 192, 320]) {
+    ents.push(ent('func_door', [['angle', '-1'], ['speed', '200'], ['wait', '-1']],
+                  [[32, cy - 4, 0, W - 32, cy + 4, openH, METAL21]]))
+  }
+  ents.push(lightEnt(W / 2, 64, openH - 18), lightEnt(W / 2, 320, openH - 18))
+  writeFab('joiner', 'triple_door', boxes, ents)
+}
+tripleDoorFab()
 
 // ---------------------------------------------------------------- stairs
 function stairDef(name, delta, o = {}) {
@@ -363,7 +391,7 @@ function stairDef(name, delta, o = {}) {
     `seed_w = ${sw},`, `seed_h = ${sh},`, '',
     'x_fit  = "stretch",', 'y_fit  = "stretch",', '',
     'bound_z1 = 0,', `bound_z2 = ${bound2 || (128 + delta)},`, '',
-    `delta_h = ${delta},`]
+    `delta_h = ${delta},`, 'needs_floor = true,']
   if (extra) fields.push(extra)
   let lua = `--\n-- 4TAK ${name.replace(/_/g, ' ')} stair (generated component)\n--\n\n`
   lua += luaDef('TAK4_Stair_' + title(name), fields)
@@ -372,7 +400,7 @@ function stairDef(name, delta, o = {}) {
 
 function stairStraight(name, nsteps, rise, o = {}) {
   const { width = 128, rails = false, treadTex = null } = o
-  const tread = Math.floor(128 / nsteps)
+  const tread = 128 / nsteps
   const ceilZ = nsteps * rise + 128
   // side walls along the run (y edges), open at both run ends --
   // like the existing stair fabs; walls at the x ends would block
@@ -453,30 +481,32 @@ stairSpiral('spiral2')
 function bridgeFab(name, o = {}) {
   const { length = 256, rails = true, arch = false, truss = false, grate = false, point = false } = o
   const deckTex = grate ? GRATE : FLOOR
+  // 224-wide deck in a 256-deep (2-seed) fab: 192 clear between rails
+  const y0 = 16, y1 = 240
   const boxes = []
   if (arch) {
-    boxes.push([0, 32, 0, Math.floor(length / 3), 96, 8, deckTex])
-    boxes.push([Math.floor(length / 3), 32, 8, Math.floor(2 * length / 3), 96, 24, deckTex])
-    boxes.push([Math.floor(2 * length / 3), 32, 0, length, 96, 8, deckTex])
-    boxes.push([Math.floor(length / 3), 32, 0, Math.floor(2 * length / 3), 96, 8, deckTex])
-  } else boxes.push([0, 32, 0, length, 96, 8, deckTex])
+    boxes.push([0, y0, 0, Math.floor(length / 3), y1, 8, deckTex])
+    boxes.push([Math.floor(length / 3), y0, 8, Math.floor(2 * length / 3), y1, 24, deckTex])
+    boxes.push([Math.floor(2 * length / 3), y0, 0, length, y1, 8, deckTex])
+    boxes.push([Math.floor(length / 3), y0, 0, Math.floor(2 * length / 3), y1, 8, deckTex])
+  } else boxes.push([0, y0, 0, length, y1, 8, deckTex])
   if (rails) {
-    boxes.push([0, 32, 8, length, 40, 40, SUP])
-    boxes.push([0, 88, 8, length, 96, 40, SUP])
+    boxes.push([0, y0, 8, length, y0 + 8, 40, SUP])
+    boxes.push([0, y1 - 8, 8, length, y1, 40, SUP])
   }
   if (truss) {
     for (let x = 0; x <= length; x += 64) {
-      boxes.push([x, 32, 8, x + 8, 40, 96, SUP])
-      boxes.push([x, 88, 8, x + 8, 96, 96, SUP])
+      boxes.push([x, y0, 8, x + 8, y0 + 8, 96, SUP])
+      boxes.push([x, y1 - 8, 8, x + 8, y1, 96, SUP])
     }
-    boxes.push([0, 32, 88, length, 40, 96, SUP])
-    boxes.push([0, 88, 88, length, 96, 96, SUP])
+    boxes.push([0, y0, 88, length, y0 + 8, 96, SUP])
+    boxes.push([0, y1 - 8, 88, length, y1, 96, SUP])
   }
-  writeFab('bridge', name, boxes, [lightEnt(length / 2, 64, 64)])
+  writeFab('bridge', name, boxes, [lightEnt(length / 2, 128, 64)])
   let lua = `--\n-- 4TAK ${name.replace(/_/g, ' ')} bridge (generated component)\n--\n\n`
   lua += luaDef('TAK4_Bridge_' + title(name), [fFile('bridge', name), '',
     'prob   = 450,', '', 'where  = "seeds",', 'shape  = "any",', '',
-    `seed_w = ${length / 128},`, '',
+    `seed_w = ${length / 128},`, 'seed_h = 2,', '',
     'x_fit  = "stretch",', 'y_fit  = "stretch",', '',
     'bound_z1 = -64,', 'bound_z2 = 128,'])
   if (point) lua += `
@@ -927,7 +957,7 @@ decorFab('barrel1', [[40, 40, 0, 72, 72, 56, METAL4], [36, 36, 56, 76, 76, 64, S
 decorFab('cabinet', [[32, 32, 0, 96, 80, 112, METAL21], [40, 80, 88, 88, 88, 104, COMP],
                      [40, 80, 24, 88, 88, 40, GRATE1]])
 decorFab('pallet', [[16, 16, 0, 112, 112, 10, SUP], crate(32, 32, 10, 32, BOX3)])
-doorFab('medium', 64, 96, { colors: true })
+// (doorFab('medium') is generated with the 192 door set above)
 windowFab('small', 48, 40, 88)
 floorFab('checker', [slabFloor(), ...R(16, i => [8 + (i % 4) * 28, 8 + Math.floor(i / 4) * 28, 0,
                                                 32 + (i % 4) * 28, 32 + Math.floor(i / 4) * 28, 3,

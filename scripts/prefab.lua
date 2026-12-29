@@ -388,11 +388,52 @@ function Fab_load_all_definitions()
         local ok, fab = pcall(Fab_load_map, def)
 
         if ok then
-          if Fab_is_passable_kind(def.kind) then
-            local wide, width = Fab_check_clearance(fab, 64)
+          if Fab_is_passable_kind(def.kind) and not def.allow_alcove then
+            -- 4TAK: 192-unit minimum clear width (see min_passage_width).
+            -- Shallow secret alcoves (allow_alcove) are exempt: the
+            -- player reaches in for the item and never needs to stand
+            -- in the alcove, so other players/monsters cannot block it.
+            local min_w = 64
+            if GAME.format == "4TAK" then
+              min_w = PARAM.min_passage_width or 192
+            end
+
+            local min_h = (GAME.format == "4TAK") and (PARAM.min_clear_height or 128) or 64
+
+            -- Stairs may be as narrow as 128 (two players can pass
+            -- on a 128 tread, especially with one side open) with
+            -- 96 headroom above the treads.
+            if GAME.format == "4TAK" and def.kind == "stairs" then
+              min_w = 128
+              min_h = 96
+            end
+
+            -- Designated low fabs (96u ceilings) are for secrets and
+            -- secondary (non-critical) paths only; placement is
+            -- restricted by reqs.secondary in Fab_find_matches.
+            if GAME.format == "4TAK" and def.allow_low then
+              min_h = 96
+            end
+            local wide, width = Fab_check_clearance(fab, min_w, min_h)
+
+            -- Stretchable fabs are placed on runs of at least two
+            -- seeds (256u) for 4TAK passable kinds, so judge them at
+            -- that stretched capacity, not their authored 128 size.
+            if not wide and GAME.format == "4TAK"
+            and (def.x_fit or def.y_fit) then
+              local sw = math.max(1, def.seed_w or 1)
+              local sh = math.max(1, def.seed_h or 1)
+              local scale = 1
+              if def.x_fit then scale = math.max(scale, 2 / sw) end
+              if def.y_fit then scale = math.max(scale, 2 / sh) end
+              if scale > 1 then
+                width = width * scale
+                wide = width >= min_w
+              end
+            end
 
             if not wide then
-              gui.printf("NARROW map-fab: %s (max width %.0f, need 64)\n", name, width)
+              gui.printf("NARROW map-fab: %s (max width %.0f, need %d)\n", name, width, min_w)
               def.use_prob = 0
             end
           end
@@ -2961,6 +3002,9 @@ function Fab_find_matches(LEVEL, reqs, match_state)
 
     -- door check [WTF?]
     if def.no_door and reqs.has_door then return 0 end
+
+    -- low-ceiling fabs (96u) only on secrets / secondary paths
+    if def.allow_low and not reqs.secondary then return 0 end
 
     -- liquid check
     if def.liquid then

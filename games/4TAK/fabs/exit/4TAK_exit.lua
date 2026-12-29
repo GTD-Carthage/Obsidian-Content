@@ -22,3 +22,9 @@ PREFABS.TAK4_Exit =
 
   bound_z1 = 0,
 }
+
+PREFABS.TAK4_Exit_Secret =
+{
+  template = "TAK4_Exit",
+  kind = "secret_exit",
+}

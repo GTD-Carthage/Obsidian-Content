@@ -12,6 +12,7 @@ PREFABS.TAK4_Bridge_Long =
   shape  = "any",
   
   seed_w = 2,
+  seed_h = 2,
   
   x_fit  = "stretch",
   y_fit  = "stretch",

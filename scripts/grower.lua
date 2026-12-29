@@ -2267,6 +2267,29 @@ function Grower_grammatical_pass(SEEDS, LEVEL, R, pass, apply_num, stop_prob,
 
     local long = info.w or 1
 
+    -- 4TAK clearance: a 192-wide opening needs a 2-seed (256u) wall
+    -- run.  Extend a 1-seed connection along the wall when the next
+    -- seed pair is a valid continuation of the same room border.
+    -- The extension direction is taken in rule space (like the
+    -- flippy adjustment below) so mirrored transforms stay right.
+    if long < 2 and GAME.format == "4TAK" and geom.is_straight(dir2) then
+      local ext_dir = transform_dir(T, geom.RIGHT[info.dir])
+      local N = S:neighbor(dir2, nil, SEEDS)
+      local S2 = S:raw_neighbor(ext_dir, nil, SEEDS)
+      local N2 = S2 and S2:neighbor(dir2, nil, SEEDS)
+
+      if N and S2 and N2 and not S.top and not S2.top and not N.top and not N2.top
+      and not S2.no_assignment and not N2.no_assignment
+      and not S2.chunk and not N2.chunk
+      and S.area and N.area and S2.area and N2.area
+      and S2.area == S.area and N2.area == N.area
+      and S.area.room == c_out.R1 and N.area.room == c_out.R2 then
+        long = 2
+      else
+        gui.debugf("CLEARANCE: edge conn at %s could not widen to 2 seeds\n", S.name)
+      end
+    end
+
     if long > 1 and geom.is_straight(info.dir) and transform_is_flippy(T) then
       local across_dir = transform_dir(T, geom.RIGHT[info.dir])
       S = S:raw_neighbor(across_dir, long - 1, SEEDS)
@@ -3172,6 +3195,86 @@ stderrf("prelim_conn %s --> %s : S=%s dir=%d\n", c_out.R1.name, c_out.R2.name, S
 
     for _,r in pairs(cur_rule.rects) do
       local x1,y1, x2,y2 = transform_rect(T, r)
+
+      -- 4TAK clearance: joiner/hallway/stair chunks must be at
+      -- least 2 seeds across (256u) so the placed fab can provide
+      -- a 192-wide clear passage.  Widen a 1-seed chunk by claiming
+      -- the adjacent seed along the across-travel axis, when that
+      -- seed is free (no area of another room, no chunk, not inside
+      -- another rect of this shape).  Closets are exempt: shallow
+      -- secret alcoves are reached into, not entered.
+      if GAME.format == "4TAK"
+      and (r.kind == "joiner" or r.kind == "hallway" or r.kind == "stair") then
+        local tdir = r.from_dir and transform_dir(T, r.from_dir) or 2
+        local horiz_travel = (tdir == 4 or tdir == 6)
+        local across_len = horiz_travel and (y2 - y1 + 1) or (x2 - x1 + 1)
+
+        if across_len < 2 then
+          local try_x = horiz_travel and x1 or (x2 + 1)
+          local try_y = horiz_travel and (y2 + 1) or y1
+          local ok = Seed_valid(try_x, try_y)
+
+          if ok then
+            local S = SEEDS[try_x][try_y]
+            ok = S and not S.top and not S.chunk and not S.no_assignment
+              and (not S.area or S.area.room == R)
+          end
+
+          if ok then
+            -- never steal a seed that a connection depends on:
+            -- prelim connections already made, and this shape's
+            -- own connection footprint (transformed later)
+            local TGT = SEEDS[try_x][try_y]
+            for _, PC in pairs(LEVEL.prelim_conns) do
+              if PC.chunk and PC.chunk.sx1 <= try_x and try_x <= PC.chunk.sx2
+              and PC.chunk.sy1 <= try_y and try_y <= PC.chunk.sy2 then
+                ok = false ; break
+              end
+              if PC.S then
+                local cand = { PC.S }
+                if PC.dir then
+                  local NN = PC.S:neighbor(PC.dir, nil, SEEDS)
+                  if NN then table.insert(cand, NN) end
+                  local RS = PC.S:raw_neighbor(geom.RIGHT[PC.dir], nil, SEEDS)
+                  if RS then table.insert(cand, RS) end
+                  if NN then
+                    local RN = NN:raw_neighbor(geom.RIGHT[PC.dir], nil, SEEDS)
+                    if RN then table.insert(cand, RN) end
+                  end
+                end
+                for _, cs in ipairs(cand) do
+                  if cs == TGT then ok = false ; break end
+                end
+                if not ok then break end
+              end
+            end
+          end
+
+          if ok and cur_rule.new_room and cur_rule.new_room.conn then
+            local ci = cur_rule.new_room.conn
+            local csx, csy = transform_coord(T, ci.x, ci.y)
+            if math.abs(try_x - csx) <= 1 and math.abs(try_y - csy) <= 1 then
+              ok = false
+            end
+          end
+
+          if ok then
+            for _, r2 in pairs(cur_rule.rects) do
+              if r2 ~= r then
+                local a1,b1, a2,b2 = transform_rect(T, r2)
+                if a1 <= try_x and try_x <= a2 and b1 <= try_y and try_y <= b2 then
+                  ok = false
+                  break
+                end
+              end
+            end
+          end
+
+          if ok then
+            if horiz_travel then y2 = y2 + 1 else x2 = x2 + 1 end
+          end
+        end
+      end
 
       assert(r.kind)
       local chunk = CHUNK_CLASS.new(SEEDS, LEVEL, r.kind, x1,y1, x2,y2)

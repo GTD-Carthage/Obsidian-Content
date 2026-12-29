@@ -21,4 +21,5 @@ PREFABS.TAK4_Stair_64_4 =
   bound_z2 = 192,
   
   delta_h = 64,
+  needs_floor = true,
 }

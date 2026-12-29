@@ -22,4 +22,5 @@ PREFABS.TAK4_Stair_Spiral2 =
   
   delta_h = 128,
   needs_floor = true,
+  needs_floor = true,
 }

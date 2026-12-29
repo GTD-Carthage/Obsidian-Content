@@ -11,7 +11,7 @@ PREFABS.TAK4_Joiner_Wide =
   where  = "seeds",
   shape  = "I",
   
-  seed_w = 1,
+  seed_w = 2,
   seed_h = 1,
   
   deep = 16,

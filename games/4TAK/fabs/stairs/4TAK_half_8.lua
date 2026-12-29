@@ -21,4 +21,5 @@ PREFABS.TAK4_Stair_Half_8 =
   bound_z2 = 256,
   
   delta_h = 128,
+  needs_floor = true,
 }
