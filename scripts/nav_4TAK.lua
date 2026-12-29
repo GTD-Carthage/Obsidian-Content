@@ -255,6 +255,13 @@ function NavTAK4_build(LEVEL)
         -- floors they connect, so every step gets sampled.
         local z_lo, z_hi = A.floor_h - 24, A.floor_h + 40
 
+        -- Rough terrain (nature/cave floors) deviates far from the
+        -- area height; widen the probe window or whole seed rows
+        -- get no nodes and fragment the room graph.
+        if A.mode == "nature" or R.is_cave or R.is_outdoor then
+          z_lo, z_hi = A.floor_h - 160, A.floor_h + 160
+        end
+
         if is_stair then
           local f = A.chunk.from_area and A.chunk.from_area.floor_h
           local d = A.chunk.dest_area and A.chunk.dest_area.floor_h
@@ -274,6 +281,19 @@ function NavTAK4_build(LEVEL)
           if is_stair then guess = (z_lo + z_hi) / 2 end
 
           local z = probe_stand(x, y, guess, z_lo, z_hi)
+
+          if not z then
+            -- centre blocked (rock/decor at the seed midpoint):
+            -- fall back to offset probe points inside the seed
+            for _, o in ipairs({{32, 0}, {-32, 0}, {0, 32}, {0, -32},
+                                {32, 32}, {-32, -32}, {32, -32}, {-32, 32}}) do
+              local px, py = x + o[1], y + o[2]
+              if px > S.x1 + 8 and px < S.x2 - 8 and py > S.y1 + 8 and py < S.y2 - 8 then
+                z = probe_stand(px, py, guess, z_lo, z_hi)
+                if z then x, y = px, py break end
+              end
+            end
+          end
 
           if z then
             local id = add_node(x, y, z, R, A, flags)
@@ -583,6 +603,76 @@ function NavTAK4_build(LEVEL)
             end
           end
         end
+      end
+    end
+  end
+
+  -- intra-room nearby links: sloped terrain (cave/wilderness
+  -- floors) can exceed the 32-unit seed-adjacent step limit between
+  -- neighbouring seeds, fragmenting one room's graph into clusters
+  -- (the conn anchor then reaches only its own cluster).  Bridge
+  -- same-room clusters through any trace-validated nearby pair,
+  -- using the same criteria as the cross-room links above.
+  for id1, N1 in pairs(nodes) do
+    for _, id2 in ipairs(nearby(N1.x, N1.y)) do
+      if id2 > id1 then
+        local N2 = nodes[id2]
+
+        if N2.room == N1.room then
+          local dz = math.abs(N1.z - N2.z)
+          local dist = math.sqrt((N1.x - N2.x) ^ 2 + (N1.y - N2.y) ^ 2)
+
+          if dz <= 160 and dist <= max_dist and link_ok(id1, id2) then
+            add_link_once(id1, id2, link_type(dz), 0)
+          end
+        end
+      end
+    end
+  end
+
+  -- Bridge fragmented same-room clusters: rough terrain can leave
+  -- node gaps > max_dist between clusters of one room (the conn
+  -- anchor then reaches only its own cluster).  Repeatedly link
+  -- the closest trace-valid pair across components of each room.
+  for _, R in pairs(LEVEL.rooms) do
+    local rnodes = nodes_by_room[R] or {}
+
+    if #rnodes > 1 then
+      local guard = 0
+      while guard < 8 do
+        guard = guard + 1
+        local subset = {}
+        for _, id in ipairs(rnodes) do subset[id] = true end
+        local comp = components_of(subset)
+        local sizes = {}
+        for _, id in ipairs(rnodes) do sizes[comp[id]] = (sizes[comp[id]] or 0) + 1 end
+        local ncomp = 0
+        for _ in pairs(sizes) do ncomp = ncomp + 1 end
+        if ncomp <= 1 then break end
+
+        -- try the closest few cross-component pairs (the single
+        -- closest may face a rock spur while a neighbour pair is open)
+        local pairs_list = {}
+        for _, a in ipairs(rnodes) do
+          for _, b in ipairs(rnodes) do
+            if comp[a] ~= comp[b] then
+              local A, B = nodes[a], nodes[b]
+              pairs_list[#pairs_list + 1] = {(A.x - B.x) ^ 2 + (A.y - B.y) ^ 2, a, b}
+            end
+          end
+        end
+        table.sort(pairs_list, function(p, q) return p[1] < q[1] end)
+        local linked = false
+        for i = 1, math.min(8, #pairs_list) do
+          local _, ba, bb = pairs_list[i][1], pairs_list[i][2], pairs_list[i][3]
+          local dz = math.abs(nodes[ba].z - nodes[bb].z)
+          if dz <= 256 and link_ok(ba, bb) then
+            add_link_once(ba, bb, link_type(dz), 0)
+            linked = true
+            break
+          end
+        end
+        if not linked then break end
       end
     end
   end
@@ -1150,6 +1240,9 @@ function NavTAK4_build(LEVEL)
   gui.property("tak4_check_summary", string.format(
     "exit %s, nodes %d/%d, rooms %d/%d%s, lock keys [%s], access pairs %d",
     result, reached_count, num_nodes, room_reached, room_total, upper, table.concat(key_list, ", "), fix_count))
+  -- signal Level_build_it to reroll layouts whose exit node ended
+  -- up in a disconnected nav component (terrain fragmentation)
+  if exit_node and not reached_exit then LEVEL.tak4_nav_exit_isolated = true end
   if #issues > 0 then gui.property("tak4_check_issue", table.concat(issues, "; ")) end
   if #repaired > 0 then gui.property("tak4_check_repairs", table.concat(repaired, ", ")) end
 end

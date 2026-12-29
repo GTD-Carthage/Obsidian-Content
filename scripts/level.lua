@@ -2728,6 +2728,22 @@ function Level_build_it(LEVEL, SEEDS)
 
     TAK4_patch_floors(LEVEL)
     NavTAK4_build(LEVEL)
+
+    -- Exit node isolated in its own nav component (terrain node
+    -- fragmentation): reroll like other layout failures, demoting
+    -- to a warning once retries are exhausted.
+    if LEVEL.tak4_nav_exit_isolated and not LEVEL.is_procedural_gotcha then
+      local attempt = LEVEL.tak4_retry or 0
+      if attempt >= 3 then
+        gui.property("tak4_check_layout_warn", "exit isolated in nav graph after retries")
+        gui.printf("4TAK nav exit isolated after %d attempts: accepting with warning\n", attempt)
+      else
+        LEVEL.is_dead = true
+        LEVEL.dead_reason = "nav exit isolated (layout reroll)\n"
+        gui.printf("4TAK layout reroll: nav exit isolated\n")
+        return "runt"
+      end
+    end
   end
 
   return "ok"

@@ -590,10 +590,8 @@ floorFab('hazard', [...[slabFloor(),
 floorFab('techpanel', [slabFloor(), ...R(4, i => [16 + (i % 2) * 56, 16 + Math.floor(i / 2) * 56, 0,
                                             56 + (i % 2) * 56, 56 + Math.floor(i / 2) * 56, 4, COMP])])
 floorFab('dark', [[0, 0, -16, 128, 128, 0, DARK], [32, 32, 0, 96, 96, 4, METAL21]])
-floorFab('pitgrate', [[16, 16, -64, 112, 112, -48, CEIL],
-                      [0, 0, -16, 16, 128, 0, FLAT], [112, 0, -16, 128, 128, 0, FLAT],
-                      [0, 0, -16, 128, 16, 0, FLAT], [0, 112, -16, 128, 128, 0, FLAT],
-                      [16, 16, 0, 112, 112, 6, GRATE]], -80)
+// NOTE: pitgrate dropped: its below-floor pit connects to neighbour
+// terrain floor gaps at seed boundaries (leak channel).
 floorFab('circle', [slabFloor(), [32, 32, 0, 96, 96, 4, METAL4],
                     [40, 0, 0, 88, 32, 4, METAL4], [40, 96, 0, 88, 128, 4, METAL4],
                     [0, 40, 0, 32, 88, 4, METAL4], [96, 40, 0, 128, 88, 4, METAL4]])
@@ -760,14 +758,12 @@ const rim = [[0, 0, -16, 128, 32, 0, FLAT], [0, 96, -16, 128, 128, 0, FLAT],
 const trapEnclose = boxes => [...boxes,
   [0, 0, 0, 16, 128, 128, METAL], [112, 0, 0, 128, 128, 128, METAL],
   [0, 112, 0, 128, 128, 128, METAL], slabCeil()]
-trapFab('spikes', [...rim, [32, 32, -64, 96, 96, -48, CEIL],
-                   ...R(6, i => [40 + (i % 3) * 20, 40 + Math.floor(i / 3) * 20, -48,
-                                 46 + (i % 3) * 20, 46 + Math.floor(i / 3) * 20, -20, SUP])],
-        [hurtBox(32, 32, -48, 96, 96, -8, 25), lightEnt(64, 64, 96, 140)], -80)
-trapFab('pit', [...rim, [32, 32, -64, 96, 96, -48, CEIL],
-                [32, 32, -48, 40, 96, -16, SUP], [88, 32, -48, 96, 96, -16, SUP],
-                [40, 32, -48, 88, 40, -16, SUP], [40, 88, -48, 88, 96, -16, SUP]],
-        [lightEnt(64, 64, 96, 140)], -80)
+// NOTE: pit/spike/shaft traps dropped: below-floor pits connect to
+// neighbour terrain gaps at seed boundaries (leak channel).
+trapFab('spikes', [slabFloor(), [32, 32, 0, 96, 96, 6, GRATE],
+                   ...R(6, i => [40 + (i % 3) * 20, 40 + Math.floor(i / 3) * 20, 6,
+                                 46 + (i % 3) * 20, 46 + Math.floor(i / 3) * 20, 28, SUP])],
+        [hurtBox(32, 32, 6, 96, 96, 40, 25), lightEnt(64, 64, 96, 140)])
 trapFab('steam', [slabFloor(), [16, 16, 0, 112, 112, 6, GRATE]],
         [hurtBox(16, 16, 6, 112, 112, 40, 10), lightEnt(64, 64, 96, 140)])
 trapFab('electric', [slabFloor(), [16, 16, 0, 112, 112, 4, METAL4], [24, 24, 4, 104, 104, 8, BASLT]],
@@ -936,9 +932,6 @@ floorFab('checker', [slabFloor(), ...R(16, i => [8 + (i % 4) * 28, 8 + Math.floo
 floorFab('stripes', [slabFloor(), ...R(5, i => [12 + i * 24, 0, 0, 24 + i * 24, 128, 3, METAL4])])
 pictureFab('arrow', [[24, 8, 48, 72, 14, 80, HAZ], [72, 8, 56, 104, 14, 72, HAZ],
                      [56, 8, 40, 72, 14, 88, HAZ]])
-trapFab('shaft', [[16, 16, 0, 112, 112, 8, GRATE], [8, 8, -48, 120, 120, -32, CEIL],
-                  [8, 8, -32, 16, 120, 0, SUP], [112, 8, -32, 120, 120, 0, SUP],
-                  [16, 8, -32, 112, 16, 0, SUP], [16, 112, -32, 112, 120, 0, SUP]],
-        [hurtBox(16, 16, -32, 112, 112, 8, 20), lightEnt(64, 64, 96, 140)], -64)
+// (shaft trap dropped with the other below-floor pits)
 
 console.log('all fabs generated')

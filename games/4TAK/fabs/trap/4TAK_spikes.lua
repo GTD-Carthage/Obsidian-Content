@@ -20,5 +20,5 @@ PREFABS.TAK4_Trap_Spikes =
   x_fit  = "stretch",
   y_fit  = "stretch",
   
-  bound_z1 = -80,
+  bound_z1 = 0,
 }
