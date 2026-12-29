@@ -2692,8 +2692,14 @@ function Level_build_it(LEVEL, SEEDS)
         lm.deadends or 0, lm.loops or 0, lm.blocked_doors or 0)
       if not lm.ok then
         local attempt = LEVEL.tak4_retry or 0
-        if attempt >= 3 then
-          -- retries exhausted: demote to a warning and build anyway
+        -- soft failures (avoidable fraction only) are quality hints,
+        -- not correctness: accept immediately instead of burning
+        -- several full generations on rerolls (looks like the
+        -- constructor ignoring a 1-map request in the GUI preview)
+        local hard = (not lm.reachable) or lm.bypass > 0
+        local over_budget = LEVEL._tak4_t0 and (os.clock() - LEVEL._tak4_t0) > 30
+        if attempt >= 3 or not hard or over_budget then
+          -- retries exhausted (or soft-only): demote to a warning
           gui.property("tak4_check_layout_warn", table.concat(lm.reasons, "; "))
           gui.printf("4TAK layout metrics failing after %d attempts: accepting with warning (%s)\n",
             attempt, table.concat(lm.reasons, "; "))
@@ -2734,7 +2740,8 @@ function Level_build_it(LEVEL, SEEDS)
     -- to a warning once retries are exhausted.
     if LEVEL.tak4_nav_exit_isolated and not LEVEL.is_procedural_gotcha then
       local attempt = LEVEL.tak4_retry or 0
-      if attempt >= 3 then
+      local over_budget = LEVEL._tak4_t0 and (os.clock() - LEVEL._tak4_t0) > 30
+      if attempt >= 3 or over_budget then
         gui.property("tak4_check_layout_warn", "exit isolated in nav graph after retries")
         gui.printf("4TAK nav exit isolated after %d attempts: accepting with warning\n", attempt)
       else
@@ -2818,7 +2825,9 @@ function Level_make_level(LEV)
   -- object by the generator can be garbage collected once this level is
   -- finished.
 
+  local t0 = os.clock()
   local LEVEL = table.copy(LEV)
+  LEVEL._tak4_t0 = t0
   local SEEDS = Seed_init(LEVEL)
   local res = "ok'"
   local retry_counter = 0
@@ -2933,7 +2942,7 @@ function Level_make_level(LEV)
 
     retry_counter = retry_counter + 1
 
-    if retry_counter > retry_target then -- just move on I guess
+    if retry_counter > retry_target or (os.clock() - t0) > 30 then -- just move on I guess
       res = "ok"
     else
       coverage_target = coverage_target * 0.75
