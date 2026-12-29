@@ -287,40 +287,68 @@ function NavTAK4_build(LEVEL)
 
           -- Multi-point probing: centre first, then offsets inside
           -- the seed.  Rough terrain (rock at the midpoint, sloped
-          -- floors) often blocks the centre while a point 32-48
-          -- units away stands fine; take up to two nodes per seed
-          -- (the second at least 48 away from the first) so links
-          -- can route around local obstructions instead of dying
-          -- at a single unlucky sample.
-          local probe_offsets = {{0, 0}, {32, 0}, {-32, 0}, {0, 32}, {0, -32},
-                                 {32, 32}, {-32, -32}, {32, -32}, {-32, 32},
-                                 {48, 0}, {-48, 0}, {0, 48}, {0, -48}}
-          local cands = {}
-          for _, o in ipairs(probe_offsets) do
-            local px, py = x + o[1], y + o[2]
-            if px > S.x1 + 8 and px < S.x2 - 8 and py > S.y1 + 8 and py < S.y2 - 8 then
-              local pz = probe_stand(px, py, guess, z_lo, z_hi)
-              if pz then table.insert(cands, {px, py, pz}) end
+          -- floors) often blocks the centre while a point 16-48
+          -- units away stands fine.  Dense mode (maps <=1600
+          -- seeds) probes a 16u grid and keeps up to 4 farthest-
+          -- point nodes per seed; sparse mode keeps the old two.
+          -- Outdoor (nature/scenic) areas probe only even columns:
+          -- half the horizontal density, coarser terrain facets.
+          local dense = (LEVEL.map_W * LEVEL.map_H) <= 4096
+          local outdoor_skip = (A.mode == "nature" or A.mode == "scenic")
+            and (S.sx % 2 == 1)
+          local probe_offsets = {}
+          if dense and not is_stair then
+            for _, ox in ipairs({0, 16, -16, 32, -32, 48, -48}) do
+              for _, oy in ipairs({0, 16, -16, 32, -32, 48, -48}) do
+                table.insert(probe_offsets, {ox, oy})
+              end
             end
-            if is_stair and #cands >= 1 then break end
+            table.sort(probe_offsets, function(a, b)
+              return a[1] * a[1] + a[2] * a[2] < b[1] * b[1] + b[2] * b[2]
+            end)
+          else
+            probe_offsets = {{0, 0}, {32, 0}, {-32, 0}, {0, 32}, {0, -32},
+                             {32, 32}, {-32, -32}, {32, -32}, {-32, 32},
+                             {48, 0}, {-48, 0}, {0, 48}, {0, -48}}
+          end
+          local cands = {}
+          if not outdoor_skip then
+            for oi, o in ipairs(probe_offsets) do
+              local px, py = x + o[1], y + o[2]
+              if px > S.x1 + 8 and px < S.x2 - 8 and py > S.y1 + 8 and py < S.y2 - 8 then
+                local pz = probe_stand(px, py, guess, z_lo, z_hi)
+                if pz then table.insert(cands, {px, py, pz}) end
+              end
+              if is_stair and #cands >= 1 then break end
+            end
           end
 
           if #cands > 0 then
             local chosen = {cands[1]}
             if not is_stair then
-              for _, c in ipairs(cands) do
-                local dx, dy = c[1] - chosen[1][1], c[2] - chosen[1][2]
-                if dx * dx + dy * dy >= 48 * 48 then
-                  chosen[#chosen + 1] = c
-                  break
+              local maxn = dense and 4 or 2
+              local minsep2 = (dense and 32 or 48) ^ 2
+              while #chosen < maxn do
+                local best, bestd
+                for _, c in ipairs(cands) do
+                  local mind = math.huge
+                  for _, s in ipairs(chosen) do
+                    mind = math.min(mind, (c[1] - s[1]) ^ 2 + (c[2] - s[2]) ^ 2)
+                  end
+                  if mind >= minsep2 and (not bestd or mind > bestd) then
+                    best, bestd = c, mind
+                  end
                 end
+                if not best then break end
+                chosen[#chosen + 1] = best
               end
             end
 
             seed_nodes[S.sx] = seed_nodes[S.sx] or {}
             local ids = {}
-            for _, c in ipairs(chosen) do
-              local id = add_node(c[1], c[2], c[3], R, A, flags)
+            for ci, c in ipairs(chosen) do
+              local key = dense and string.format("seed%d,%d,%d", S.sx, S.sy, ci) or nil
+              local id = add_node(c[1], c[2], c[3], R, A, flags, key)
               ids[#ids + 1] = id
             end
             seed_nodes[S.sx][S.sy] = ids
@@ -344,12 +372,12 @@ function NavTAK4_build(LEVEL)
   -- height changes (steps, stair chunks) become real links too.
   ----------------------------------------------------------------
 
-  local MAX_STEP      = 32
+  local MAX_STEP      = 64
   local MAX_STAIR_STEP = 160
 
   for sx, row in pairs(seed_nodes) do
     for sy, ids in pairs(row) do
-      for _, d in ipairs({ { 1, 0 }, { 0, 1 } }) do
+      for _, d in ipairs({ { 1, 0 }, { 0, 1 }, { 1, 1 }, { 1, -1 }, { 2, 0 } }) do
         local nrow = seed_nodes[sx + d[1]]
         local others = nrow and nrow[sy + d[2]]
 
@@ -668,7 +696,7 @@ function NavTAK4_build(LEVEL)
             local dz = math.abs(N1.z - N2.z)
             local dist = math.sqrt((N1.x - N2.x) ^ 2 + (N1.y - N2.y) ^ 2)
 
-            if dz <= 160 and dist <= max_dist and link_ok(id1, id2) then
+            if dz <= 160 and dist <= max_dist and ((#(edges[id1] or {})) < 8 or (#(edges[id2] or {})) < 8) and link_ok(id1, id2) then
               local ltype = link_type(dz)
 
               if C.kind == "teleporter" then ltype = LINK_TELEPORT end
@@ -696,7 +724,7 @@ function NavTAK4_build(LEVEL)
           local dz = math.abs(N1.z - N2.z)
           local dist = math.sqrt((N1.x - N2.x) ^ 2 + (N1.y - N2.y) ^ 2)
 
-          if dz <= 160 and dist <= max_dist and link_ok(id1, id2) then
+          if dz <= 160 and dist <= max_dist and ((#(edges[id1] or {})) < 8 or (#(edges[id2] or {})) < 8) and link_ok(id1, id2) then
             add_link_once(id1, id2, link_type(dz), 0)
           end
         end
@@ -824,7 +852,7 @@ function NavTAK4_build(LEVEL)
       local A = MEZ.area
       local z = MEZ.floor_h
 
-      local step   = 64
+      local step   = ((LEVEL.map_W * LEVEL.map_H) <= 4096) and 32 or 64
       local margin = MEZZANINE.rail_thick + 16 + 8
 
       local grid = {}
@@ -1494,12 +1522,15 @@ function NavTAK4_build(LEVEL)
       for _ in pairs(set) do n = n + 1 end
       if n > 1 then fragrooms = fragrooms + 1 end
     end
+    local nlinks = 0
+    for _, lst in pairs(edges) do nlinks = nlinks + #lst end
     if fragrooms > 0 or nav_diag.topfail > 0 or nav_diag.botfail > 0
-    or nav_diag.frag > 0 or (LEVEL._tak4_low_count or 0) > 0 then
+    or nav_diag.frag > 0 or (LEVEL._tak4_low_count or 0) > 0
+    or num_nodes > 8000 or nlinks > 20000 then
       LEVEL._tak4_navdiag = string.format(
-        " | navdiag fragrooms=%d fragfail=%d mezz_topfail=%d mezz_botfail=%d lowfabs=%d",
+        " | navdiag fragrooms=%d fragfail=%d mezz_topfail=%d mezz_botfail=%d lowfabs=%d nodes=%d links=%d",
         fragrooms, nav_diag.frag, nav_diag.topfail, nav_diag.botfail,
-        LEVEL._tak4_low_count or 0)
+        LEVEL._tak4_low_count or 0, num_nodes, nlinks)
     end
   end
 
