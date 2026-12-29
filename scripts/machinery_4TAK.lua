@@ -101,6 +101,84 @@ function TAK4_MACHINERY.fabricate(LEVEL, room, name, text, T)
   return def
 end
 
+-- Place an assembly at authored size inside a world rect: pin the
+-- fitted size to the authored footprint (box_transform's fitted dims
+-- would otherwise stretch the assembly when the rotation swaps axes)
+-- and recompute the translation so the rotated authored rect lands
+-- exactly on rect.  Rigid parts (buttons, cars) thus never deform.
+function TAK4_MACHINERY.place_transform(T, rect, W, D)
+  local rot = (T.rotate or 0) % 360
+  local T2 = table.copy(T)
+  T2.fitted_x, T2.fitted_y = W, D
+  local minx, miny = math.huge, math.huge
+  for _, c in ipairs({{0, 0}, {W, 0}, {0, D}, {W, D}}) do
+    local rx, ry = geom.rotate_vec(c[1], c[2], rot)
+    minx = math.min(minx, rx)
+    miny = math.min(miny, ry)
+  end
+  T2.add_x = rect.x1 - minx
+  T2.add_y = rect.y1 - miny
+  return T2
+end
+
+-- The local point that maps to the world minimum corner of a car
+-- rectangle under the placement rotation.  Originless brush models
+-- (entity origin at the world origin) make the engine compute each
+-- train destination as corner - car_mins, so corners must be
+-- authored at this point or rotated placements displace the car.
+function TAK4_MACHINERY.corner_point(rot, x1, y1, x2, y2)
+  rot = (rot or 0) % 360
+  if rot == 90 then return x1, y2
+  elseif rot == 180 then return x2, y2
+  elseif rot == 270 then return x2, y1 end
+  return x1, y1
+end
+
+-- Emit a path_corner chain.  corners: {{x,y,z,wait,speed}, ...} in
+-- builder-local coordinates.  With cycle=true the last corner targets
+-- the first; otherwise corners are terminal (elevator stops, selected
+-- by buttons instead of chaining).  Returns the corner names.
+function TAK4_MACHINERY.path(b, base, corners, cycle)
+  local names = {}
+  for i, c in ipairs(corners) do
+    local name = base .. "_" .. (i - 1)
+    names[i] = name
+    local props = { origin = string.format("%s %s %s", c[1], c[2], c[3]),
+                    targetname = name, wait = c.wait or -1 }
+    if c.speed then props.speed = c.speed end
+    local nxt = corners[i + 1]
+    if nxt then props.target = base .. "_" .. i
+    elseif cycle then props.target = names[1] end
+    b:entity("path_corner", props)
+  end
+  return names
+end
+
+-- A touch button (func_button, no health/targetname so it fires on
+-- touch and cannot be shot).  o = {control, stop, angle, box={...},
+-- tex, movewith=<train base or nil>, pips=count or nil, target}.  Pips
+-- are extra brushes of the same entity, above the button face.
+function TAK4_MACHINERY.button(b, o)
+  local props = { angle = o.angle, lip = o.lip or 5, wait = o.wait or 1,
+                  speed = o.speed or 56 }
+  if o.target then props.target = o.target end
+  if o.stop then props.pathtarget = o.stop end
+  if o.movewith then props.movewith = o.movewith end
+  local x, y, z, X, Y, Z = o.box[1], o.box[2], o.box[3], o.box[4], o.box[5], o.box[6]
+  b:entity("func_button", props, function()
+    b:box(x, y, z, X, Y, Z, o.tex, 0)
+    if o.extra then o.extra(b) end
+    if o.pips and o.pips > 0 then
+      local n = math.min(o.pips, 6)
+      local total = n * 5 - 2
+      local x0 = math.floor(x + ((X - x) - total) / 2)
+      for j = 0, n - 1 do
+        b:box(x0 + j * 5, Y - 4, Z + 6, x0 + j * 5 + 3, Y, Z + 12, LAMP, TRIM)
+      end
+    end
+  end)
+end
+
 ----------------------------------------------------------------
 -- Freight elevator
 --
@@ -127,26 +205,9 @@ function TAK4_MACHINERY.elevator(LEVEL, room, T, opts)
   local top_deck = floors[#floors]
   local H = top_deck + 96
 
-  -- Place at authored size: box_transform's fitted dims describe the
-  -- target rect in world axes, which would stretch the assembly when
-  -- the placement rotation swaps axes.  Pin fitted to the authored
-  -- footprint (no scaling -- buttons must not deform) and recompute
-  -- the translation so the rotated authored rect lands on the shaft.
   local rect = assert(opts.rect)
   local rot = (T.rotate or 0) % 360
-  local T2 = table.copy(T)
-  T2.fitted_x, T2.fitted_y = W, D
-  do
-    local minx, miny = math.huge, math.huge
-    for _, c in ipairs({{0, 0}, {W, 0}, {0, D}, {W, D}}) do
-      local rx, ry = geom.rotate_vec(c[1], c[2], rot)
-      minx = math.min(minx, rx)
-      miny = math.min(miny, ry)
-    end
-    T2.add_x = rect.x1 - minx
-    T2.add_y = rect.y1 - miny
-  end
-  T = T2
+  T = TAK4_MACHINERY.place_transform(T, rect, W, D)
 
   local b = TAK4_MACHINERY.builder()
   local base = "__AUTO___freight"
@@ -209,41 +270,25 @@ function TAK4_MACHINERY.elevator(LEVEL, room, T, opts)
       targetname = base .. "_control", target = base })
 
   local function button(stop, angle, x, y, z, X, Y, Z, tex, movewith)
-    local props = { angle = angle, lip = 5, wait = 1, speed = 56,
-                    target = base .. "_control",
-                    pathtarget = base .. "_" .. stop }
-    if movewith then props.movewith = base end
-    b:entity("func_button", props, function()
-      b:box(x, y, z, X, Y, Z, tex, 0)
-      if movewith then
-        -- Floor-indicator pips ride with their button (part of the
-        -- same brush entity): stop+1 lamps above the button face.
-        -- Static shaft-wall pips would be clipped by passing buttons.
-        local n = math.min(stop + 1, 6)
-        local total = n * 5 - 2
-        local x0 = math.floor(x + ((X - x) - total) / 2)
-        for j = 0, n - 1 do
-          b:box(x0 + j * 5, Y - 4, Z + 6, x0 + j * 5 + 3, Y, Z + 12, LAMP, trim)
-        end
-      end
-    end)
+    TAK4_MACHINERY.button(b,
+      { target = base .. "_control", stop = base .. "_" .. stop,
+        angle = angle, box = {x, y, z, X, Y, Z}, tex = tex,
+        movewith = movewith and base or nil,
+        pips = movewith and (stop + 1) or nil })
   end
 
-  -- The train's origin is the world origin (originless brush model),
-  -- so the engine computes each destination as corner - car_mins.
-  -- Author each corner at the local point that maps to the world
-  -- mins corner under the placement rotation; otherwise a rotated
-  -- placement displaces the car by the car footprint at spawn.
-  local cx, cy = 4, 20
-  if rot == 90 then cx, cy = 4, D - 20
-  elseif rot == 180 then cx, cy = W - 4, D - 20
-  elseif rot == 270 then cx, cy = W - 4, 20 end
+  -- Corners at the local point mapping to the world mins corner
+  -- (see TAK4_MACHINERY.corner_point); stops are terminal (selected
+  -- by buttons via trigger_elevator, not chained).
+  local cx, cy = TAK4_MACHINERY.corner_point(rot, 4, 20, W - 4, D - 20)
+  local corners = {}
+  for idx, deck in ipairs(floors) do
+    corners[idx] = {cx, cy, deck - 12, wait = -1}
+  end
+  TAK4_MACHINERY.path(b, base, corners, false)
 
   for idx, deck in ipairs(floors) do
     local i = idx - 1
-    b:entity("path_corner",
-      { origin = string.format("%d %d %d", cx, cy, deck - 12),
-        targetname = base .. "_" .. i, wait = -1 })
     -- east landing call (fixed to the shaft at this floor)
     button(i, 180, W - 8, 0, deck + 20, W, 18, deck + 52, HAZARD, false)
   end
@@ -268,4 +313,215 @@ function TAK4_MACHINERY.elevator(LEVEL, room, T, opts)
     "TAK4_Machinery_Elevator", b:text(), T)
   def.clearance = H
   return H
+end
+
+----------------------------------------------------------------
+-- Horizontal train on a straight track (cycle or elevator mode).
+--
+-- Local frame: +X along the path, car mins at (12,20,4), deck top at
+-- z=16.  opts: length (travel), car_len, car_wid, speed, wait,
+-- mode ("cycle" default), stops (elevator mode: car-min x offsets),
+-- rect (world footprint).  Cycle mode chains corners A->B->A;
+-- elevator mode uses trigger_elevator with named terminal corners,
+-- a riding panel and static platform calls per stop.
+function TAK4_MACHINERY.train(LEVEL, room, T, opts)
+  local L = assert(opts.length)
+  local CL = opts.car_len or 192
+  local CW = opts.car_wid or 96
+  local mode = opts.mode or "cycle"
+  local W = L + CL + 16
+  local D = (mode == "elevator") and (CW + 88) or (CW + 32)
+  local rect = assert(opts.rect)
+  local rot = (T.rotate or 0) % 360
+  T = TAK4_MACHINERY.place_transform(T, rect, W, D)
+
+  local b = TAK4_MACHINERY.builder()
+  local base = "__AUTO___train"
+  local detail, trim = DETAIL, TRIM
+
+  b:world(function()
+    b:box(0, 0, 0, W, D, 96, STEEL, CLIP)
+    -- track bed and repeating ties (repeat part)
+    b:box(0, 8, 0, W, 24 + CW, 4, BEAM)
+    for x = 16, W - 24, 32 do
+      b:box(x, 12, 4, x + 8, 20 + CW, 7, HAZARD, detail)
+    end
+    b:box(0, 16, 4, W, 24, 8, STEEL)
+    b:box(0, 16 + CW, 4, W, 24 + CW, 8, STEEL)
+    -- end buffers
+    b:box(0, 8, 0, 8, 24 + CW, 32, HAZARD)
+    b:box(W - 8, 8, 0, W, 24 + CW, 32, HAZARD)
+    if mode == "elevator" then
+      for idx, sx in ipairs(assert(opts.stops)) do
+        local cx = 12 + sx
+        -- platform slab beside the car, deck flush with car deck (16)
+        b:box(cx - 16, 24 + CW, 0, cx + CL + 16, 24 + CW + 64, 16, STEEL)
+        -- call post at the platform's far edge
+        b:box(cx + CL / 2 - 12, 24 + CW + 56, 16, cx + CL / 2 + 12, 24 + CW + 64, 64, STEEL)
+      end
+    end
+  end)
+
+  b:entity("func_train",
+    { targetname = base, target = base .. "_0",
+      speed = opts.speed or 80, dmg = 10 },
+    function()
+      b:box(12, 20, 4, 12 + CL, 20 + CW, 12, STEEL, 0)
+      b:box(20, 20, 12, 4 + CL, 20 + CW, 16, TREAD, 0)
+      -- low end walls and corner posts (sides stay open for boarding)
+      b:box(12, 20, 16, 20, 20 + CW, 48, STEEL, 0)
+      b:box(4 + CL, 20, 16, 12 + CL, 20 + CW, 48, STEEL, 0)
+      for _, px in ipairs({12, 4 + CL}) do
+        for _, py in ipairs({20, 12 + CW}) do
+          b:box(px, py, 16, px + 8, py + 8, 64, BEAM, 0)
+        end
+      end
+      -- cargo crates fixed on the deck
+      if CL >= 160 then
+        b:box(36, 32, 16, 84, 64, 48, BEAM, 0)
+        b:box(96, 44, 16, 136, 76, 40, HAZARD, 0)
+      end
+    end)
+
+  if mode == "elevator" then
+    local stops = assert(opts.stops)
+    b:entity("trigger_elevator",
+      { origin = string.format("%d %d %d", W / 2, D / 2, 80),
+        targetname = base .. "_control", target = base })
+    local corners = {}
+    for idx, sx in ipairs(stops) do
+      local cx, cy = TAK4_MACHINERY.corner_point(rot,
+        12 + sx, 20, 12 + sx + CL, 20 + CW)
+      corners[idx] = {cx, cy, 4, wait = -1}
+    end
+    TAK4_MACHINERY.path(b, base, corners, false)
+    local cols = math.max(1, math.floor((CL - 16 - 24) / 32) + 1)
+    assert(cols >= #stops, "train panel too narrow for stop count")
+    for idx, sx in ipairs(stops) do
+      local i = idx - 1
+      -- riding call panel on the car's near side
+      TAK4_MACHINERY.button(b,
+        { target = base .. "_control", stop = base .. "_" .. i,
+          angle = 270, box = {20 + i * 32, 12, 42, 44 + i * 32, 20, 66},
+          tex = "lbutt5_3", movewith = base, pips = i + 1 })
+      -- platform call facing the car
+      local px = 12 + sx + CL / 2
+      TAK4_MACHINERY.button(b,
+        { target = base .. "_control", stop = base .. "_" .. i,
+          angle = 270, box = {px - 12, 24 + CW + 48, 36, px + 12, 24 + CW + 56, 60},
+          tex = HAZARD })
+    end
+  else
+    local ax, ay = TAK4_MACHINERY.corner_point(rot, 12, 20, 12 + CL, 20 + CW)
+    local bx, by = TAK4_MACHINERY.corner_point(rot, 12 + L, 20, 12 + L + CL, 20 + CW)
+    TAK4_MACHINERY.path(b, base,
+      { {ax, ay, 4, wait = opts.wait or 2}, {bx, by, 4, wait = opts.wait or 2} },
+      true)
+  end
+
+  local def = TAK4_MACHINERY.fabricate(LEVEL, room,
+    "TAK4_Machinery_Train", b:text(), T)
+  return def
+end
+
+----------------------------------------------------------------
+-- Conveyor belt along local +X.  opts: length, width (belt, default
+-- 64), top (belt surface z, default 32), speed (stored on the entity;
+-- the engine carries riders at a fixed 100 u/s from the top face's
+-- CONTENTS_CURRENT_* bits, which the builder sets from the
+-- placement rotation), rect.
+function TAK4_MACHINERY.conveyor(LEVEL, room, T, opts)
+  local L = assert(opts.length)
+  local Wd = opts.width or 64
+  local top = opts.top or 32
+  local W, D = L, Wd + 12
+  local rect = assert(opts.rect)
+  local rot = (T.rotate or 0) % 360
+  T = TAK4_MACHINERY.place_transform(T, rect, W, D)
+  local cur_bit = ({[0] = 262144, [90] = 524288,
+                    [180] = 1048576, [270] = 2097152})[rot] or 262144
+
+  local b = TAK4_MACHINERY.builder()
+  local detail, trim = DETAIL, TRIM
+  b:world(function()
+    -- repeating legs (repeat part)
+    for x = 16, L - 16, 128 do
+      b:box(x, Wd / 2 - 2, 0, x + 16, Wd / 2 + 10, top - 8, BEAM)
+    end
+    -- side rails (stretch parts)
+    b:box(0, 0, top - 16, L, 6, top + 4, STEEL)
+    b:box(0, 6 + Wd, top - 16, L, 12 + Wd, top + 4, STEEL)
+    -- end rollers and drive motor
+    b:box(0, 0, top - 24, 8, D, top - 8, HAZARD)
+    b:box(L - 8, 0, top - 24, L, D, top - 8, HAZARD)
+    b:box(L - 48, D - 24, top - 32, L - 16, D, top, BEAM)
+    b:box(L - 48, D - 24, top - 32, L - 16, D, top - 24, HAZARD, trim)
+  end)
+  b:entity("func_conveyor",
+    { speed = opts.speed or 100, spawnflags = 1 },
+    function()
+      b:box(0, 6, top - 8, L, 6 + Wd, top, "belt1_2", 1 + cur_bit)
+    end)
+  return TAK4_MACHINERY.fabricate(LEVEL, room,
+    "TAK4_Machinery_Conveyor", b:text(), T)
+end
+
+----------------------------------------------------------------
+-- Hinged rotating door.  Local frame matches the legacy door fab:
+-- opening along X (w wide, h tall), frame depth 64, hinge origin
+-- brush at the panel's left edge.  Axis flag 64 rotates about world
+-- Z (the DLL's X_AXIS bit).  rotating_door_text is also used to
+-- generate the standard door fab definition.
+function TAK4_MACHINERY.rotating_door_text(opts)
+  opts = opts or {}
+  local W = opts.w or 128
+  local H = opts.h or 128
+  local b = TAK4_MACHINERY.builder()
+  b:world(function()
+    b:box(0, 0, -16, W, 64, 0, "floor3_1")
+    b:box(0, 0, H, W, 64, H + 16, "ceil1_1")
+    b:box(0, 0, 0, 16, 64, H, STEEL)
+    b:box(W - 16, 0, 0, W, 64, H, STEEL)
+    b:box(16, 0, H - 32, W - 16, 64, H, STEEL)
+  end)
+  b:entity("func_door_rotating",
+    { angle = 0, spawnflags = 64, speed = opts.speed or 120,
+      distance = opts.angle or 105, wait = opts.wait or -1,
+      dmg = opts.dmg or 2 },
+    function()
+      -- hinge origin brush (centre = pivot point)
+      b:box(8, 24, H / 2 - 8, 24, 40, H / 2 + 8, "ceil1_1", 16777216)
+      b:box(16, 28, 0, W - 16, 36, H - 32, "metal2_1", 0)
+      b:box(W - 24, 28, 0, W - 16, 36, H - 32, HAZARD, 0)
+      b:box(W - 32, 36, 40, W - 24, 44, 48, STEEL, 0)
+    end)
+  return b:text()
+end
+
+function TAK4_MACHINERY.rotating_door(LEVEL, room, T, opts)
+  opts = opts or {}
+  local W = opts.w or 128
+  T = TAK4_MACHINERY.place_transform(T, assert(opts.rect), W, 64)
+  return TAK4_MACHINERY.fabricate(LEVEL, room,
+    "TAK4_Machinery_RotatingDoor",
+    TAK4_MACHINERY.rotating_door_text(opts), T)
+end
+
+----------------------------------------------------------------
+-- Wall lever: plate on the wall (+Y into the room), arm button that
+-- depresses into the plate on touch.  Placed with spot_transform.
+function TAK4_MACHINERY.lever(LEVEL, room, T, opts)
+  local b = TAK4_MACHINERY.builder()
+  b:world(function()
+    b:box(0, 0, 0, 64, 8, 64, STEEL)
+    b:box(24, 8, 20, 40, 10, 52, LAMP, TRIM)
+  end)
+  TAK4_MACHINERY.button(b,
+    { angle = 270, box = {30, 8, 20, 34, 20, 54}, tex = STEEL,
+      extra = function(bb)
+        bb:box(28, 8, 8, 36, 20, 20, BEAM, 0)
+        bb:box(26, 6, 54, 38, 22, 62, HAZARD, 0)
+      end })
+  return TAK4_MACHINERY.fabricate(LEVEL, room,
+    "TAK4_Machinery_Lever", b:text(), T)
 end

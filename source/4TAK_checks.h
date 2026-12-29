@@ -320,69 +320,141 @@ struct BuildChecks
             }
             if (obstructed) Error(prefix + "rotor sweep obstructed");
         }
-        if (freight)
+        // Machinery validation: elevator-controlled trains (per-stop
+        // landing calls and car-riding selectors), roaming train path
+        // chains, rotating doors, and touch-only movewith buttons.
+        (void)freight;
         {
+            std::set<std::string> elevator_trains;
+            std::map<std::string, std::string> elevator_control;
+            for (const auto &e : entities)
+                if (e.get("classname") == "trigger_elevator")
+                {
+                    elevator_trains.insert(e.get("target"));
+                    elevator_control[e.get("target")] = e.get("targetname");
+                }
+            // Movewith buttons must be touch buttons: a health value
+            // would make them shootable, a targetname disables touch.
+            for (const auto &e : entities)
+            {
+                if (e.get("classname") != "func_button" || e.get("movewith").empty())
+                    continue;
+                if (!e.get("health").empty())
+                    Error(prefix + "shootable movewith button for " + e.get("pathtarget"));
+                if (!e.get("targetname").empty())
+                    Error(prefix + "movewith button would not be touchable for " + e.get("pathtarget"));
+            }
             int controllers = 0;
             for (const auto &e : entities)
             {
-                const auto train = e.get("target"), control = e.get("targetname");
-                if (e.get("classname") != "trigger_elevator" || train.find("_freight") == std::string::npos)
+                if (e.get("classname") != "func_train")
                     continue;
-                ++controllers;
-                const int errors_before = errors;
-                const auto &car = named[train];
-                if (car.size() != 1 || car.front()->get("classname") != "func_train" ||
-                    car.front()->get("target") != train + "_0")
-                    Error(prefix + "invalid freight train " + train);
-                int stop_count = 0;
-                while (stop_count < 64 && named.count(train + "_" + std::to_string(stop_count)) &&
-                       !named[train + "_" + std::to_string(stop_count)].empty())
-                    ++stop_count;
-                if (stop_count < 2)
-                    Error(prefix + "freight elevator has fewer than 2 stops: " + train);
-                for (int i = 0; i < stop_count; ++i)
+                const auto train = e.get("targetname");
+                if (train.empty())
                 {
-                    const auto stop = train + "_" + std::to_string(i);
-                    const auto &corner = named[stop];
-                    int calls = 0, selectors = 0;
-                    for (const auto *button : sources[control])
-                        if (button->get("classname") == "func_button" && button->get("pathtarget") == stop)
-                        {
-                            // Pushable only: a health value would make the
-                            // button shootable instead of +use-pressed.
-                            if (!button->get("health").empty())
-                                Error(prefix + "shootable freight button for stop " + stop);
-                            // Landing calls are fixed to the shaft. Car
-                            // selectors ride with the car via
-                            // movewith=<train> (one per destination on the
-                            // shared panel). Classify by movewith, not
-                            // angle: prefab rotation rewrites angles.
-                            // All must be touch buttons: no targetname
-                            // (disables touch).
-                            if (!button->get("targetname").empty())
-                                Error(prefix + "freight button would not be touchable for stop " + stop);
-                            if (button->get("movewith") == train)
-                            {
-                                ++selectors;
-                            }
-                            else if (button->get("movewith").empty())
-                            {
-                                ++calls;
-                            }
-                            else
-                            {
-                                Error(prefix + "freight button moves with wrong entity for stop " + stop);
-                            }
-                        }
-                    if (corner.size() != 1 || corner.front()->get("classname") != "path_corner" ||
-                        calls < 1 || selectors != 1)
-                        Error(prefix + "incomplete freight stop or controls: " + stop);
+                    Error(prefix + "func_train without targetname");
+                    continue;
                 }
-                if (errors == errors_before)
-                    lines.push_back(prefix + "freight: " + std::to_string(stop_count) +
-                                    " stops, landing calls and car-riding pushable selectors checked");
+                // Follow the corner chain (a cycle is allowed).
+                std::set<std::string> visited;
+                std::string cur = e.get("target");
+                bool chain_ok = true;
+                while (!cur.empty() && !visited.count(cur))
+                {
+                    visited.insert(cur);
+                    const auto &cn = named[cur];
+                    if (cn.size() != 1 || cn.front()->get("classname") != "path_corner")
+                    {
+                        Error(prefix + "train " + train + " path missing corner " + cur);
+                        chain_ok = false;
+                        break;
+                    }
+                    cur = cn.front()->get("target");
+                }
+                if (chain_ok && elevator_trains.count(train))
+                {
+                    ++controllers;
+                    const std::string &control = elevator_control[train];
+                    const int errors_before = errors;
+                    if (e.get("target") != train + "_0")
+                        Error(prefix + "invalid elevator train " + train);
+                    int stop_count = 0;
+                    while (stop_count < 64 && named.count(train + "_" + std::to_string(stop_count)) &&
+                           !named[train + "_" + std::to_string(stop_count)].empty())
+                        ++stop_count;
+                    if (stop_count < 2)
+                        Error(prefix + "elevator has fewer than 2 stops: " + train);
+                    for (int i = 0; i < stop_count; ++i)
+                    {
+                        const auto stop = train + "_" + std::to_string(i);
+                        const auto &corner = named[stop];
+                        int calls = 0, selectors = 0;
+                        for (const auto *button : sources[control])
+                            if (button->get("classname") == "func_button" && button->get("pathtarget") == stop)
+                            {
+                                // Classify by movewith, not angle: prefab
+                                // rotation rewrites angles.  Selectors ride
+                                // with the car; landing calls are fixed.
+                                if (button->get("movewith") == train)
+                                {
+                                    ++selectors;
+                                }
+                                else if (button->get("movewith").empty())
+                                {
+                                    ++calls;
+                                }
+                                else
+                                {
+                                    Error(prefix + "elevator button moves with wrong entity for stop " + stop);
+                                }
+                            }
+                        if (corner.size() != 1 || corner.front()->get("classname") != "path_corner" ||
+                            calls < 1 || selectors != 1)
+                            Error(prefix + "incomplete elevator stop or controls: " + stop);
+                    }
+                    if (errors == errors_before)
+                        lines.push_back(prefix + "elevator: " + std::to_string(stop_count) +
+                                        " stops, landing calls and car-riding pushable selectors checked");
+                }
+                else if (chain_ok && visited.size() < 2)
+                {
+                    Error(prefix + "train " + train + " path has fewer than 2 corners");
+                }
             }
-            if (controllers != 1) Error(prefix + "expected one freight controller");
+            if (controllers > 1) Error(prefix + "multiple elevator controllers");
+            // Rotating doors: origin inside the door brushes, a
+            // positive distance, and unambiguous axis flags.
+            for (const auto &e : entities)
+            {
+                if (e.get("classname") != "func_door_rotating")
+                    continue;
+                double org[3] = {0, 0, 0};
+                {
+                    std::istringstream os(e.get("origin"));
+                    if (!(os >> org[0] >> org[1] >> org[2]))
+                    {
+                        Error(prefix + "rotating door has no usable origin");
+                        continue;
+                    }
+                }
+                if (!(std::strtod(e.get("distance").c_str(), nullptr) > 0))
+                    Error(prefix + "rotating door without positive distance");
+                const long sflags = std::strtol(e.get("spawnflags").c_str(), nullptr, 10);
+                if ((sflags & 64) && (sflags & 128))
+                    Error(prefix + "rotating door has both axis flags set");
+                double mn[3] = {1e30, 1e30, 1e30}, mx[3] = {-1e30, -1e30, -1e30};
+                for (const auto &bb : e.brush_boxes)
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        mn[i] = std::min(mn[i], bb[i]);
+                        mx[i] = std::max(mx[i], bb[i + 3]);
+                    }
+                if (!e.brush_boxes.empty() &&
+                    (org[0] < mn[0] || org[0] > mx[0] ||
+                     org[1] < mn[1] || org[1] > mx[1] ||
+                     org[2] < mn[2] || org[2] > mx[2]))
+                    Error(prefix + "rotating door origin outside its brushes");
+            }
         }
         std::string summary = prefix + std::to_string(counts["info_player_start"]) + " SP / " +
             std::to_string(counts["info_player_coop"]) + " co-op starts, " +

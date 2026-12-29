@@ -2,22 +2,23 @@
 TAK4_FACILITY = {}
 
 local profiles = {}
-local function role(name, density, focus, console, pipe, vent, frame, fan)
+local function role(name, density, focus, console, pipe, vent, frame, fan, lever)
   profiles[name] = { density=density, focus=focus, fan=fan,
-    weights={light=1, console=console, pipe=pipe, vent=vent, frame=frame} }
+    weights={light=1, console=console, pipe=pipe, vent=vent, frame=frame,
+             lever=lever or 0} }
 end
 
 role("receiving",   1, "frame",   1,0,1,3)
-role("security",    2, "console", 3,0,1,2)
-role("dispatch",    2, "console", 4,0,1,2)
-role("freight",     1, "frame",   1,1,1,4,2)
+role("security",    2, "console", 3,0,1,2,nil,1)
+role("dispatch",    2, "console", 4,0,1,2,nil,1)
+role("freight",     1, "frame",   1,1,1,4,2,1)
 role("transit",     1, "frame",   1,0,2,3)
 role("storage",     1, "frame",   0,1,1,3)
-role("processing",  2, "pipe",    1,4,2,1,3)
-role("power",       2, "pipe",    1,5,1,2,4)
-role("control",     2, "console", 5,0,2,1)
+role("processing",  2, "pipe",    1,4,2,1,3,1)
+role("power",       2, "pipe",    1,5,1,2,4,2)
+role("control",     2, "console", 5,0,2,1,nil,2)
 role("ventilation", 2, "vent",    0,2,5,1,6)
-role("maintenance", 1, "vent",    0,3,3,1,5)
+role("maintenance", 1, "vent",    0,3,3,1,5,1)
 role("drainage",    1, "pipe",    0,5,1,0,2)
 role("passage",     0.5,"light",  0,0,1,1)
 role("yard",        0.6,"frame",  0,1,0,2)
@@ -468,6 +469,187 @@ local function yard_lighting(LEVEL,R,SEEDS)
   end
 end
 
+-- Longest straight runs of clear floor seeds along a wall, in both
+-- axes.  A run is {axis="x"|"y", seeds, len, z, walldir}; walldir is
+-- the compass direction from the run toward the wall (2/8 for x-runs,
+-- 4/6 for y-runs).
+local function wall_runs(LEVEL, SEEDS, A)
+  local runs = {}
+  local function wall_side(S, dir)
+    local N = S:raw_neighbor(dir, 1, SEEDS)
+    return (not N) or N.area ~= A
+  end
+  local function scan(axis, groups, walldirs)
+    for _, row in pairs(groups) do
+      table.sort(row, function(a, b)
+        return axis == "x" and a.sx < b.sx or a.sy < b.sy
+      end)
+      local cur, curwall = {}, nil
+      local function flush()
+        if #cur >= 3 then
+          local f, l = cur[1], cur[#cur]
+          table.insert(runs, { axis = axis, seeds = cur, walldir = curwall,
+            len = #cur * 128, z = A.floor_h,
+            x1 = math.min(f.x1, l.x1), y1 = math.min(f.y1, l.y1),
+            x2 = math.max(f.x2, l.x2), y2 = math.max(f.y2, l.y2) })
+        end
+        cur, curwall = {}, nil
+      end
+      for _, S in ipairs(row) do
+        local wd = nil
+        for _, d in ipairs(walldirs) do
+          if wall_side(S, d) then wd = d break end
+        end
+        if clear(LEVEL, A, S) and wd and wd == curwall and #cur > 0 and
+           ((axis == "x" and S.sx == cur[#cur].sx + 1) or
+            (axis == "y" and S.sy == cur[#cur].sy + 1)) then
+          table.insert(cur, S)
+        elseif clear(LEVEL, A, S) and wd then
+          flush()
+          cur, curwall = {S}, wd
+        else
+          flush()
+        end
+      end
+      flush()
+    end
+  end
+  local rows, cols = {}, {}
+  for _, S in ipairs(A.seeds) do
+    rows[S.sy] = rows[S.sy] or {}
+    table.insert(rows[S.sy], S)
+    cols[S.sx] = cols[S.sx] or {}
+    table.insert(cols[S.sx], S)
+  end
+  scan("x", rows, {2, 8})
+  scan("y", cols, {4, 6})
+  table.sort(runs, function(a, b) return a.len > b.len end)
+  return runs
+end
+
+local function reserve_run(LEVEL, A, run, top, name)
+  for _, S in ipairs(run.seeds) do
+    S:add_z_span({z1 = run.z, z2 = run.z + top, owner = A,
+                  kind = "machinery", name = name})
+    table.insert(A.room.solid_ents,
+      {x = (S.x1 + S.x2) / 2, y = (S.y1 + S.y2) / 2, r = 64,
+       z = run.z, h = top})
+  end
+end
+
+-- One cycle train and one conveyor along wall runs in suitable
+-- rooms, plus one wall lever in a lever-weighted room.
+local function install_machinery(LEVEL, SEEDS)
+  local train_done, conv_done, lever_done =
+    LEVEL.tak4_train_done, LEVEL.tak4_conv_done, LEVEL.tak4_lever_done
+  for _, R in ipairs(LEVEL.rooms) do
+    local p = R.tak4_plan
+    if not p then goto next_room end
+    local role = p.name
+    for _, A in ipairs(R.areas) do
+      if A.mode ~= "floor" or A.is_outdoor or A.is_cave or not A.floor_h then
+        goto next_area
+      end
+      if not (train_done and conv_done) then
+        for _, run in ipairs(wall_runs(LEVEL, SEEDS, A)) do
+          if not train_done and run.len >= 512 and
+             (role == "freight" or role == "yard" or role == "processing") then
+            local CL, CW = 192, 96
+            local L = run.len - CL - 16
+            local D = CW + 32
+            local rect, rot
+            if run.axis == "x" then
+              rot = 0
+              local y1 = (run.walldir == 2) and run.y1 or (run.y2 - D)
+              rect = {x1 = run.x1, y1 = y1, x2 = run.x1 + run.len, y2 = y1 + D}
+            else
+              rot = 90
+              local x1 = (run.walldir == 4) and run.x1 or (run.x2 - D)
+              rect = {x1 = x1, y1 = run.y1, x2 = x1 + D, y2 = run.y1 + run.len}
+            end
+            local T = Trans.box_transform(rect.x1, rect.y1, rect.x2, rect.y2,
+                                          run.z, rot == 0 and 2 or 6)
+            TAK4_MACHINERY.train(LEVEL, R, T,
+              { length = L, car_len = CL, car_wid = CW, speed = 80,
+                wait = 2, mode = "cycle", rect = rect })
+            reserve_run(LEVEL, A, run, 128, "train")
+            gui.printf("4TAK train: %s along %s wall run %d..%d\n",
+              R.name, run.axis, rect.x1, rect.y1)
+            train_done = true
+            LEVEL.tak4_train_done = true
+          elseif not conv_done and run.len >= 384 and
+             (role == "processing" or role == "freight" or role == "power") then
+            local Dd = 76
+            local rect, rot
+            if run.axis == "x" then
+              rot = 0
+              local y1 = (run.walldir == 2) and run.y1 or (run.y2 - Dd)
+              rect = {x1 = run.x1, y1 = y1, x2 = run.x1 + run.len, y2 = y1 + Dd}
+            else
+              rot = 90
+              local x1 = (run.walldir == 4) and run.x1 or (run.x2 - Dd)
+              rect = {x1 = x1, y1 = run.y1, x2 = x1 + Dd, y2 = run.y1 + run.len}
+            end
+            local T = Trans.box_transform(rect.x1, rect.y1, rect.x2, rect.y2,
+                                          run.z, rot == 0 and 2 or 6)
+            TAK4_MACHINERY.conveyor(LEVEL, R, T,
+              { length = run.len, width = 64, top = 32, speed = 100,
+                rect = rect })
+            reserve_run(LEVEL, A, run, 64, "conveyor")
+            gui.printf("4TAK conveyor: %s along %s wall run %d..%d\n",
+              R.name, run.axis, rect.x1, rect.y1)
+            conv_done = true
+            LEVEL.tak4_conv_done = true
+          end
+          if train_done and conv_done then break end
+        end
+      end
+      if not lever_done and (p.profile.weights.lever or 0) > 0 then
+        for _, S in ipairs(A.seeds) do
+          if S.diagonal or S.is_dead then goto next_seed end
+          for _, dir in ipairs({2, 4, 6, 8}) do
+            local N = S:raw_neighbor(dir, 1, SEEDS)
+            local P = S:raw_neighbor(10 - dir, 1, SEEDS)
+            if (N and N.area == A) or not P or P.area ~= A then goto next_dir end
+            local wdx = dir == 6 and 1 or dir == 4 and -1 or 0
+            local wdy = dir == 8 and 1 or dir == 2 and -1 or 0
+            local tx, ty = -wdy, wdx
+            local cx, cy = (S.x1 + S.x2) / 2, (S.y1 + S.y2) / 2
+            local x = cx + wdx * 62 - tx * 32
+            local y = cy + wdy * 62 - ty * 32
+            local z = A.floor_h
+            local free = true
+            for _, u in ipairs({-16, 0, 16}) do
+              for _, v in ipairs({0, 24}) do
+                local a, b = x + u * tx - v * wdx, y + u * ty - v * wdy
+                if gui.trace_ray(a, b, z + 1, a, b, z + 140, "p") or
+                   not gui.trace_ray(a, b, z + 1, a, b, z - 4, "p") then
+                  free = false
+                end
+              end
+            end
+            if free then
+              local T = Trans.spot_transform(x, y, z + 28, dir)
+              TAK4_MACHINERY.lever(LEVEL, R, T, {})
+              table.insert(R.solid_ents, {x = x, y = y, r = 14, z = z, h = 64})
+              gui.printf("4TAK lever: %s at %d,%d\n", R.name, x, y)
+              lever_done = true
+              LEVEL.tak4_lever_done = true
+              break
+            end
+            ::next_dir::
+          end
+          if lever_done then break end
+          ::next_seed::
+        end
+      end
+      if train_done and conv_done and lever_done then return end
+      ::next_area::
+    end
+    ::next_room::
+  end
+end
+
 function TAK4_FACILITY.install(LEVEL, SEEDS)
   local best
   for _,R in ipairs(LEVEL.rooms) do
@@ -504,6 +686,7 @@ function TAK4_FACILITY.install(LEVEL, SEEDS)
   local L = LEVEL.tak4_lamps
   gui.printf("4TAK lighting: %d sconces, %d ceiling fixtures, %d posts, sun=%s\n",
     L.sconce,L.ceiling,L.post,tostring(LEVEL.tak4_sun or false))
+  install_machinery(LEVEL, SEEDS)
   if not best then return end
   local S,A,def = best.S,best.A,best.def
   local z = A.ceil_h-Fab_load_map(def).bbox.dz
