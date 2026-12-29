@@ -307,7 +307,7 @@ function NavTAK4_build(LEVEL)
           -- point nodes per seed; sparse mode keeps the old two.
           -- Outdoor (nature/scenic) areas probe only even columns:
           -- half the horizontal density, coarser terrain facets.
-          local dense = (LEVEL.map_W * LEVEL.map_H) <= 4096
+          local dense = (LEVEL.map_W * LEVEL.map_H) <= 3000
           local outdoor_skip = (A.mode == "nature" or A.mode == "scenic")
             and (S.sx % 2 == 1)
           local probe_offsets = {}
