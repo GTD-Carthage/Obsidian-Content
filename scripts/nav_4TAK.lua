@@ -569,6 +569,35 @@ function NavTAK4_build(LEVEL)
     end
   end
 
+  -- intra-room direct connections (local doors/openings between
+  -- areas of one room): trace-validated links fail across closed
+  -- door panels, fragmenting the room graph.  Anchor the closest
+  -- node pair across each internal connection, like cross-room
+  -- anchors above.  Stair internal conns are bridged separately.
+  for _, R in pairs(LEVEL.rooms) do
+    for _, IC in pairs(R.internal_conns or {}) do
+      if IC.kind == "direct" and IC.A1 and IC.A2 then
+        local best_a, best_b, best_d
+        for id1, N1 in pairs(nodes) do
+          if N1.area == IC.A1 then
+            for id2, N2 in pairs(nodes) do
+              if N2.area == IC.A2 then
+                local d = (N1.x - N2.x) ^ 2 + (N1.y - N2.y) ^ 2
+                if not best_d or d < best_d then
+                  best_d, best_a, best_b = d, id1, id2
+                end
+              end
+            end
+          end
+        end
+        if best_a and best_b then
+          local dz = math.abs(nodes[best_a].z - nodes[best_b].z)
+          add_link_once(best_a, best_b, link_type(dz), 0)
+        end
+      end
+    end
+  end
+
   -- teleporter connections have no edges (and no shared geometry): the
   -- two ends are arbitrary spots, so join the main component of each
   -- room with a teleport link
@@ -674,7 +703,7 @@ function NavTAK4_build(LEVEL)
 
     if #rnodes > 1 then
       local guard = 0
-      while guard < 8 do
+      while guard < 48 do
         guard = guard + 1
         local subset = {}
         for _, id in ipairs(rnodes) do subset[id] = true end
@@ -703,7 +732,7 @@ function NavTAK4_build(LEVEL)
         end
         table.sort(pairs_list, function(p, q) return p[1] < q[1] end)
         local linked = false
-        for i = 1, math.min(24, #pairs_list) do
+        for i = 1, math.min(64, #pairs_list) do
           local _, ba, bb = pairs_list[i][1], pairs_list[i][2], pairs_list[i][3]
           local dz = math.abs(nodes[ba].z - nodes[bb].z)
           if dz <= 256 and link_ok(ba, bb) then
@@ -714,7 +743,48 @@ function NavTAK4_build(LEVEL)
         end
         if not linked then
           nav_diag.frag = nav_diag.frag + 1
+          -- diagnostic: report the closest pair and why it fails
+          if #pairs_list > 0 then
+            local _, ba, bb = pairs_list[1][1], pairs_list[1][2], pairs_list[1][3]
+            local A, B = nodes[ba], nodes[bb]
+            local why = "ok?"
+            local dist = math.sqrt((B.x - A.x) ^ 2 + (B.y - A.y) ^ 2)
+            local nsamp = math.min(12, math.max(2, math.ceil(dist / 48)))
+            if math.abs(A.z - B.z) > 24 then nsamp = math.min(12, nsamp + 2) end
+            for i = 1, nsamp do
+              local t = i / (nsamp + 1)
+              local x = A.x + (B.x - A.x) * t
+              local y = A.y + (B.y - A.y) * t
+              local z = A.z + (B.z - A.z) * t
+              if gui.trace_ray(x, y, z + 16, x, y, z + 56, "p") then
+                why = string.format("head@%.0f,%.0f,%.0f", x, y, z) ; break
+              end
+              if not gui.trace_ray(x, y, z + 16, x, y, z - 64, "p") then
+                why = string.format("floor@%.0f,%.0f,%.0f", x, y, z) ; break
+              end
+            end
+            gui.printf("NAVBRIDGE room=%s comps=%d bestpair=(%.0f,%.0f,%.0f ring=%s mezz=%s)-(%.0f,%.0f,%.0f ring=%s mezz=%s) dz=%.0f %s (tried %d pairs)\n",
+              tostring(R.id), ncomp, A.x, A.y, A.z, tostring(A.ring), tostring(A.mezz ~= nil),
+              B.x, B.y, B.z, tostring(B.ring), tostring(B.mezz ~= nil),
+              math.abs(A.z - B.z), why, math.min(64, #pairs_list))
+          end
           break
+        end
+      end
+
+      -- guard exhausted with components remaining (silent before)
+      do
+        local subset = {}
+        for _, id in ipairs(rnodes) do subset[id] = true end
+        local comp2 = components_of(subset)
+        local sizes2 = {}
+        for _, id in ipairs(rnodes) do sizes2[comp2[id]] = true end
+        local n2 = 0
+        for _ in pairs(sizes2) do n2 = n2 + 1 end
+        if n2 > 1 then
+          nav_diag.frag = nav_diag.frag + 1
+          gui.printf("NAVBRIDGE room=%s comps=%d guard exhausted after %d linkage iterations\n",
+            tostring(R.id), n2, guard)
         end
       end
     end
@@ -787,6 +857,37 @@ function NavTAK4_build(LEVEL)
         end
       end
 
+      -- corner nodes: the 64-grid + margin can miss slab/opening
+      -- corners, splitting the ring at gallery opening corners
+      local corner_pts = {
+        { MEZ.x1 + margin, MEZ.y1 + margin }, { MEZ.x2 - margin, MEZ.y1 + margin },
+        { MEZ.x1 + margin, MEZ.y2 - margin }, { MEZ.x2 - margin, MEZ.y2 - margin },
+      }
+      if MEZ.open_x1 then
+        corner_pts[#corner_pts + 1] = { MEZ.open_x1 - margin, MEZ.open_y1 - margin }
+        corner_pts[#corner_pts + 1] = { MEZ.open_x2 + margin, MEZ.open_y1 - margin }
+        corner_pts[#corner_pts + 1] = { MEZ.open_x1 - margin, MEZ.open_y2 + margin }
+        corner_pts[#corner_pts + 1] = { MEZ.open_x2 + margin, MEZ.open_y2 + margin }
+      end
+      for _, P in ipairs(corner_pts) do
+        if spot_ok(P[1], P[2]) then
+          local dup = false
+          for id in pairs(ring) do
+            local M = nodes[id]
+            if (M.x - P[1]) ^ 2 + (M.y - P[2]) ^ 2 < 32 * 32 then dup = true ; break end
+          end
+          if not dup then
+            local id = add_node(P[1], P[2], z, R, A, 0,
+                                string.format("mz%d:corner%.0f,%.0f", MEZ.id, P[1], P[2]), true)
+            nodes[id].mezz = MEZ
+            nodes[id].ring = true
+            mezz_nodes[id] = MEZ
+            ring[id] = true
+            ring_count = ring_count + 1
+          end
+        end
+      end
+
       -- horizontal links across adjacent mezzanine seeds
       for _, S in pairs(MEZ.seeds) do
         for gx = S.x1, S.x2 - 1, step do
@@ -826,7 +927,11 @@ function NavTAK4_build(LEVEL)
             end
           end
 
-          if not best_a then break end
+          if not best_a then
+            gui.printf("NAV: mezzanine %s ring bridging stuck (%d components, %d ring nodes)\n",
+              tostring(MEZ.name), cid, ring_count)
+            break
+          end
 
           add_link(best_a, best_b, LINK_WALK, 0)
         end
@@ -1166,6 +1271,67 @@ function NavTAK4_build(LEVEL)
           table.insert(repaired, tostring(R.name))
 
           gui.printf("NAV: added access teleporter to %s\n", tostring(R.name))
+        end
+      end
+    end
+  end
+
+  -- mezzanine islands: upper floors whose stair foot linked only
+  -- to a lower-floor island (terrain fragmentation) get their own
+  -- access pad to the foot's component
+  if next(mezz_nodes) then
+    local seen2 = flood_from_start(false)
+    for _, MEZ in ipairs(LEVEL.mezzanines or {}) do
+      local any_unreached = false
+      for id, M in pairs(mezz_nodes) do
+        if M == MEZ and not seen2[id] then any_unreached = true ; break end
+      end
+
+      if any_unreached then
+        -- destination: lower node linked from the lowest stair node
+        local foot, dest
+        for id, M in pairs(mezz_nodes) do
+          if M == MEZ and not nodes[id].ring then
+            if not foot or nodes[id].z < nodes[foot].z then foot = id end
+          end
+        end
+        if foot then
+          -- BFS over the foot's component for a node with a landing
+          local bfs_seen = { [foot] = true }
+          local queue = { foot }
+          local head = 1
+          while head <= #queue and not dest do
+            local id = queue[head]; head = head + 1
+            for _, E in ipairs(edges[id] or {}) do
+              if not bfs_seen[E.to] then
+                bfs_seen[E.to] = true
+                if not nodes[E.to].mezz and landing(E.to) then dest = E.to ; break end
+                table.insert(queue, E.to)
+              end
+            end
+          end
+        end
+
+        if dest then
+          local N = nodes[dest]
+          local best, best_d
+          for id in pairs(seen2) do
+            local M = nodes[id]
+            if M.room and M.room.quest == N.room.quest and not M.mezz
+            and not N.room.is_secret and not M.room.is_secret
+            and landing(id) then
+              local d = (M.x - N.x) ^ 2 + (M.y - N.y) ^ 2
+              if not best_d or d < best_d then best_d = d; best = id end
+            end
+          end
+
+          if best then
+            fix_count = fix_count + 1
+            add_access_teleporter(best, dest, fix_count)
+            table.insert(repaired, tostring(MEZ.name))
+            gui.printf("NAV: added access teleporter to %s island\n", tostring(MEZ.name))
+            seen2 = flood_from_start(false)
+          end
         end
       end
     end
