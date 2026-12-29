@@ -165,7 +165,9 @@ function TAK4_MACHINERY.button(b, o)
   if o.stop then props.pathtarget = o.stop end
   if o.movewith then props.movewith = o.movewith end
   local x, y, z, X, Y, Z = o.box[1], o.box[2], o.box[3], o.box[4], o.box[5], o.box[6]
-  b:entity("func_button", props, function()
+  -- riding selectors use func_trainbutton (no press travel, so the
+  -- panel stays locked to the car through bends/rotations)
+  b:entity(o.cls or "func_button", props, function()
     b:box(x, y, z, X, Y, Z, o.tex, 0)
     if o.extra then o.extra(b) end
     if o.pips and o.pips > 0 then
@@ -273,6 +275,7 @@ function TAK4_MACHINERY.elevator(LEVEL, room, T, opts)
     TAK4_MACHINERY.button(b,
       { target = base .. "_control", stop = base .. "_" .. stop,
         angle = angle, box = {x, y, z, X, Y, Z}, tex = tex,
+        cls = movewith and "func_trainbutton" or nil,
         movewith = movewith and base or nil,
         pips = movewith and (stop + 1) or nil })
   end
@@ -281,9 +284,10 @@ function TAK4_MACHINERY.elevator(LEVEL, room, T, opts)
   -- (see TAK4_MACHINERY.corner_point); stops are terminal (selected
   -- by buttons via trigger_elevator, not chained).
   local cx, cy = TAK4_MACHINERY.corner_point(rot, 4, 20, W - 4, D - 20)
+  local approach = opts.approach or math.max(24, math.floor(speed * 0.4))
   local corners = {}
   for idx, deck in ipairs(floors) do
-    corners[idx] = {cx, cy, deck - 12, wait = -1}
+    corners[idx] = {cx, cy, deck - 12, wait = -1, speed = approach}
   end
   TAK4_MACHINERY.path(b, base, corners, false)
 
@@ -388,11 +392,12 @@ function TAK4_MACHINERY.train(LEVEL, room, T, opts)
     b:entity("trigger_elevator",
       { origin = string.format("%d %d %d", W / 2, D / 2, 80),
         targetname = base .. "_control", target = base })
+    local approach = opts.approach or math.max(24, math.floor((opts.speed or 80) * 0.4))
     local corners = {}
     for idx, sx in ipairs(stops) do
       local cx, cy = TAK4_MACHINERY.corner_point(rot,
         12 + sx, 20, 12 + sx + CL, 20 + CW)
-      corners[idx] = {cx, cy, 4, wait = -1}
+      corners[idx] = {cx, cy, 4, wait = -1, speed = approach}
     end
     TAK4_MACHINERY.path(b, base, corners, false)
     local cols = math.max(1, math.floor((CL - 16 - 24) / 32) + 1)
@@ -403,7 +408,8 @@ function TAK4_MACHINERY.train(LEVEL, room, T, opts)
       TAK4_MACHINERY.button(b,
         { target = base .. "_control", stop = base .. "_" .. i,
           angle = 270, box = {20 + i * 32, 12, 42, 44 + i * 32, 20, 66},
-          tex = "lbutt5_3", movewith = base, pips = i + 1 })
+          tex = "lbutt5_3", cls = "func_trainbutton",
+          movewith = base, pips = i + 1 })
       -- platform call facing the car
       local px = 12 + sx + CL / 2
       TAK4_MACHINERY.button(b,
@@ -710,7 +716,8 @@ function TAK4_MACHINERY.train_route(LEVEL, room, opts)
     local along_x = dx ~= 0
     local w, d = along_x and CL or CW, along_x and CW or CL
     local cx, cy = seed_center_local(S, ox, oy)
-    corners[ci] = {cx - w / 2, cy - d / 2, 4, wait = -1}
+    local approach = opts.approach or math.max(24, math.floor((opts.speed or 80) * 0.4))
+    corners[ci] = {cx - w / 2, cy - d / 2, 4, wait = -1, speed = approach}
   end
   TAK4_MACHINERY.path(b, base, corners, false)
 
@@ -725,7 +732,8 @@ function TAK4_MACHINERY.train_route(LEVEL, room, opts)
       math.max(pb[1], pb[1] + ux * 24 + vx * 8), math.max(pb[2], pb[2] + uy * 24 + vy * 8), 66}
     TAK4_MACHINERY.button(b,
       { target = base .. "_control", stop = base .. "_" .. i,
-        angle = 270, box = box, tex = "lbutt5_3", movewith = base, pips = ci })
+        angle = 270, box = box, tex = "lbutt5_3", cls = "func_trainbutton",
+        movewith = base, pips = ci })
     local call = seeds[si]._tak4_call
     seeds[si]._tak4_call = nil
     if call then

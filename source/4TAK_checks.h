@@ -207,7 +207,8 @@ struct BuildChecks
             static const std::set<std::string> brushClasses = {
                 "func_areaportal", "func_button", "func_conveyor", "func_door", "func_door_rotating",
                 "func_door_secret", "func_door_secret2", "func_explosive", "func_killbox", "func_object",
-                "func_plat", "func_plat2", "func_rotating", "func_train", "func_wall", "func_water",
+                "func_plat", "func_plat2", "func_rotating", "func_rotating_dh", "func_train",
+                "func_trainbutton", "func_wall", "func_water",
                 "trigger_hurt", "trigger_monsterjump", "trigger_once", "trigger_multiple", "trigger_push",
                 "trigger_gravity", "trigger_teleport", "trigger_coop_relay"
             };
@@ -337,9 +338,11 @@ struct BuildChecks
                 }
             // Movewith buttons must be touch buttons: a health value
             // would make them shootable, a targetname disables touch.
+            // (func_trainbutton is the Lazarus car-panel variant.)
             for (const auto &e : entities)
             {
-                if (e.get("classname") != "func_button" || e.get("movewith").empty())
+                if ((e.get("classname") != "func_button" &&
+                     e.get("classname") != "func_trainbutton") || e.get("movewith").empty())
                     continue;
                 if (!e.get("health").empty())
                     Error(prefix + "shootable movewith button for " + e.get("pathtarget"));
@@ -395,7 +398,9 @@ struct BuildChecks
                         const auto &corner = named[stop];
                         int calls = 0, selectors = 0;
                         for (const auto *button : sources[control])
-                            if (button->get("classname") == "func_button" && button->get("pathtarget") == stop)
+                            if ((button->get("classname") == "func_button" ||
+                                 button->get("classname") == "func_trainbutton") &&
+                                button->get("pathtarget") == stop)
                             {
                                 // Classify by movewith, not angle: prefab
                                 // rotation rewrites angles.  Selectors ride
