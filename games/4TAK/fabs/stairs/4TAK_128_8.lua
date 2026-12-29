@@ -1,0 +1,24 @@
+--
+-- 4TAK 128 8 stair (generated component)
+--
+
+PREFABS.TAK4_Stair_128_8 =
+{
+  file   = "stairs/4TAK_128_8.map",
+  
+  prob   = 400,
+  
+  where  = "seeds",
+  shape  = "any",
+  
+  seed_w = 1,
+  seed_h = 1,
+  
+  x_fit  = "stretch",
+  y_fit  = "stretch",
+  
+  bound_z1 = 0,
+  bound_z2 = 256,
+  
+  delta_h = 128,
+}

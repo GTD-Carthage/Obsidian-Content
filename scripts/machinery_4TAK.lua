@@ -597,6 +597,7 @@ function TAK4_MACHINERY.train_route(LEVEL, room, opts)
     maxx, maxy = math.max(maxx, P.x2), math.max(maxy, P.y2)
   end
   ox, oy, W, D = minx, miny, maxx - minx, maxy - miny
+  local calls = {}
 
   b:world(function()
     for _, r in ipairs(runs) do
@@ -662,7 +663,7 @@ function TAK4_MACHINERY.train_route(LEVEL, room, opts)
           b:box(cx - 12, pcy - 4, 16, cx + 12, pcy + 4, 64, STEEL)
           cbox = {cx - 12, pcy + 4, 36, cx + 12, pcy + 12, 60}
         end
-        S._tak4_call = {box = cbox, angle = DIR_ANGLE[(-px) .. "," .. (-py)] or 0}
+        calls[si] = {box = cbox, angle = DIR_ANGLE[(-px) .. "," .. (-py)] or 0}
       end
     end
   end)
@@ -734,13 +735,11 @@ function TAK4_MACHINERY.train_route(LEVEL, room, opts)
       { target = base .. "_control", stop = base .. "_" .. i,
         angle = 270, box = box, tex = "lbutt5_3", cls = "func_trainbutton",
         movewith = base, pips = ci })
-    local call = seeds[si]._tak4_call
-    seeds[si]._tak4_call = nil
-    if call then
-      TAK4_MACHINERY.button(b,
-        { target = base .. "_control", stop = base .. "_" .. i,
-          angle = call.angle, box = call.box, tex = HAZARD })
-    end
+    local call = calls[si]
+    assert(call, "train_route: missing platform call for stop " .. si)
+    TAK4_MACHINERY.button(b,
+      { target = base .. "_control", stop = base .. "_" .. i,
+        angle = call.angle, box = call.box, tex = HAZARD })
   end
 
   local T = Trans.box_transform(ox, oy, ox + W, oy + D, opts.z, 2)

@@ -657,7 +657,13 @@ local function plan_one_route(LEVEL, SEEDS, comp, opts)
       end
       for _, d in ipairs(ROUTE_DIRS) do
         local N = seed_at(S.sx + d[1], S.sy + d[2])
-        if N and not opts.reserved[N] and route_seed_ok(N, opts.min_clear) and
+        -- simple paths only: never revisit a seed already on the path
+        local revisit, wst = false, cur
+        while wst do
+          if wst.S == N then revisit = true break end
+          wst = wst.prev
+        end
+        if N and not revisit and not opts.reserved[N] and route_seed_ok(N, opts.min_clear) and
            N.area.floor_h == S.area.floor_h then
           local same_room = N.area.room == S.area.room
           if same_room or comp[N.area.room] == comp[SRC.area.room] then
