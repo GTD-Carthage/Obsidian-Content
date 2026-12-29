@@ -127,6 +127,27 @@ function TAK4_MACHINERY.elevator(LEVEL, room, T, opts)
   local top_deck = floors[#floors]
   local H = top_deck + 96
 
+  -- Place at authored size: box_transform's fitted dims describe the
+  -- target rect in world axes, which would stretch the assembly when
+  -- the placement rotation swaps axes.  Pin fitted to the authored
+  -- footprint (no scaling -- buttons must not deform) and recompute
+  -- the translation so the rotated authored rect lands on the shaft.
+  local rect = assert(opts.rect)
+  local rot = (T.rotate or 0) % 360
+  local T2 = table.copy(T)
+  T2.fitted_x, T2.fitted_y = W, D
+  do
+    local minx, miny = math.huge, math.huge
+    for _, c in ipairs({{0, 0}, {W, 0}, {0, D}, {W, D}}) do
+      local rx, ry = geom.rotate_vec(c[1], c[2], rot)
+      minx = math.min(minx, rx)
+      miny = math.min(miny, ry)
+    end
+    T2.add_x = rect.x1 - minx
+    T2.add_y = rect.y1 - miny
+  end
+  T = T2
+
   local b = TAK4_MACHINERY.builder()
   local base = "__AUTO___freight"
   local detail, trim = DETAIL, TRIM
@@ -211,7 +232,6 @@ function TAK4_MACHINERY.elevator(LEVEL, room, T, opts)
   -- Author each corner at the local point that maps to the world
   -- mins corner under the placement rotation; otherwise a rotated
   -- placement displaces the car by the car footprint at spawn.
-  local rot = (T.rotate or 0) % 360
   local cx, cy = 4, 20
   if rot == 90 then cx, cy = 4, D - 20
   elseif rot == 180 then cx, cy = W - 4, D - 20
@@ -228,15 +248,17 @@ function TAK4_MACHINERY.elevator(LEVEL, room, T, opts)
   -- west landing call at the ground floor
   button(0, 0, 0, 0, deck0 + 20, 8, 18, deck0 + 52, HAZARD, false)
 
-  -- Single destination panel rides with the car on the back wall.
-  -- Buttons stay 24x24 on a 32 pitch and wrap into rows.
+  -- Single destination panel rides with the car on the back wall:
+  -- one row of 24x24 buttons at pitch 32.  Pitch must stay >= player
+  -- hull width for touch selection to be unambiguous, and a second
+  -- row would sit above hull reach, so the shaft must be wide enough
+  -- for every floor (freight_site guarantees cols >= #floors).
   local cols = math.max(1, math.floor((W - 20 - 24) / 32) + 1)
+  assert(cols >= #floors, "elevator panel too narrow for floor count")
   for idx, deck in ipairs(floors) do
     local i = idx - 1
-    local col = i % cols
-    local row = math.floor(i / cols)
-    local x = 20 + col * 32
-    local z = deck0 + 26 + row * 32
+    local x = 20 + i * 32
+    local z = deck0 + 26
     button(i, 90, x, D - 20, z, x + 24, D - 12, z + 24, "lbutt5_3", true)
   end
 

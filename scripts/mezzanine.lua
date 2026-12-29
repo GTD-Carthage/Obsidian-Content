@@ -397,8 +397,7 @@ local function freight_site(LEVEL, SEEDS, M, info)
   local n_max = math.min(6, math.floor((avail - 96) / rise) + 1)
   if n_max < 2 then return end
   local n = n_max
-  local shaft_top = (n - 1) * rise + 96
-  local need_ceil = M.base_h + shaft_top + 16
+  local shaft_top, need_ceil
   local function clear(S)
     return mez_seed_usable(S) and S.area == M.area and S:z_span_count() == 0 and
       (S.floor_h or S.area.floor_h) == M.base_h and
@@ -410,7 +409,18 @@ local function freight_site(LEVEL, SEEDS, M, info)
     for k = 0, n - 1 do decks[k + 1] = (k == 0) and 16 or k * rise end
     return decks
   end
-  for _,wide in ipairs({true, false}) do
+  -- The destination panel is a single row of 24x24 buttons at pitch
+  -- 32 (hull-touch selection is unambiguous only at pitch >= hull
+  -- width): a 1-seed shaft fits 3 buttons, a 2-seed shaft fits 7.
+  -- More than 3 floors therefore require the wide shaft; if none is
+  -- found, serve 3 floors on the narrow shaft.
+  local attempts = (n > 3) and { {wide = true, n = n}, {wide = false, n = 3} }
+                            or { {wide = true, n = n}, {wide = false, n = n} }
+  for _,att in ipairs(attempts) do
+    local wide = att.wide
+    n = att.n
+    shaft_top = (n - 1) * rise + 96
+    need_ceil = M.base_h + shaft_top + 16
     for _,dir in ipairs({4,6,2,8}) do
       local vertical = dir == 4 or dir == 6
       local lo,hi = M.y1,M.y2
@@ -429,7 +439,12 @@ local function freight_site(LEVEL, SEEDS, M, info)
           local fdirs = vertical and {2,8} or {4,6}
           for _,fd in ipairs(fdirs) do
             local cand = S:raw_neighbor(fd,1,SEEDS)
-            if cand and clear(cand) then S2 = cand break end
+            -- The second shaft seed must lie outside this mezzanine's
+            -- own footprint, or its machinery span would collide with
+            -- the mezzanine's room spans on that seed.
+            local outside = cand and (cand.x2 <= M.x1 or cand.x1 >= M.x2 or
+                                      cand.y2 <= M.y1 or cand.y1 >= M.y2)
+            if cand and outside and clear(cand) then S2 = cand break end
           end
           if not S2 then goto next_c end
         end
@@ -451,9 +466,17 @@ local function freight_site(LEVEL, SEEDS, M, info)
           LEVEL.freight, M.freight, info.freight = lift,lift,lift
           S.must_walk, apron.must_walk, D.must_walk = true,true,true
           if S2 then S2.must_walk = true end
-          for _,cell in ipairs({S,S2,apron,D}) do
+          -- Only shaft seeds carry the machinery span (deck/apron seeds
+          -- may lie inside the mezzanine footprint, where their own
+          -- room spans would collide with it); all reserved cells get
+          -- solid-entity exclusion.
+          for _,cell in ipairs({S,S2}) do
             if cell then
               cell:add_z_span({z1=M.base_h,z2=M.base_h+shaft_top,owner=M,kind="machinery",name="freight"})
+            end
+          end
+          for _,cell in ipairs({S,S2,apron,D}) do
+            if cell then
               table.insert(M.room.solid_ents,{x=cell.x1+64,y=cell.y1+64,r=64,z=M.base_h,h=shaft_top})
             end
           end
@@ -724,7 +747,7 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
     local decks = {}
     for k = 0, F.n - 1 do decks[k + 1] = (k == 0) and 16 or k * rise end
     TAK4_MACHINERY.elevator(LEVEL, R, T,
-      { floors = decks, shaft_w = F.shaft_w, shaft_d = 128 })
+      { floors = decks, shaft_w = F.shaft_w, shaft_d = 128, rect = rect })
     -- Extra landing decks above the mezzanine floor (k >= 2). Leave the
     -- side toward the balcony centre open for a walk-off return.
     local function guard_at(dz)

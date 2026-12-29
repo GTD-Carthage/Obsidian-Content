@@ -1111,12 +1111,6 @@ hardrestart:;
         }
 #endif
         ShowInfo();
-#if defined _WIN32 && !defined OBSIDIAN_CONSOLE_ONLY
-        printf("\nClose window when finished...");
-        do
-        {
-        } while (true);
-#endif
         exit(EXIT_SUCCESS);
     }
     else if (argv::Find(0, "version") >= 0)
@@ -1130,13 +1124,6 @@ hardrestart:;
         }
 #endif
         ShowVersion();
-#if defined _WIN32 && !defined OBSIDIAN_CONSOLE_ONLY
-        printf("\nClose window when finished...");
-        do
-        {
-        } while (true);
-
-#endif
         exit(EXIT_SUCCESS);
     }
 
@@ -1338,13 +1325,6 @@ softrestart:;
         {
             ob_print_reference();
             RefClose();
-#if defined _WIN32 && !defined OBSIDIAN_CONSOLE_ONLY
-            printf("\nClose window when finished...");
-
-            do
-            {
-            } while (true);
-#endif
             Main::Shutdown(false);
             return 0;
         }
@@ -1352,13 +1332,6 @@ softrestart:;
         if (argv::Find(0, "printref-json") >= 0)
         {
             ob_print_reference_json();
-#if defined _WIN32 && !defined OBSIDIAN_CONSOLE_ONLY
-            printf("\nClose window when finished...");
-
-            do
-            {
-            } while (true);
-#endif
             Main::Shutdown(false);
             return 0;
         }
@@ -1409,12 +1382,6 @@ softrestart:;
                      "parameter?\n");
 
             Main::Shutdown(false);
-#if defined _WIN32 && !defined OBSIDIAN_CONSOLE_ONLY
-            printf("\nClose window when finished...");
-            do
-            {
-            } while (true);
-#endif
             return EXIT_FAILURE;
         }
 
@@ -1427,12 +1394,6 @@ softrestart:;
             LogPrint("FAILED!\n");
 
             Main::Shutdown(false);
-#if defined _WIN32 && !defined OBSIDIAN_CONSOLE_ONLY
-            printf("\nClose window when finished...");
-            do
-            {
-            } while (true);
-#endif
             return EXIT_FAILURE;
         }
         Main::Shutdown(false);

@@ -351,15 +351,6 @@ void ProgStatus(const char *message, ...)
 #endif
 
     Main::Shutdown(true);
-#if defined _WIN32 && !defined OBSIDIAN_CONSOLE_ONLY
-    if (batch_mode)
-    {
-        printf("\nClose window when finished...");
-        do
-        {
-        } while (true);
-    }
-#endif
     exit(9);
 }
 

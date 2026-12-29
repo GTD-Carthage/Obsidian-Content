@@ -303,8 +303,12 @@ void PlanePoints(const std::vector<PolyVertex> &poly, const brush_plane_c &P, bo
         return;
     }
 
-    const bool uncapped_top    = is_top && (P.z >= EXTREME_H - 1);
-    const bool uncapped_bottom = !is_top && (P.z <= -EXTREME_H + 1);
+    // Omitted planes reach the writer with CSG sentinel intercepts at
+    // or beyond the cap heights (an omitted top can arrive sitting on
+    // the bottom cap).  Treat those as uncapped too, otherwise the cap
+    // brush collapses to zero height and fails to seal.
+    const bool uncapped_top    = is_top && (P.z >= EXTREME_H - 1 || P.z <= bottom_cap + 1);
+    const bool uncapped_bottom = !is_top && (P.z <= -EXTREME_H + 1 || P.z >= top_cap - 1);
 
     for (int i = 0; i < 3; i++)
     {
@@ -579,8 +583,8 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
         NormalizePolygon(B, p);
         if (p.size() != 4 || p[0].y != p[1].y || p[1].x != p[2].x ||
             p[2].y != p[3].y || p[3].x != p[0].x) continue;
-        double lo = B->b.z <= -EXTREME_H + 1 ? bottom_cap : B->b.z;
-        double hi = B->t.z >= EXTREME_H - 1 ? top_cap : B->t.z;
+        double lo = (B->b.z <= -EXTREME_H + 1 || B->b.z >= top_cap - 1) ? bottom_cap : B->b.z;
+        double hi = (B->t.z >= EXTREME_H - 1 || B->t.z <= bottom_cap + 1) ? top_cap : B->t.z;
         if (hi - lo < 0.01) continue;
         BoxKey key;
         for (int k = 0; k < 4; ++k)
