@@ -215,10 +215,17 @@ local function build_wall(LEVEL, area, w)
   -- Extend the backing slab 8 units past the wall line (into the
   -- void side): flush slabs there are eaten by CSG region merging
   -- against chunk/floor slabs they merely touch edge-to-edge.
-  local T = placement(w.u1,w.u2, -8,8, w.z1)
-  T.fitted_z = height
-  T.tak4_floor = w.footing
-  TAK4_GEOMETRY.slab(LEVEL, T, material, prefix.."wall1", prefix.."wall1")
+  -- Keep the bay plan continuous across seams in long perimeter walls.
+  local start = w.u1
+  while start < w.u2 do
+    local stop = math.min(start+1024, w.u2)
+    if stop < w.u2 and w.u2-stop < 128 then stop = stop-128 end
+    local T = placement(start,stop, -8,8, w.z1)
+    T.fitted_z = height
+    T.tak4_floor = w.footing
+    TAK4_GEOMETRY.slab(LEVEL, T, material, prefix.."wall1", prefix.."wall1")
+    start = stop
+  end
   if w.plain or height < 80 or length < 96 then return end
 
   local spacing = (area.mode == "scenic" or area.is_outdoor) and 384 or 256
@@ -336,7 +343,10 @@ local function sweep(rects, along, finish, across, far)
   local result = {}
   for _,r in ipairs(rects) do
     local prev = result[#result]
-    if prev and prev[finish] == r[along] and prev[across] == r[across] and
+    -- Match the writer's span limit. Once a whole scenic strip has
+    -- become a single brush, a limit on later merges cannot shorten it.
+    if prev and r[finish]-prev[along] <= 1024 and
+       prev[finish] == r[along] and prev[across] == r[across] and
        prev[far] == r[far] and compatible(prev.brush, r.brush) then
       prev[finish] = r[finish]
     else

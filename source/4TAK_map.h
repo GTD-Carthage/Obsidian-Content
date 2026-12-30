@@ -75,7 +75,8 @@ class MapWriter
     std::map<const csg_brush_c *, double> top_caps;
     double TopCapFor(const csg_brush_c *B) const;
 
-    void WriteBrush(const csg_brush_c *B, const double *lo, const double *hi);
+    struct WorldBuffer;
+    void WriteBrush(const csg_brush_c *B, const double *lo, const double *hi, WorldBuffer *world = nullptr);
     void PrintSide(const double p[3][3], const std::string &tex, const uv_matrix_c *uv, int contents, int surf,
                    int value);
 };

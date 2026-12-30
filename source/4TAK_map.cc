@@ -3,6 +3,7 @@
 //------------------------------------------------------------------------
 
 #include "4TAK_map.h"
+#include "4TAK_solids.h"
 
 #include <algorithm>
 #include <array>
@@ -749,6 +750,19 @@ double MapWriter::TopCapFor(const csg_brush_c *B) const
     return BrushTopCap(B, top_cap, bottom_cap);
 }
 
+struct MapWriter::WorldBuffer
+{
+    struct Side
+    {
+        double p[3][3];
+        std::string tex;
+        uv_matrix_c uv;
+        int contents, surf, value;
+    };
+    std::vector<Side> sides;
+    std::vector<Solids::Brush> solids;
+};
+
 size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
 {
     // Precompute neighbour-aware caps for omitted bottom planes:
@@ -829,7 +843,7 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
                 top_caps[B] = std::min(tcap, top_cap);
         }
     }
-    std::map<BoxKey, size_t> styles;
+    std::map<std::pair<BoxKey,bool>, size_t> styles;
     std::vector<BoxKey> style_keys;
     std::vector<WorldBox> boxes;
     std::vector<bool> removed(brushes.size());
@@ -852,7 +866,8 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
             key[k] = OutputFace(B, p[k].v->face, p[k].v->uv_mat, DEFAULT_WALL);
         key[4] = OutputFace(B, B->b.face, B->b.uv_mat, DEFAULT_CEIL);
         key[5] = OutputFace(B, B->t.face, B->t.uv_mat, DEFAULT_FLOOR);
-        const auto style = styles.emplace(key, styles.size()).first->second;
+        const auto style = styles.emplace(std::make_pair(key,B->props.getInt("roof_fill")!=0),
+                                          styles.size()).first->second;
         if (style == style_keys.size()) style_keys.push_back(key);
         boxes.push_back({i, style, {p[0].x,p[0].y,lo}, {p[2].x,p[2].y,hi}, false,
                          B->bkind == BKIND_Liquid});
@@ -923,16 +938,38 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
         }
         return sort_key(a) < sort_key(b);
     });
+    WorldBuffer world;
     for (size_t i : order)
     {
         const auto *B = brushes[i];
         const auto *box = replacements[i];
-        if (!box)
+        WriteBrush(B, box ? box->lo.data() : nullptr, box ? box->hi.data() : nullptr, &world);
+    }
+    auto clean = Solids::Partition(world.solids);
+    auto same_surface = [&](const Solids::Plane &a, const Solids::Plane &b) {
+        const auto &m = world.sides[a.material], &n = world.sides[b.material];
+        if (std::tie(m.tex,m.contents,m.surf,m.value)!=std::tie(n.tex,n.contents,n.surf,n.value))
+            return false;
+        const auto x=UnitFrame(world.sides[a.geometry].p,&m.uv);
+        const auto y=UnitFrame(world.sides[b.geometry].p,&n.uv);
+        return std::equal(x.s,x.s+4,y.s) && std::equal(x.t,x.t+4,y.t);
+    };
+    const auto joined=Solids::Rejoin(clean,same_surface);
+    LogPrint("4TAK: partitioned %zu fixed solids into %zu brushes (%zu fragments rejoined)\n",
+             world.solids.size(),clean.size(),joined);
+    for (const auto &brush : clean)
+    {
+        fprintf(fp, "// brush\n{\n");
+        for (const auto &plane : brush.sides)
         {
-            Brush(B);
-            continue;
+            const auto &shape = world.sides[plane.geometry];
+            const auto &style = world.sides[plane.material];
+            double p[3][3];
+            std::memcpy(p, shape.p, sizeof(p));
+            if (plane.reversed) std::swap(p[0],p[2]);
+            PrintSide(p,style.tex,&style.uv,style.contents,style.surf,style.value);
         }
-        WriteBrush(B, box->lo.data(), box->hi.data());
+        fprintf(fp, "}\n");
     }
     return std::count(removed.begin(), removed.end(), true);
 }
@@ -967,7 +1004,7 @@ void MapWriter::TriggerBox(const double lo[3], const double hi[3])
     fprintf(fp, "}\n");
 }
 
-void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double *hi)
+void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double *hi, WorldBuffer *world)
 {
     if (!fp || !B || B->verts.size() < 3)
     {
@@ -1027,11 +1064,17 @@ void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double 
 
     const bool ccw = (area2 > 0);
 
-    // Neighbouring brushes meet exactly at coplanar faces: no overlap is
-    // applied here.  Sealing is handled by the natural floor/wall/ceiling
-    // shell (and, if needed, an explicit seal elsewhere), not by
-    // interpenetration.
-    fprintf(fp, "// brush\n{\n");
+    // Capture the final planes, including snapped caps and fitted slopes.
+    // Brush entities bypass the static partition entirely.
+    const size_t start = world ? world->sides.size() : 0;
+    if (!world) fprintf(fp, "// brush\n{\n");
+    auto emit = [&](const double p[3][3], const std::string &tex, const uv_matrix_c *uv,
+                    int contents, int surf, int value) {
+        if (!world) return PrintSide(p,tex,uv,contents,surf,value);
+        WorldBuffer::Side side{{},tex,*uv,contents,surf,value};
+        std::memcpy(side.p,p,sizeof(side.p));
+        world->sides.push_back(std::move(side));
+    };
 
     // side faces
     const int n = static_cast<int>(poly.size());
@@ -1100,7 +1143,7 @@ void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double 
         fallback.s[0] = dx / len; fallback.s[1] = dy / len; fallback.s[2] = 0; fallback.s[3] = 0;
         fallback.t[0] = 0; fallback.t[1] = 0; fallback.t[2] = -1; fallback.t[3] = 0;
 
-        PrintSide(p, FaceTexture(A.v->face, DEFAULT_WALL), A.v->uv_mat ? A.v->uv_mat : &fallback,
+        emit(p, FaceTexture(A.v->face, DEFAULT_WALL), A.v->uv_mat ? A.v->uv_mat : &fallback,
                   contents, surf, value);
     }
 
@@ -1117,7 +1160,7 @@ void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double 
         fallback.s[0] = 1; fallback.s[1] = 0; fallback.s[2] = 0; fallback.s[3] = 0;
         fallback.t[0] = 0; fallback.t[1] = 1; fallback.t[2] = 0; fallback.t[3] = 0;
 
-        PrintSide(p, FaceTexture(B->t.face, DEFAULT_FLOOR), B->t.uv_mat ? B->t.uv_mat : &fallback,
+        emit(p, FaceTexture(B->t.face, DEFAULT_FLOOR), B->t.uv_mat ? B->t.uv_mat : &fallback,
                   contents, surf, value);
     }
 
@@ -1134,11 +1177,44 @@ void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double 
         fallback.s[0] = 1; fallback.s[1] = 0; fallback.s[2] = 0; fallback.s[3] = 0;
         fallback.t[0] = 0; fallback.t[1] = 1; fallback.t[2] = 0; fallback.t[3] = 0;
 
-        PrintSide(p, FaceTexture(B->b.face, DEFAULT_CEIL), B->b.uv_mat ? B->b.uv_mat : &fallback,
+        emit(p, FaceTexture(B->b.face, DEFAULT_CEIL), B->b.uv_mat ? B->b.uv_mat : &fallback,
                   contents, surf, value);
     }
 
-    fprintf(fp, "}\n");
+    if (!world)
+    {
+        fprintf(fp, "}\n");
+        return;
+    }
+    Solids::Brush brush;
+    brush.roof_fill = B->props.getInt("roof_fill")!=0;
+    bool visible=false, excluded=false;
+    for (size_t i=start;i<world->sides.size();++i)
+    {
+        const auto &s=world->sides[i];
+        visible |= !(s.surf & SURF_NODRAW);
+        excluded |= (s.contents & (CONTENTS_PLAYERCLIP | CONTENTS_MONSTERCLIP |
+                                    CONTENTS_LAVA | CONTENTS_SLIME | CONTENTS_WATER)) != 0;
+        brush.detail |= (s.contents & (CONTENTS_DETAIL | CONTENTS_WINDOW)) != 0;
+        auto pt=[&](int k) -> Solids::Point { return {s.p[k][0],s.p[k][1],s.p[k][2]}; };
+        auto normal=Solids::Cross(Solids::Delta(pt(0),pt(1)),Solids::Delta(pt(2),pt(1)));
+        const double length=std::sqrt(Solids::Dot(normal,normal));
+        if (length<Solids::eps) continue;
+        for (double &v:normal) v/=length;
+        brush.sides.push_back({normal,Solids::Dot(normal,pt(0)),i,i});
+    }
+    if (visible && !excluded && brush.Build())
+        world->solids.push_back(std::move(brush));
+    else
+    {
+        fprintf(fp,"// brush\n{\n");
+        for (size_t i=start;i<world->sides.size();++i)
+        {
+            const auto &s=world->sides[i];
+            PrintSide(s.p,s.tex,&s.uv,s.contents,s.surf,s.value);
+        }
+        fprintf(fp,"}\n");
+    }
 }
 
 //------------------------------------------------------------------------

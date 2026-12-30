@@ -25,6 +25,30 @@ Shared parser used by the analyzers below: tokenizes a Valve 220 map into
 entities with keys and brushes (per-side points, texture, UV axes, flags),
 and derives true brush corners from plane intersections (`bbox`).
 
+### `check_overlap.js` — fixed solid geometry
+
+`node tools/4TAKbrush/check_overlap.js <map> [...]` independently clips
+face polygons against the other brush's planes. Reports intersecting
+world and static `func_wall` pairs, estimated intersection volume, and
+duplicate, contained or partial same-facing coplanar areas. References
+are `class:entity-index:brush-index` (zero-based). Set `OVERLAP_LIMIT`
+to change the default five examples per map. Exit code 1 means overlaps.
+Moving models, triggers, clips, liquids and fully nodraw brushes are excluded.
+
+`test_solids.cpp` exercises the generator's subtraction routine directly.
+Compile in a VS developer shell with `cl /std:c++17 /EHsc test_solids.cpp`
+and run `test_solids.exe` with assertions enabled.
+
+### `exterior.js` — exterior inspection (Node 22+)
+
+Set `$env:SHEET = "exterior.png"` in PowerShell and run
+`node tools/4TAKbrush/exterior.js <map> [...]`. Each row shows the roof,
+underside and front elevation of one export. Blue indicates sky and orange
+indicates non-sky brushes taller than 512 units, including deep pool walls.
+Each panel fits its own bounds. Set `PANEL_WIDTH` for larger images or
+`HIDE_SKY=1` to look below the sky surfaces. Without `SHEET`, the PNG goes
+to binary stdout.
+
 ### `check_density.js` — texture density 1×
 
 `node tools/4TAKbrush/check_density.js <map> [...]`

@@ -85,9 +85,23 @@ Doom beamed inset, fan and computer wall sets. The assets here are native
 `MapWriter::WorldBrushes` runs after prefab fitting and entity placement
 and before BSP compilation. It repeatedly combines touching or overlapping
 axis-aligned world boxes with identical transverse spans and matching
-textures, UVs, contents, surface flags and values on all six faces. It
-preserves irregular solids, slopes, brush entities and the original CSG
-geometry used for navigation. The log reports `4TAK: final world merge`.
+textures, UVs, contents, surface flags and values on all six faces.
+
+After snapping and capping, the writer partitions visible world solids
+(including fixed machine parts, slopes and irregular prisms) into disjoint
+convex brushes. Structural solids take precedence over detail. Rectangular
+walls precede irregular terrain; the local roof fill comes last among
+structural brushes. Within detail the thicker pieces take priority;
+ties favor larger bounding boxes. Surviving faces retain their material
+and UVs. After subtraction, adjacent boxes can rejoin when they share a
+complete face and their four continuing surfaces match. The partition
+does not modify the original CSG geometry used for navigation.
+Liquids, clips, triggers, entirely nodraw brushes and moving models are
+outside this pass. The final map check also includes static `func_wall`
+models with no spawn flags or `movewith` parent. These models are checked
+without modifying their brushes. Touching edges and opposing shared faces
+are valid. Same-facing coplanar overlap implies intersecting interiors and
+fails the fixed-solid check.
 
 On `Deanship`, paired exports yielded 1,069 → 1,050 world brushes and
 4,950 → 4,939 compiled faces. The compiled map includes two additional
@@ -95,6 +109,15 @@ entity brushes. BSP and fast VIS passed without warnings. The comparison
 tool is documented in `tools/4TAKbrush/README.md`.
 
 ### Structural geometry
+
+The exterior follows occupied seeds. `Render_void_area` fits local
+16-unit roof fills to the planned ceiling heights, closes the steps
+between ceilings, and seals immediately adjoining voids. Outdoor areas
+retain their sky surfaces. The rectangular batcher and writer limit
+merged spans to 1024 units. Deep liquid beds and tall authored surfaces
+can require longer individual brushes. Isolated trap depots are grouped
+just past the occupied grid. Edge beams and fences use the 16-unit-deep
+`wall/4TAK_edge_panel.map` to keep the backing 8 units thick.
 
 The planner retains its seed grid for placement and navigation. For 4TAK,
 `scripts/geometry_4TAK.lua` combines flat cells within each area before brush

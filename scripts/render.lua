@@ -1155,6 +1155,8 @@ function Render_corner(LEVEL, cx, cy)
 
 
   local function make_pillar()
+    -- Doom's floating sector markers have no supporting geometry in 4TAK.
+    if GAME.format == "4TAK" then return end
     local mx, my = corner.x, corner.y
     local mat = corner.mat
 
@@ -1840,11 +1842,8 @@ end
 
 
 function Render_void_area(LEVEL, A, S, SEEDS)
-  -- 4TAK void areas are empty space outside the playable map.
-  -- Seal void seeds that touch room areas with a solid column: walls
-  -- are not emitted against void neighbours (has_solid_back treats
-  -- void as backed), so a concave void notch between rooms would
-  -- otherwise leak out of the map.
+  -- Seal only void cells directly bordering occupied space. These
+  -- also prevent placements and navigation probes just outside a room.
   if GAME.format ~= "4TAK" or not SEEDS or not A.seeds then return end
 
   -- Map every seed to the non-void areas covering it, built from the
@@ -1866,60 +1865,33 @@ function Render_void_area(LEVEL, A, S, SEEDS)
 
   local function seal_seed(VS)
     local lo, hi = nil, nil
-    local lo1 = nil
     local function consider(fh, ch)
       lo = math.min(lo or fh, fh)
       hi = math.max(hi or ch, ch)
     end
-    local function consider_lo(fh, ch)
-      lo1 = math.min(lo1 or fh, fh)
-    end
-    local function consider_both(fh, ch)
-      consider(fh, ch)
-      consider_lo(fh, ch)
-    end
-    local function consider_seed(N, fn)
-      fn = fn or consider
+    local function consider_seed(N)
       if not N then return end
       if N.floor_h or N.ceil_h then
         local fh = N.floor_h or 0
-        fn(fh, N.ceil_h or (fh + 256))
+        consider(fh, N.ceil_h or (fh + 256))
       end
       for _, NA in ipairs(seed_areas[N] or {}) do
         local fh = NA.floor_h or N.floor_h or 0
         local ch = NA.ceil_h or N.ceil_h or (fh + 256)
-        fn(fh, ch)
+        consider(fh, ch)
       end
       for _, span in ipairs(N.z_spans or {}) do
         local ow = span.owner
         if ow and ow.mode ~= "void" then
-          fn(span.z1, span.z2)
+          consider(span.z1, span.z2)
         end
       end
     end
-    consider_seed(VS, consider_both)
-    -- Immediate neighbours also feed the bottom clamp below.
+    consider_seed(VS)
     for _, d in ipairs({{1,0},{-1,0},{0,1},{0,-1}}) do
       local col = SEEDS[VS.sx + d[1]]
-      consider_seed(col and col[VS.sy + d[2]], consider_both)
+      consider_seed(col and col[VS.sy + d[2]])
     end
-    -- Distance-2 neighbourhood: a void seed between void seeds and a
-    -- room (concave notch) may have only void neighbours of its own.
-    -- Its heights feed the TOP of the seal (notch channels can pass
-    -- over a low strip), but not the bottom: a deep pit two seeds
-    -- away otherwise drags building-edge seal strips hundreds of
-    -- units below every local floor.  The bottom clamp keeps the
-    -- strip foot at the lowest immediate-neighbour floor.
-    for dx = -2, 2 do
-      for dy = -2, 2 do
-        local axis1 = (math.abs(dx) == 1 and dy == 0) or (math.abs(dy) == 1 and dx == 0)
-        if not axis1 and not (dx == 0 and dy == 0) then
-          local col = SEEDS[VS.sx + dx]
-          consider_seed(col and col[VS.sy + dy])
-        end
-      end
-    end
-    if lo1 then lo = lo1 end
     if lo then
       if VS.area and VS.area.mode == "chunk" then
         -- Whole-chunk seeds in a notch: cap with world floor/ceiling
@@ -1953,40 +1925,17 @@ function Render_void_area(LEVEL, A, S, SEEDS)
         if not E or E.area ~= VS.area then quad(VS.x2 - 8, VS.y1, VS.x2 + 8, VS.y2, lo, shi) end
         Trans.TRANSFORM = saved
       else
-        -- Post-process extents: lower the top and raise the bottom to
-        -- just past the neighbouring ceiling/floor (32 past each),
-        -- instead of extending to the map's upper/lower bounds.
-        -- The shortest seal brush is 32 units high.
-        lo = lo - 32
-        hi = hi + 32
-        if hi - lo < 32 then hi = lo + 32 end
-        -- Entity brushes survive CSG in void sectors (world brushes
-        -- there are dropped), so seal with a func_wall column.
-        local b = TAK4_MACHINERY.builder()
-        b:world(function() end)
-        b:entity("func_wall", {}, function()
-          b:box(0, 0, lo, VS.x2 - VS.x1, VS.y2 - VS.y1, hi, "metal1_1", 0)
-        end)
-        local T = Trans.box_transform(VS.x1, VS.y1, VS.x2, VS.y2, 0, 2)
-        TAK4_MACHINERY.fabricate(LEVEL, nil, "TAK4_VoidSeal", b:text(), T)
-        -- Belt and braces: also plug the seed with a world column.
-        -- In void channels between rooms (where the region stays
-        -- alive) the world brush survives CSG and actually blocks
-        -- the q2tool leak fill, which func_wall bmodels do not;
-        -- in dead void sectors it is dropped harmlessly.
         local saved = Trans.TRANSFORM
         Trans.set({})
-        local qb = brushlib.quad(VS.x1, VS.y1, VS.x2, VS.y2, lo, hi)
-        brushlib.set_mat(LEVEL, qb, "_DEFAULT", "_DEFAULT")
-        Trans.brush(qb)
+        local q = brushlib.quad(VS.x1, VS.y1, VS.x2, VS.y2, lo-32, math.max(hi+32,lo))
+        brushlib.set_mat(LEVEL,q,"_DEFAULT","_DEFAULT")
+        Trans.brush(q)
         Trans.TRANSFORM = saved
       end
     end
   end
 
-  for _, VS in ipairs(A.seeds) do
-    seal_seed(VS)
-  end
+  for _,VS in ipairs(A.seeds) do seal_seed(VS) end
 
   -- Chunk seeds with no floor/ceil/span coverage of their own can
   -- sit in a concave notch next to void: their chunk prefab does
@@ -2041,27 +1990,10 @@ function Render_void_area(LEVEL, A, S, SEEDS)
     for CS in pairs(exposed_set) do seal_seed(CS) end
   end
 
-  -- Sky-cap + perimeter insurance: outdoor/nature seeds (and void
-  -- strips at the map edge) sometimes lose their fitted sky slab
-  -- or edge wall to CSG/generation gaps, letting the void flood
-  -- straight down or in at ground level.  Lay a world sky slab
-  -- over every seed well above the highest ceiling, plus
-  -- full-height world strips on every edge of a non-void seed
-  -- that faces void or outside the grid; duplicates merge
-  -- harmlessly in the writer.
+  -- Follow the actual footprint. Outdoor areas provide their own sky;
+  -- perimeter strips span only the occupied heights at this seed.
   if not LEVEL._tak4_skysealed then
     LEVEL._tak4_skysealed = true
-    local top_z, bot_z = 0, math.huge
-    for _, AA in ipairs(LEVEL.areas or {}) do
-      if AA.ceil_h then top_z = math.max(top_z, AA.ceil_h) end
-      if AA.floor_h then
-        top_z = math.max(top_z, AA.floor_h + 256)
-        bot_z = math.min(bot_z, AA.floor_h)
-      end
-    end
-    top_z = top_z + 256
-    if bot_z == math.huge then bot_z = 0 end
-    bot_z = bot_z - 256
     local saved = Trans.TRANSFORM
     Trans.set({})
     local function seed_at2(sx, sy)
@@ -2069,24 +2001,48 @@ function Render_void_area(LEVEL, A, S, SEEDS)
       local N = type(c) == "table" and c[sy]
       return type(N) == "table" and N or nil
     end
+    local function bounds(S)
+      local bottom,top = math.huge,-math.huge
+      for _,area in ipairs(seed_areas[S] or {S.area}) do
+        local floor = area.floor_h or S.floor_h or 0
+        local ceiling = area._tak4_sky_region and area._tak4_sky_region.plane
+                     or area.ceil_h or S.ceil_h or floor+256
+        bottom = math.min(bottom, floor-16)
+        top = math.max(top, ceiling)
+      end
+      return bottom,top
+    end
     for sx, col in pairs(SEEDS) do
       if type(col) == "table" then
         for sy, S in pairs(col) do
           if type(S) == "table" and S.sx == sx and S.sy == sy and
              not S.is_dead then
-            local q = brushlib.quad(S.x1, S.y1, S.x2, S.y2, top_z, top_z + 16)
-            brushlib.set_mat(LEVEL, q, "_SKY", "_SKY")
-            Trans.brush(q)
             if S.area and S.area.mode ~= "void" then
+              local bot_z,top_z = bounds(S)
+              -- Fill only missing parts of the ceiling at its own
+              -- plane. The writer subtracts the fitted surfaces first.
+              local roof = brushlib.quad(S.x1,S.y1,S.x2,S.y2,top_z,top_z+16)
+              brushlib.set_kind(roof,"solid")
+              local mat = (S.area._tak4_sky_region or S.area.ceil_mat == "_SKY")
+                          and "_SKY" or "_DEFAULT"
+              brushlib.set_mat(LEVEL,roof,mat,mat)
+              roof[1].roof_fill = 1
+              Trans.brush(roof)
               for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
                 local N = seed_at2(sx + d[1], sy + d[2])
-                if not N or not N.area or N.area.mode == "void" then
+                local outer = not N or not N.area or N.area.mode == "void" or N.is_dead
+                local low = bot_z
+                if not outer then
+                  local _,adjacent = bounds(N)
+                  low = adjacent
+                end
+                if low < top_z then
                   local x1, y1, x2, y2 = S.x1, S.y1, S.x2, S.y2
                   if d[1] > 0 then x1, x2 = S.x2 - 8, S.x2 + 8
                   elseif d[1] < 0 then x1, x2 = S.x1 - 8, S.x1 + 8
                   elseif d[2] > 0 then y1, y2 = S.y2 - 8, S.y2 + 8
                   else y1, y2 = S.y1 - 8, S.y1 + 8 end
-                  local wq = brushlib.quad(x1, y1, x2, y2, bot_z, top_z)
+                  local wq = brushlib.quad(x1, y1, x2, y2, low, top_z+16)
                   brushlib.set_mat(LEVEL, wq, "_DEFAULT", "_DEFAULT")
                   Trans.brush(wq)
                 end
@@ -3687,6 +3643,25 @@ function Render_all_areas(LEVEL, SEEDS)
   end
   end
 
+  -- Keep the isolated trap depots together just beyond the occupied
+  -- area, rather than anchoring them to the far corner of the seed grid.
+  if GAME.format == "4TAK" and #LEVEL.depots > 0 then
+    local left,back = math.huge,-math.huge
+    for _,area in ipairs(LEVEL.areas) do
+      if area.mode ~= "void" then
+        for _,seed in ipairs(area.seeds or {}) do
+          left,back = math.min(left,seed.x1),math.max(back,seed.y2)
+        end
+      end
+    end
+    if left < math.huge then
+      local def = PREFABS.Depot_raise
+      for i,depot in ipairs(LEVEL.depots) do
+        depot.x1 = left + ((i-1)%8)*(def.seed_w*SEED_SIZE+64)
+        depot.y1 = back + 2*SEED_SIZE + math.floor((i-1)/8)*(def.seed_h*SEED_SIZE+64)
+      end
+    end
+  end
   for _,depot in pairs(LEVEL.depots) do
     Render_depot(LEVEL, depot)
   end

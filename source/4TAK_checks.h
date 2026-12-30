@@ -1,7 +1,7 @@
 #pragma once
 
 // Check the final Valve 220 output, after CSG filtering and target rewrites.
-// Only retain entity fields; skip coordinates and texture data entirely.
+#include "4TAK_solids.h"
 #include <fstream>
 #include <algorithm>
 #include <array>
@@ -61,6 +61,9 @@ struct BuildChecks
         // are recovered by intersecting plane triples (face points in
         // the file need not be box corners).
         std::vector<std::array<double, 4>> cur_planes;
+        std::vector<Solids::Brush> fixed;
+        std::vector<long> brush_lines;
+        bool visible=false, excluded=false;
         std::string line;
         while (std::getline(in, line))
         {
@@ -69,12 +72,33 @@ struct BuildChecks
             if (line[0] == '{')
             {
                 if (++depth == 1) entities.emplace_back();
-                else if (depth == 2) { entities.back().brushes = true; cur_planes.clear(); }
+                else if (depth == 2)
+                {
+                    entities.back().brushes = true;
+                    cur_planes.clear();
+                    visible=excluded=false;
+                }
             }
             else if (line[0] == '}')
             {
                 if (depth == 2 && cur_planes.size() >= 4)
                 {
+                    const auto &ent=entities.back();
+                    const auto cls=ent.get("classname");
+                    if (visible && !excluded && (cls=="worldspawn" ||
+                        (cls=="func_wall" && ent.get("movewith").empty() &&
+                         !std::atoi(ent.get("spawnflags").c_str()))))
+                    {
+                        Solids::Brush brush;
+                        for (auto p:cur_planes)
+                            brush.sides.push_back({{p[0],p[1],p[2]},p[3]});
+                        if (brush.Build())
+                        {
+                            fixed.push_back(std::move(brush));
+                            brush_lines.push_back(line_no);
+                        }
+                        else Error(prefix+"invalid fixed solid ending at line "+std::to_string(line_no));
+                    }
                     auto cross3 = [](const std::array<double, 4> &A, const std::array<double, 4> &B) {
                         return std::array<double, 3>{A[1] * B[2] - A[2] * B[1],
                                                      A[2] * B[0] - A[0] * B[2],
@@ -156,6 +180,10 @@ struct BuildChecks
                 {
                     ++faces;
                     ++texcounts[tex];
+                    int contents=0, surf=0;
+                    ss >> contents >> surf;
+                    visible |= !(surf & 0x80);
+                    excluded |= (contents & 0x30038) != 0; // clips and liquids
                     // Match parse.js plane(): cross(p0-p1, p2-p1) gives
                     // outward normals for the writer's face winding.
                     const double e1x = ax - bx2, e1y = ay - by2, e1z = az - bz2;
@@ -190,6 +218,16 @@ struct BuildChecks
                 }
             }
         }
+        // Two convex solids sharing positive area with equal outward
+        // normals also share interior volume just behind that face.
+        size_t overlaps=0;
+        Solids::Pairs(fixed,[&](size_t a,size_t b){
+            if (Solids::Subtract(fixed[a],fixed[b],nullptr) && ++overlaps<=5)
+                Error(prefix+"overlapping fixed solids ending at lines "+
+                      std::to_string(brush_lines[a])+" and "+std::to_string(brush_lines[b]));
+        });
+        lines.push_back(prefix+std::to_string(fixed.size())+" fixed solids, "+
+                        std::to_string(overlaps)+" overlapping pairs");
         if (!faces) Error(prefix + "no faces in map");
         else lines.push_back(prefix + "texture density 1x checked (" + std::to_string(faces) + " faces)");
         if (!in.eof() || depth || entities.empty() || entities.front().get("classname") != "worldspawn")
@@ -480,7 +518,7 @@ struct BuildChecks
             {
                 const double dx = bb[3] - bb[0], dy = bb[4] - bb[1], dz = bb[5] - bb[2];
                 if (dx > 0 && dy > 0 && dz > 0 &&
-                    (dx < 4 || dy < 4 || dz < 4)) ++slivers;
+                    std::min({dx,dy,dz}) < 4-Solids::eps) ++slivers;
             }
             // texture variety + dominant share
             int dominant = 0;

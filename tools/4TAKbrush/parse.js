@@ -22,7 +22,7 @@ const ents=readMap(process.argv[2]);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function plane(pts){let n=cross(sub(pts[0],pts[1]),sub(pts[2],pts[1]));let l=Math.hypot(...n);if(l<1e-9)return null;let nn=n.map(x=>x/l);return {n:nn,d:dot(nn,pts[0])};}
-function bbox(sides){const planes=sides.map(s=>plane(s.pts)).filter(Boolean),vs=[],n=planes.length;
- for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)for(let k=j+1;k<n;k++){let a=planes[i],b=planes[j],c=planes[k];let c23=cross(b.n,c.n),c31=cross(c.n,a.n),c12=cross(a.n,b.n);let det=dot(a.n,c23);if(Math.abs(det)<1e-7)continue;let p=[0,1,2].map(t=>(a.d*c23[t]+b.d*c31[t]+c.d*c12[t])/det);if(planes.every(pl=>dot(pl.n,p)-pl.d<=0.05)){if(!vs.some(q=>q.every((x,t)=>Math.abs(x-p[t])<0.02)))vs.push(p);}}
+function bbox(sides,insideTolerance=0.05,vertexTolerance=0.02){const planes=sides.map(s=>plane(s.pts)).filter(Boolean),vs=[],n=planes.length;
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)for(let k=j+1;k<n;k++){let a=planes[i],b=planes[j],c=planes[k];let c23=cross(b.n,c.n),c31=cross(c.n,a.n),c12=cross(a.n,b.n);let det=dot(a.n,c23);if(Math.abs(det)<1e-7)continue;let p=[0,1,2].map(t=>(a.d*c23[t]+b.d*c31[t]+c.d*c12[t])/det);if(planes.every(pl=>dot(pl.n,p)-pl.d<=insideTolerance)){if(!vs.some(q=>q.every((x,t)=>Math.abs(x-p[t])<vertexTolerance)))vs.push(p);}}
  if(!vs.length)return null;let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(const v of vs)for(let t=0;t<3;t++){mn[t]=Math.min(mn[t],v[t]);mx[t]=Math.max(mx[t],v[t]);}return{mn,mx,vs};}
 module.exports={ents,readMap,plane,bbox,cross,sub,dot};
