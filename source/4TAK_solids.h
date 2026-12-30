@@ -5,6 +5,7 @@
 #include <cmath>
 #include <numeric>
 #include <map>
+#include <string>
 #include <vector>
 
 namespace Tak4::Solids
@@ -44,6 +45,7 @@ struct Brush
     Point lo{}, hi{};
     bool detail = false;
     bool roof_fill = false;
+    std::vector<std::string> sources;
 
     double Size() const { return (hi[0]-lo[0])*(hi[1]-lo[1])*(hi[2]-lo[2]); }
     double Thickness() const { return std::min({hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2]}); }
@@ -268,6 +270,9 @@ size_t Rejoin(std::vector<Brush> &items, SameSurface same)
                     if (f/2!=axis && !same(a.sides[faces[j][f]],b.sides[faces[i][f]]))
                         compatible=false;
                 if (!compatible) continue;
+                for (const auto &source:b.sources)
+                    if (std::find(a.sources.begin(),a.sources.end(),source)==a.sources.end())
+                        a.sources.push_back(source);
                 const int cap=2*axis+1;
                 a.sides[faces[j][cap]]=b.sides[faces[i][cap]];
                 for (auto &p:a.vertices) if (p[axis]==a.hi[axis]) p[axis]=b.hi[axis];

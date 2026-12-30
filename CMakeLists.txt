@@ -151,6 +151,7 @@ if (NOT OBSIDIAN_CONSOLE_ONLY)
     source/m_theme.cc
     source/ui_boxes.cc
     source/ui_build.cc
+    source/ui_console.cc
     source/ui_game.cc
     source/ui_hyper.cc
     source/ui_map.cc

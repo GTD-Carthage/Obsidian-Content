@@ -778,8 +778,53 @@ end
 
 rand = {}
 
+-- A stage-local stream lets 4TAK generation isolate unrelated random
+-- decisions. Outside an explicit stream, preserve the host RNG used by
+-- the other game formats.
+rand._stream_state = nil
+rand._host_random = gui.random
+
+local function rand_hash_seed(seed)
+  local text = tostring(seed or "")
+  local value = 5381
+  for i = 1, #text do
+    value = (value * 33 + string.byte(text, i)) % 2147483647
+  end
+  if value == 0 then value = 1 end
+  return value
+end
+
+function rand.random()
+  if rand._stream_state then
+    -- Park-Miller: all intermediate values stay exact in a Lua double.
+    rand._stream_state = (rand._stream_state * 48271) % 2147483647
+    return rand._stream_state / 2147483647
+  end
+  return rand._host_random()
+end
+
+-- Route legacy direct gui.random() calls through the same stage stream.
+-- The original host function remains the fallback outside a stream.
+gui.random = function() return rand.random() end
+
+function rand.with_stream(key, callback)
+  local previous = rand._stream_state
+  rand._stream_state = rand_hash_seed(key)
+  local ok, result = pcall(callback)
+  rand._stream_state = previous
+  if not ok then error(result, 0) end
+  return result
+end
+
+local function rand_sorted_keys(tab)
+  local keys = {}
+  for key in pairs(tab) do keys[#keys + 1] = key end
+  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+  return keys
+end
+
 function rand.odds(chance)
-  return (gui.random() * 100) <= chance
+  return (rand.random() * 100) <= chance
 end
 
 function rand.dual_odds(test,t_chance,f_chance)
@@ -791,22 +836,34 @@ function rand.dual_odds(test,t_chance,f_chance)
 end
 
 function rand.range(L,H)
-  return L + gui.random() * (H-L)
+  return L + rand.random() * (H-L)
 end
 
 function rand.irange(L,H)
-  return math.floor(L + gui.random() * (H-L+0.9999))
+  return math.floor(L + rand.random() * (H-L+0.9999))
+end
+
+local rand_host_math_random = math.random
+math.random = function(low, high)
+  if rand._stream_state then
+    if low == nil then return rand.random() end
+    if high == nil then return rand.irange(1, low) end
+    return rand.irange(low, high)
+  end
+  if low == nil then return rand_host_math_random() end
+  if high == nil then return rand_host_math_random(low) end
+  return rand_host_math_random(low, high)
 end
 
 function rand.int(val)
-  return math.floor(val + gui.random())
+  return math.floor(val + rand.random())
 end
 
 function rand.skew(mid, dist)
   if not mid  then mid  = 0 end
   if not dist then dist = 1 end
 
-  local raw = gui.random() - gui.random()
+  local raw = rand.random() - rand.random()
 
   return mid + raw * dist
 end
@@ -822,7 +879,7 @@ function rand.dir_list()
 end
 
 function rand.sel(chance, yes_val, no_val)
-  if (gui.random() * 100) <= chance then
+  if (rand.random() * 100) <= chance then
     return yes_val
   else
     return no_val
@@ -863,7 +920,7 @@ function rand.index_by_probs(p)
   end
 
   if total > 0 then
-    local value = gui.random() * total
+    local value = rand.random() * total
 
     for idx, prob in ipairs(p) do
       value = value - prob
@@ -881,37 +938,47 @@ end
 function rand.key_by_probs(tab)
   local total = 0
 
-  for _,prob in pairs(tab) do
-    total = total + prob
+  if rand._stream_state then
+    for _,key in ipairs(rand_sorted_keys(tab)) do total = total + tab[key] end
+  else
+    for _,prob in pairs(tab) do total = total + prob end
   end
 
   if total <= 0 then
     return next(tab)
   end
 
-  local value = gui.random() * total
+  local value = rand.random() * total
 
-  for key,prob in pairs(tab) do
-    value = value - prob
-
-    if value <= 0 then
-      return key
+  if rand._stream_state then
+    for _,key in ipairs(rand_sorted_keys(tab)) do
+      value = value - tab[key]
+      if value <= 0 then return key end
+    end
+  else
+    for key,prob in pairs(tab) do
+      value = value - prob
+      if value <= 0 then return key end
     end
   end
 end
 
 function rand.table_pair(tab)
+  if rand._stream_state then
+    local keys = rand_sorted_keys(tab)
+    if #keys == 0 then return nil, nil end
+    local key = keys[rand.irange(1, #keys)]
+    return key, tab[key]
+  end
+
   local count = 0
   for k,v in pairs(tab) do count = count+1 end
-
   if count == 0 then return nil, nil end
   local index = rand.irange(1,count)
-
   for k,v in pairs(tab) do
     if index==1 then return k,v end
     index = index-1
   end
-
   error("rand_table_kv: miscounted!")
 end
 

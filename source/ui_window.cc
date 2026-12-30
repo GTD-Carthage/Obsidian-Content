@@ -24,6 +24,7 @@
 #endif
 #include "m_trans.h"
 #include "main.h"
+#include "ui_console.h"
 
 #if (FL_MAJOR_VERSION != 1 || FL_MINOR_VERSION < 4)
 #error "Require FLTK version 1.4.0 or later"
@@ -90,6 +91,7 @@ UI_MainWin::UI_MainWin(int W, int H, const char *title) : Fl_Double_Window(W, H,
     menu_bar->add(_("File/Theme"), FL_F + 7, menu_do_theme);
     menu_bar->add(_("File/Set Seed"), FL_F + 5, menu_do_edit_seed);
     menu_bar->add(_("File/Config Manager"), FL_F + 9, menu_do_manage_config);
+    menu_bar->add(_("View/Build Console"), 0, menu_do_view_console);
     menu_bar->add(_("Help/About"), FL_F + 1, menu_do_about);
     menu_bar->add(_("Help/View Logs"), FL_F + 6, menu_do_view_logs);
     menu_bar->add(_("Help/Glossary"), 0, menu_do_glossary);
@@ -113,6 +115,8 @@ UI_MainWin::UI_MainWin(int W, int H, const char *title) : Fl_Double_Window(W, H,
     resizable(sizing_group);
 
     end();
+
+    build_console = new UI_Console(KromulentWidth(820), KromulentHeight(500), _("Build Console"));
 }
 
 //
@@ -120,6 +124,7 @@ UI_MainWin::UI_MainWin(int W, int H, const char *title) : Fl_Double_Window(W, H,
 //
 UI_MainWin::~UI_MainWin()
 {
+    delete build_console;
 }
 
 void UI_MainWin::CalcWindowSize(int *W, int *H)
@@ -164,6 +169,15 @@ void UI_MainWin::menu_do_about(Fl_Widget *w, void *data)
 void UI_MainWin::menu_do_view_logs(Fl_Widget *w, void *data)
 {
     DLG_ViewLogs();
+}
+
+void UI_MainWin::menu_do_view_console(Fl_Widget *w, void *data)
+{
+    if (main_win && main_win->build_console)
+    {
+        main_win->build_console->show();
+        main_win->build_console->take_focus();
+    }
 }
 
 void UI_MainWin::menu_do_glossary(Fl_Widget *w, void *data)

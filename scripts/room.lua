@@ -4879,7 +4879,11 @@ function Room_build_all(LEVEL, SEEDS)
 
   -- 4TAK can stack a real second floor inside a room; this registers
   -- the vertical occupancy of both floors on the shared seeds.
-  Mezzanine_build_all(LEVEL, SEEDS)
+  if GAME.format == "4TAK" then
+    TAK4_DIAG.with_source("mezzanine", function() Mezzanine_build_all(LEVEL, SEEDS) end)
+  else
+    Mezzanine_build_all(LEVEL, SEEDS)
+  end
 
 
   -- this does other stuff (crates, free-standing cages, etc..)

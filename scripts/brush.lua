@@ -25,6 +25,21 @@ brushlib = {}
 
 AMBIENT_LIGHT = {}
 
+TAK4_DIAG = { source = nil }
+
+function TAK4_DIAG.with_source(source, callback)
+  local previous = TAK4_DIAG.source
+  if previous and previous ~= "" then
+    TAK4_DIAG.source = previous .. "/" .. tostring(source)
+  else
+    TAK4_DIAG.source = tostring(source)
+  end
+  local ok, result = pcall(callback)
+  TAK4_DIAG.source = previous
+  if not ok then error(result, 0) end
+  return result
+end
+
 
 function raw_add_brush(brush)
   -- check for obsolete crud
@@ -36,6 +51,10 @@ function raw_add_brush(brush)
   if brush[1].m == nil then
     brush = table.copy(brush)
     table.insert(brush, 1, { m="solid" })
+  end
+
+  if GAME.format == "4TAK" and not brush[1].tak4_source then
+    brush[1].tak4_source = TAK4_DIAG.source or "renderer:unattributed"
   end
 
   -- 4TAK brushes with no height are useless and make the

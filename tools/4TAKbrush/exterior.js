@@ -10,13 +10,18 @@ for(let y=0;y<H;y++) rgb[y*(W*3+1)]=0;
 const unit=v=>v.map(x=>x/Math.hypot(...v));
 function faces(map) {
   const polys=[];
-  for(const brush of map[0].brushes) {
+  for(let bi=0;bi<map[0].brushes.length;bi++) {
+    const brush=map[0].brushes[bi];
     const sky=brush.some(s=>s.flags?.[1]&4);
     if(sky && process.env.HIDE_SKY) continue;
     const box=bbox(brush,1e-5,1e-5);
     if(!box || brush.some(s=>s.flags?.[0]&0x30000)) continue;
-    const tall=box.mx[2]-box.mn[2]>512;
-    const color=sky?[90,170,219]:tall?[230,131,78]:[203,205,200];
+    const dims=box.mx.map((v,k)=>v-box.mn[k]);
+    const thin=Math.min(...dims)<4;
+    const tall=dims[2]>512;
+    const color=sky?[90,170,219]:
+      (process.env.TAK4_REVIEW && thin)?[255,65,190]:
+      tall?[230,131,78]:[203,205,200];
     for(const s of brush) {
       const {n,d}=plane(s.pts);
       const p=box.vs.filter(q=>Math.abs(dot(n,q)-d)<1e-5);

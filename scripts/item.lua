@@ -1129,29 +1129,76 @@ function Item_pickups_for_class(LEVEL, CL)
       end
     end
 
-    local want_ammo   = total_hp * 0.8
-    local want_health = total_hp * 0.25
+    local want_ammo   = total_hp * 0.5
+    local want_health = total_hp * 0.15
 
-    for _,R in pairs(LEVEL.rooms) do
-      local spots = R.item_spots or {}
+    local function free_spot(R)
+      for _,spot in ipairs(R.item_spots or {}) do
+        if not spot.used then
+          spot.used = true
+          return spot
+        end
+      end
+    end
 
-      for _,spot in ipairs(spots) do
-        -- allow a couple of stacked supplies per spot when the map is
-        -- short on ammo/health
-        for n = 1, 3 do
-          local item_name
+    local function ammo_pickup_for_room(R)
+      local stats = R.item_stats[CL] or {}
+      local best_stat, best_qty
 
-          if ammo < want_ammo and GAME.PICKUPS["shell_box"] then
-            item_name = "shell_box"
-            ammo = ammo + 20
-          elseif health < want_health and GAME.PICKUPS["medikit"] then
-            item_name = "medikit"
-            health = health + 25
-          else
-            break
+      for stat,qty in pairs(stats) do
+        if stat ~= "health" and qty > 0 then
+          local available = false
+          for _,info in pairs(GAME.PICKUPS) do
+            if (info.add_prob or 0) > 0 and info.give and
+               info.give[1] and info.give[1].ammo == stat then
+              available = true
+              break
+            end
           end
 
-          place_item_in_spot(item_name, spot)
+          if available and (not best_qty or qty > best_qty or
+             (qty == best_qty and stat < best_stat)) then
+            best_stat, best_qty = stat, qty
+          end
+        end
+      end
+
+      if best_stat then
+        return decide_pickup(R, best_stat, best_qty)
+      end
+    end
+
+    for _,R in pairs(LEVEL.rooms) do
+      local ammo_low = ammo < want_ammo
+      local health_low = health < want_health
+      if ammo_low or health_low then
+        -- Add at most one supplemental pickup in a room; the ordinary
+        -- item pass already distributes the weapon-specific supplies.
+        local add_ammo = ammo_low and (not health_low or
+          ammo / want_ammo <= health / want_health)
+        local item
+
+        if add_ammo then
+          item = ammo_pickup_for_room(R)
+        elseif health_low then
+          item = decide_pickup(R, "health", want_health - health)
+        end
+
+        -- If this room has no unmet ammo type, use its one supplement for
+        -- health instead of falling back to an unrelated shell box.
+        if not item and health_low then
+          item = decide_pickup(R, "health", want_health - health)
+          add_ammo = false
+        end
+
+        local spot = item and free_spot(R)
+        if spot then
+          place_item_in_spot(item.name, spot)
+          if add_ammo then
+            ammo = ammo + item.give[1].count
+          else
+            health = health + (item.give[1].health or 0)
+          end
         end
       end
     end

@@ -89,6 +89,8 @@ PREFABS.TAK4_Joiner_Door_AllKeys =
   file = "joiner/4TAK_triple_door.map",
   prob = 500,
   key = "k_ALL",
+  -- The three func_doors in the map are ordered red, blue, yellow.
+  door_keys = { "key_red_key", "key_blue_key", "key_yellow_key" },
   seed_w = 2,
   seed_h = 1,
 }

@@ -1279,6 +1279,15 @@ int gui_random_int(lua_State *L)
     return 1;
 }
 
+// LUA: seed_key() --> stable decimal key for deterministic Lua substreams
+//
+int gui_seed_key(lua_State *L)
+{
+    const std::string value = std::to_string(next_rand_seed);
+    lua_pushstring(L, value.c_str());
+    return 1;
+}
+
 int gui_reseed_rng(lua_State *L)
 {
     int seed = luaL_checkinteger(L, 1);
@@ -1578,6 +1587,7 @@ static const luaL_Reg gui_script_funcs[] = {
     {"abort", gui_abort},
     {"random", gui_random},
     {"random_int", gui_random_int},
+    {"seed_key", gui_seed_key},
     {"reseed_rng", gui_reseed_rng},
 
     // file & directory functions

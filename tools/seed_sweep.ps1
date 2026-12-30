@@ -29,6 +29,7 @@ param(
     [int]$StartIndex = 1000,
     [switch]$Compile,
     [switch]$Determinism,
+    [switch]$VisualReview,
     [string]$FailDir = "",
     [string]$OutFile = ""
 )
@@ -118,6 +119,29 @@ try {
         # without -Compile, phase is always "failed" (no q2tool), so a
         # clean generation with only compilation errors counts as ok
         if (-not $Compile -and $class -eq "incomplete") { $class = "ok" }
+
+        if ($VisualReview) {
+            if ($class -eq "ok" -and $phase -eq "done") {
+                $map4 = Join-Path $Runner "leakcheck_build\maps\4TAK_04.map"
+                if (-not (Test-Path $map4)) { throw "map 4 export not found: $map4" }
+                & node (Join-Path $repoRoot "tools\4TAKbrush\review.js") $map4
+                if ($LASTEXITCODE -ne 0) { throw "visual review failed for $map4" }
+
+                $reviewKey = [regex]::Replace($seed, '[^A-Za-z0-9._-]', '_')
+                $reviewDir = Join-Path (Join-Path $Runner "visual-review") $reviewKey
+                New-Item -ItemType Directory -Force $reviewDir | Out-Null
+                foreach ($suffix in @(".map", ".review.html", ".review.json", ".review.png")) {
+                    Copy-Item (Join-Path (Split-Path $map4 -Parent) "4TAK_04$suffix") $reviewDir -Force
+                }
+                $reviewJson = Join-Path $reviewDir "4TAK_04.review.json"
+                $report = Get-Content $reviewJson -Raw | ConvertFrom-Json
+                $report.map = Join-Path $reviewDir "4TAK_04.map"
+                $report | ConvertTo-Json -Depth 100 |
+                    Set-Content -Path $reviewJson -Encoding utf8
+            } else {
+                Write-Warning "Skipping map-4 visual review for $seed ($class, phase=$phase)"
+            }
+        }
 
         $rerolls = ([regex]::Matches($logs, 'RETRYING MAP')).Count
         $metrics = ""

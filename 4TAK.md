@@ -108,6 +108,32 @@ On `Deanship`, paired exports yielded 1,069 → 1,050 world brushes and
 entity brushes. BSP and fast VIS passed without warnings. The comparison
 tool is documented in `tools/4TAKbrush/README.md`.
 
+### Reproducible geometry review
+
+4TAK generation uses seed-, map-, retry- and stage-keyed random streams, so
+changes in a later stage do not shift unrelated earlier choices. The normal
+host RNG remains in use outside those streams and for other game formats.
+Generated world brushes carry source labels through compatible merges; the
+export writes those labels as comments, so they do not affect collision or
+compiled geometry.
+
+For a map-4 review bundle, run:
+
+```powershell
+node tools/4TAKbrush/review.js path\to\4TAK_04.map
+```
+
+This writes `4TAK_04.review.html`, `.json` and `.png` next to the map. The
+sheet shows roof, underside and front views; the table lists brush sources,
+bounds, textures and thin/tall/high-aspect-ratio candidates. Highlighting is
+triage only: it is not an automatic defect verdict, and supports, trims,
+liquid depths and sealing geometry must be judged in context. To build and
+preserve a map-4 artifact per passing seed in a multi-map sweep, use
+`tools/seed_sweep.ps1 -VisualReview` (with the other runner/seed options as
+needed); bundles are saved under the runner's `visual-review\<seed>` folder.
+Pair each artifact with the usual fixed-solid, BSP/VIS, navigation, and
+in-engine player-view checks.
+
 ### Structural geometry
 
 The exterior follows occupied seeds. `Render_void_area` fits local

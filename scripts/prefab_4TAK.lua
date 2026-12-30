@@ -689,6 +689,7 @@ function Fab_load_map(def)
   end
 
   local next_link = 0
+  local door_key_index = 0
 
   for _, ent in ipairs(entities) do
     local classname = ent.keys.classname or ""
@@ -765,8 +766,14 @@ function Fab_load_map(def)
         copy_keys(E)
 
         -- let the fab manifest configure native 4TAK brush entities
-        if def.door_key and E.id == "func_door" then
-          E.key = def.door_key
+        if E.id == "func_door" then
+          if def.door_keys then
+            door_key_index = door_key_index + 1
+            E.key = assert(def.door_keys[door_key_index],
+              "more func_door entities than declared door_keys in " .. tostring(def.name))
+          elseif def.door_key then
+            E.key = def.door_key
+          end
         end
 
         -- one canonical key classname for the door and the key item
@@ -796,6 +803,11 @@ function Fab_load_map(def)
         table.insert(fab.entities, E)
       end
     end
+  end
+
+  if def.door_keys then
+    assert(door_key_index == #def.door_keys,
+      "door_keys count does not match func_door entities in " .. tostring(def.name))
   end
 
   Fab_determine_bbox(fab)

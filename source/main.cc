@@ -48,6 +48,7 @@
 #include <FL/fl_ask.H>
 #include <FL/platform.H>
 #include "ui_boxes.h"
+#include "ui_console.h"
 #include "ui_window.h"
 #endif
 
@@ -931,6 +932,7 @@ bool Build_Cool_Shit()
         main_win->game_box->SetAbortButton(true);
         main_win->build_box->SetStatus(_("Preparing..."));
         main_win->Locked(true);
+        main_win->build_console->BeginBuild();
     }
 #endif
 

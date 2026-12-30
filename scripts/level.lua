@@ -2659,7 +2659,18 @@ end
 
 
 function Level_build_it(LEVEL, SEEDS)
-  Level_init(LEVEL)
+  local function tak4_stage(name, fn)
+    if GAME.format ~= "4TAK" then return fn() end
+    local seed = table.concat({
+      tostring(gui.seed_key()),
+      tostring(LEVEL.id or 0),
+      tostring(LEVEL.tak4_retry or 0),
+      name
+    }, ":")
+    return rand.with_stream(seed, fn)
+  end
+
+  tak4_stage("level-init", function() Level_init(LEVEL) end)
 
   -- Can just uncomment and manual set an ID to match if we really need this - Dasho
 
@@ -2669,12 +2680,12 @@ function Level_build_it(LEVEL, SEEDS)
     end
   end]]--
 
-  Area_create_rooms(LEVEL, SEEDS)
+  tak4_stage("topology", function() Area_create_rooms(LEVEL, SEEDS) end)
     if gui.abort() then return "abort" end
 
   if LEVEL.is_dead then return "runt" end
 
-  Quest_make_quests(LEVEL)
+  tak4_stage("quests", function() Quest_make_quests(LEVEL) end)
     if gui.abort() then return "abort" end
 
   if GAME.format == "4TAK" then
@@ -2713,18 +2724,18 @@ function Level_build_it(LEVEL, SEEDS)
     end
   end
 
-  Room_build_all(LEVEL, SEEDS)
+  tak4_stage("rooms-and-architecture", function() Room_build_all(LEVEL, SEEDS) end)
     if gui.abort() then return "abort" end
 
-  Monster_make_battles(LEVEL, SEEDS)
+  tak4_stage("encounters", function() Monster_make_battles(LEVEL, SEEDS) end)
     if gui.abort() then return "abort" end
 
-  Item_add_pickups(LEVEL)
+  tak4_stage("pickups", function() Item_add_pickups(LEVEL) end)
     if gui.abort() then return "abort" end
 
   -- put the mezzanine rewards in place before the balance report
   if GAME.format == "4TAK" then
-    Mezzanine_place_gameplay_all(LEVEL)
+    tak4_stage("upper-floor-gameplay", function() Mezzanine_place_gameplay_all(LEVEL) end)
   end
 
   Level_balance_report(LEVEL)
@@ -2733,7 +2744,7 @@ function Level_build_it(LEVEL, SEEDS)
     Level_interest_report(LEVEL)
 
     TAK4_patch_floors(LEVEL)
-    NavTAK4_build(LEVEL)
+    tak4_stage("navigation", function() NavTAK4_build(LEVEL) end)
 
     -- Exit node isolated in its own nav component (terrain node
     -- fragmentation): reroll like other layout failures, demoting
@@ -2827,6 +2838,7 @@ function Level_make_level(LEV)
 
   local t0 = os.clock()
   local LEVEL = table.copy(LEV)
+  if GAME.format == "4TAK" then LEVEL.tak4_retry = 0 end
   LEVEL._tak4_t0 = t0
   local SEEDS = Seed_init(LEVEL)
   local res = "ok'"
@@ -2875,7 +2887,13 @@ function Level_make_level(LEV)
     gui.property("level_count", tostring(#GAME.levels))
   end
 
-  Level_do_styles(LEVEL)
+  if GAME.format == "4TAK" then
+    rand.with_stream(tostring(gui.seed_key()) .. ":" .. tostring(LEVEL.id or 0) ..
+                     ":" .. tostring(LEVEL.tak4_retry or 0) .. ":style",
+                     function() Level_do_styles(LEVEL) end)
+  else
+    Level_do_styles(LEVEL)
+  end
 
   -- skip_probs for fabs are now evaluated on a per-level basis.
   Fab_update_skip_prob()
@@ -2947,6 +2965,7 @@ function Level_make_level(LEV)
     else
       coverage_target = coverage_target * 0.75
       LEVEL = table.copy(LEV)
+      if GAME.format == "4TAK" then LEVEL.tak4_retry = retry_counter end
       SEEDS = Seed_init(LEVEL)
       gui.printf("RETRYING MAP " .. LEVEL.name)
       gui.reseed_rng(gui.random_int())

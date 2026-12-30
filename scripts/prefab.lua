@@ -2817,6 +2817,10 @@ function Fabricate(LEVEL, room, def, T, skins)
       if E.tak4_no_origin then E.x,E.y,E.z = 0,0,0 end
       E.tak4_no_origin = nil
     end
+    local room_id = room and room.id and (":room=" .. tostring(room.id)) or ""
+    for _,B in ipairs(fab.brushes) do
+      B[1].tak4_source = "prefab:" .. tostring(def.name or def.file) .. room_id
+    end
   end
   Fab_render(fab)
   Fab_render_sky(fab, room, T)

@@ -33,6 +33,8 @@ static char *message_buf = nullptr;
 static size_t message_buf_size = 128;
 static FILE *log_file = nullptr;
 static FILE *ref_file = nullptr;
+static log_display_func_t live_log_display = nullptr;
+static void *live_log_data = nullptr;
 std::string  log_filename;
 std::string  ref_filename;
 
@@ -147,7 +149,7 @@ void RefClose(void)
 
 void LogPrint(const char *message, ...)
 {
-    if (!log_file && !terminal)
+    if (!log_file && !terminal && !live_log_display)
         return;
 
     if (!message_buf)
@@ -181,6 +183,17 @@ void LogPrint(const char *message, ...)
         printf("%s", message_buf);
         fflush(stdout);
     }
+
+    if (live_log_display)
+    {
+        live_log_display(message_buf, live_log_data);
+    }
+}
+
+void LogSetLiveDisplay(log_display_func_t display_func, void *priv_data)
+{
+    live_log_display = display_func;
+    live_log_data = priv_data;
 }
 
 void RefPrint(const char *message, ...)
@@ -313,6 +326,15 @@ void ProgStatus(const char *message, ...)
         fflush(stdout);
     }
 #endif
+
+    if (live_log_display)
+    {
+        std::string status_line = "STATUS: ";
+        status_line += message_buf;
+        if (status_line.back() != '\n')
+            status_line += '\n';
+        live_log_display(status_line, live_log_data);
+    }
 }
 
 [[noreturn]] void FatalError(const char *message, ...)

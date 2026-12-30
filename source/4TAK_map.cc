@@ -22,6 +22,9 @@
 #endif
 
 #include "lib_util.h"
+#ifndef OBSIDIAN_CONSOLE_ONLY
+#include "main.h"
+#endif
 #include "sys_debug.h"
 
 namespace Tak4
@@ -645,7 +648,15 @@ struct WorldBox
     std::array<double, 3> lo, hi;
     bool changed = false;
     bool liquid = false;
+    std::vector<std::string> sources;
 };
+
+void AddSources(std::vector<std::string> &dest, const std::vector<std::string> &src)
+{
+    for (const auto &source : src)
+        if (!source.empty() && std::find(dest.begin(), dest.end(), source) == dest.end())
+            dest.push_back(source);
+}
 
 // Delete boxes strictly contained inside a solid box: every point of
 // the deleted brush is inside solid, so none of its faces can ever be
@@ -725,6 +736,7 @@ void MergeBoxes(std::vector<WorldBox> &boxes, std::vector<bool> &removed)
                     WorldBox &a = boxes[count-1];
                     a.hi[axis] = std::max(a.hi[axis], b.hi[axis]);
                     a.changed = true;
+                    AddSources(a.sources, b.sources);
                     removed[b.index] = true;
                 }
                 else
@@ -869,8 +881,11 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
         const auto style = styles.emplace(std::make_pair(key,B->props.getInt("roof_fill")!=0),
                                           styles.size()).first->second;
         if (style == style_keys.size()) style_keys.push_back(key);
-        boxes.push_back({i, style, {p[0].x,p[0].y,lo}, {p[2].x,p[2].y,hi}, false,
-                         B->bkind == BKIND_Liquid});
+        WorldBox box{i, style, {p[0].x,p[0].y,lo}, {p[2].x,p[2].y,hi}, false,
+                     B->bkind == BKIND_Liquid};
+        const auto source = B->props.getStr("tak4_source");
+        if (!source.empty()) box.sources.push_back(source);
+        boxes.push_back(std::move(box));
     }
 
     // Alternate merging and containment deletion to a fixpoint:
@@ -943,7 +958,8 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
     {
         const auto *B = brushes[i];
         const auto *box = replacements[i];
-        WriteBrush(B, box ? box->lo.data() : nullptr, box ? box->hi.data() : nullptr, &world);
+        WriteBrush(B, box ? box->lo.data() : nullptr, box ? box->hi.data() : nullptr, &world,
+                   box ? &box->sources : nullptr);
     }
     auto clean = Solids::Partition(world.solids);
     auto same_surface = [&](const Solids::Plane &a, const Solids::Plane &b) {
@@ -959,6 +975,16 @@ size_t MapWriter::WorldBrushes(const std::vector<const csg_brush_c *> &brushes)
              world.solids.size(),clean.size(),joined);
     for (const auto &brush : clean)
     {
+        if (!brush.sources.empty())
+        {
+            std::string source_line = "tak4-source: ";
+            for (size_t i = 0; i < brush.sources.size(); ++i)
+            {
+                if (i) source_line += " | ";
+                source_line += brush.sources[i];
+            }
+            Comment(source_line);
+        }
         fprintf(fp, "// brush\n{\n");
         for (const auto &plane : brush.sides)
         {
@@ -1004,7 +1030,8 @@ void MapWriter::TriggerBox(const double lo[3], const double hi[3])
     fprintf(fp, "}\n");
 }
 
-void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double *hi, WorldBuffer *world)
+void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double *hi, WorldBuffer *world,
+                           const std::vector<std::string> *sources)
 {
     if (!fp || !B || B->verts.size() < 3)
     {
@@ -1067,7 +1094,12 @@ void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double 
     // Capture the final planes, including snapped caps and fitted slopes.
     // Brush entities bypass the static partition entirely.
     const size_t start = world ? world->sides.size() : 0;
-    if (!world) fprintf(fp, "// brush\n{\n");
+    if (!world)
+    {
+        const auto source = B->props.getStr("tak4_source");
+        if (!source.empty()) Comment("tak4-source: " + source);
+        fprintf(fp, "// brush\n{\n");
+    }
     auto emit = [&](const double p[3][3], const std::string &tex, const uv_matrix_c *uv,
                     int contents, int surf, int value) {
         if (!world) return PrintSide(p,tex,uv,contents,surf,value);
@@ -1188,6 +1220,12 @@ void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double 
     }
     Solids::Brush brush;
     brush.roof_fill = B->props.getInt("roof_fill")!=0;
+    if (sources) AddSources(brush.sources, *sources);
+    else
+    {
+        const auto source = B->props.getStr("tak4_source");
+        if (!source.empty()) brush.sources.push_back(source);
+    }
     bool visible=false, excluded=false;
     for (size_t i=start;i<world->sides.size();++i)
     {
@@ -1265,7 +1303,9 @@ bool CompileMap(const std::string &mapfile, const std::string &moddir, const std
     {
         *logfile = mapfile;
         ReplaceExtension(*logfile, ".q2tool.log");
+#ifndef _WIN32
         cmd += " > \"" + *logfile + "\" 2>&1";
+#endif
     }
 
     // cmd.exe strips the first and last quote of the /c command line.
@@ -1282,32 +1322,103 @@ bool CompileMap(const std::string &mapfile, const std::string &moddir, const std
 
         const std::string cmdline = "cmd.exe /c " + cmd;
 
+        SECURITY_ATTRIBUTES sa;
+        ZeroMemory(&sa, sizeof(sa));
+        sa.nLength = sizeof(sa);
+        sa.bInheritHandle = TRUE;
+
+        HANDLE read_pipe = nullptr;
+        HANDLE write_pipe = nullptr;
+        if (!CreatePipe(&read_pipe, &write_pipe, &sa, 0))
+        {
+            LogPrint("4TAK: could not create q2tool output pipe\n");
+            return false;
+        }
+        SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0);
+
         STARTUPINFOA si;
         PROCESS_INFORMATION pi;
 
         ZeroMemory(&si, sizeof(si));
         si.cb = sizeof(si);
-        si.dwFlags = STARTF_USESHOWWINDOW;
+        si.dwFlags = STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
         si.wShowWindow = SW_HIDE;
+        si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+        si.hStdOutput = write_pipe;
+        si.hStdError = write_pipe;
         ZeroMemory(&pi, sizeof(pi));
 
         std::vector<char> cmdbuf(cmdline.begin(), cmdline.end());
         cmdbuf.push_back('\0');
 
-        if (!CreateProcessA(NULL, cmdbuf.data(), NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
+        if (!CreateProcessA(NULL, cmdbuf.data(), NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
         {
+            CloseHandle(read_pipe);
+            CloseHandle(write_pipe);
             LogPrint("4TAK: could not launch q2tool\n");
             return false;
         }
 
-        const DWORD wait_ms = (timeout_sec > 0) ? static_cast<DWORD>(timeout_sec) * 1000 : INFINITE;
-        const DWORD wait = WaitForSingleObject(pi.hProcess, wait_ms);
+        CloseHandle(write_pipe);
 
-        if (wait == WAIT_TIMEOUT)
+        FILE *log = logfile ? FileOpen(*logfile, "w") : nullptr;
+        const ULONGLONG started = GetTickCount64();
+        const ULONGLONG timeout_ms = (timeout_sec > 0) ? static_cast<ULONGLONG>(timeout_sec) * 1000 : 0;
+        bool timed_out = false;
+        bool pipe_closed = false;
+        char output[4096];
+
+        for (;;)
+        {
+            DWORD available = 0;
+            if (!pipe_closed && !PeekNamedPipe(read_pipe, nullptr, 0, nullptr, &available, nullptr))
+            {
+                pipe_closed = true;
+            }
+
+            if (available > 0)
+            {
+                DWORD bytes_read = 0;
+                const DWORD request = std::min<DWORD>(available, sizeof(output));
+                if (ReadFile(read_pipe, output, request, &bytes_read, nullptr) && bytes_read > 0)
+                {
+                    if (log)
+                    {
+                        fwrite(output, 1, bytes_read, log);
+                        fflush(log);
+                    }
+                    LogPrint("%.*s", static_cast<int>(bytes_read), output);
+                }
+            }
+
+            const DWORD process_state = WaitForSingleObject(pi.hProcess, 0);
+            if (process_state == WAIT_OBJECT_0 && (pipe_closed || available == 0))
+            {
+                break;
+            }
+
+            if (process_state != WAIT_OBJECT_0 && timeout_ms > 0 && GetTickCount64() - started >= timeout_ms)
+            {
+                timed_out = true;
+                TerminateProcess(pi.hProcess, 1);
+                WaitForSingleObject(pi.hProcess, 5000);
+                break;
+            }
+
+#ifndef OBSIDIAN_CONSOLE_ONLY
+            Main::Ticker();
+#endif
+            WaitForSingleObject(pi.hProcess, 50);
+        }
+
+        if (log)
+        {
+            fclose(log);
+        }
+
+        if (timed_out)
         {
             LogPrint("4TAK: q2tool timed out after %d seconds, killing it\n", timeout_sec);
-            TerminateProcess(pi.hProcess, 1);
-            WaitForSingleObject(pi.hProcess, 5000);
             result = -1;
         }
         else
@@ -1319,6 +1430,7 @@ bool CompileMap(const std::string &mapfile, const std::string &moddir, const std
 
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
+        CloseHandle(read_pipe);
     }
 #else
     result = std::system(cmd.c_str());

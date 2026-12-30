@@ -2,20 +2,28 @@ const fs=require('fs');
 function readMap(path) {
 const text=fs.readFileSync(path,'utf8');
 const re=/\/\/[^\n]*|"[^"]*"|[{}()\[\]]|[^\s{}()\[\]"]+/g;
-let toks=[],m;while((m=re.exec(text))){if(!m[0].startsWith('//'))toks.push(m[0]);}
+let toks=[],m;while((m=re.exec(text))){
+ if(m[0].startsWith('//')){
+  const comment=m[0].slice(2).trimStart();
+  if(comment.toLowerCase().startsWith('tak4-source:'))
+   toks.push('@TAK4_SOURCE:'+comment.slice('tak4-source:'.length).trim());
+ }else toks.push(m[0]);
+}
 let pos=0;const nxt=()=>toks[pos++];const num=()=>parseFloat(nxt());
 const ents=[];
-while(pos<toks.length){let t=nxt();if(t!=='{')break;let keys={},brushes=[];
+while(pos<toks.length){let t=nxt();if(t!=='{')break;let keys={},brushes=[],brushSources=[],pendingSource=null;
  while(true){t=nxt();if(t==='}')break;
+  if(typeof t==='string'&&t.startsWith('@TAK4_SOURCE:')){pendingSource=t.slice(13);continue;}
   if(t==='{'){let sides=[];
+   const brushSource=pendingSource;pendingSource=null;
    while(true){t=nxt();if(t==='}')break;if(t!=='(')throw new Error('expected ( got '+t);
     let pts=[];for(let p=0;p<3;p++){let x=num(),y=num(),z=num();let r=nxt();if(r!==')')throw new Error(') '+r);if(p<2){let lp=nxt();if(lp!=='(')throw new Error('( '+lp);}pts.push([x,y,z]);}
     let tex=nxt();let uv=null;if(toks[pos]==='['){nxt();let u=[num(),num(),num(),num()];nxt();nxt();let v=[num(),num(),num(),num()];nxt();let rot=num(),su=num(),sv=num();uv={u,v,rot,su,sv};}
     let flags=null;let save=pos;if(pos+2<toks.length&&/^-?\d+(\.\d+)?$/.test(toks[pos])&&/^-?\d+(\.\d+)?$/.test(toks[pos+1])&&/^-?\d+(\.\d+)?$/.test(toks[pos+2])){flags=[parseInt(toks[pos]),parseInt(toks[pos+1]),parseInt(toks[pos+2])];pos+=3;}else pos=save;
     sides.push({pts,tex,uv,flags});}
-   brushes.push(sides);
+   brushes.push(sides);brushSources.push(brushSource);
   }else{let v=nxt();const s=x=>x.startsWith('"')?x.slice(1,-1):x;keys[s(t)]=s(v);}}
- ents.push({keys,brushes});}
+ ents.push({keys,brushes,brushSources});}
 return ents;
 }
 const ents=readMap(process.argv[2]);

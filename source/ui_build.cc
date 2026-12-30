@@ -25,6 +25,7 @@
 #include "m_trans.h"
 #include "main.h"
 #include "sys_assert.h"
+#include "sys_debug.h"
 #include "sys_macro.h"
 
 UI_Build::UI_Build(int X, int Y, int W, int H, const char *label) : Fl_Group(X, Y, W, H, label)
@@ -248,6 +249,8 @@ void UI_Build::Prog_AtLevel(int index, int total)
 
 void UI_Build::Prog_Step(const char *step_name)
 {
+    LogPrint("BUILD STEP: %s\n", step_name);
+
     int pos = FindStep(step_name);
 
     if (pos < 0)

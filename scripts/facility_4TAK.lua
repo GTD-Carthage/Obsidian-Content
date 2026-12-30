@@ -342,19 +342,18 @@ local tints = {
 function TAK4_FACILITY.light(LEVEL,room,fab,T)
   local role = room and room.tak4_plan and room.tak4_plan.name
   local lamps = LEVEL.tak4_lamps
+  if fab.file == "architecture/ceiling_twin.map" then lamps.ceiling=lamps.ceiling+1 end
+  if fab.file == "architecture/sconce.map" then lamps.sconce=lamps.sconce+1 end
+  if fab.file == "architecture/yard_post.map" then lamps.post=lamps.post+1 end
   for _,E in ipairs(fab.entities) do
     if E.id == "light" then
       -- q2tool consumes _color. Unprefixed color is an invalid game field.
       E._color, E.color = E._color or E.color, nil
       if fab.file == "architecture/ceiling_twin.map" then
-        lamps.ceiling = lamps.ceiling+1
         E._color = tints[T.tak4_tint] or (role == "freight" and tints.beige or tints.white)
         E.light = math.floor(math.clamp(180,(T.tak4_throw or 192)+64,560))
       elseif fab.file == "architecture/sconce.map" then
-        lamps.sconce = lamps.sconce+1
         E._color = role == "security" and tints.blue or role == "power" and tints.orange or E._color
-      elseif fab.file == "architecture/yard_post.map" then
-        lamps.post = lamps.post+1
       elseif fab.file == "architecture/strip.map" then
         E.light = 145
         E._color = role == "dispatch" and tints.beige or tints.blue
@@ -438,13 +437,16 @@ local function yard_lighting(LEVEL,R,SEEDS)
       if S.diagonal or S.is_dead or S.x2-S.x1 ~= 128 or S.y2-S.y1 ~= 128 then goto next_cell end
       local cx,cy = S.x1+64,S.y1+64
       if not LEVEL.tak4_sun and not gui.trace_ray(cx,cy,z+16,cx,cy,z+108,"p") then
-        -- Emit the directional light and target in known room space.
-        gui.property("_sun","tak4_daylight")
+        -- Match Quake II's world _sun target plus a named light source.
+        local sun_target = "tak4_daylight_target"
+        gui.property("_sun",sun_target)
         gui.property("_sun_color","1 0.91 0.77")
-        gui.property("_sun_light","115")
-        gui.property("_sun_ambient","32")
-        raw_add_entity({id="light",x=cx-24,y=cy+16,z=z+100,target="tak4_daylight"})
-        raw_add_entity({id="info_null",x=cx+24,y=cy-16,z=z+36,targetname="tak4_daylight"})
+        gui.property("_sun_light","380")
+        gui.property("_sun_ambient","20")
+        raw_add_entity({id="light",x=cx-24,y=cy+16,z=z+100,
+          targetname="tak4_daylight_source",target=sun_target})
+        raw_add_entity({id="info_null",x=cx+24,y=cy-16,z=z+36,
+          targetname=sun_target})
         LEVEL.tak4_sun = true
       end
       if R.is_park or not clear(LEVEL,A,S) then goto next_cell end

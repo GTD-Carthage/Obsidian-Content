@@ -22,6 +22,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 
 extern bool terminal;
 extern bool debugging;
@@ -50,6 +51,7 @@ void              ProgStatus(const char *message, ...);
 
 using log_display_func_t = void (*)(std::string_view line, void *priv_data);
 
+void LogSetLiveDisplay(log_display_func_t display_func, void *priv_data);
 void LogReadLines(log_display_func_t display_func, void *priv_data);
 
 //--- editor settings ---

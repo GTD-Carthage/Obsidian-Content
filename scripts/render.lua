@@ -964,7 +964,6 @@ function Render_junction(LEVEL, A, S, dir, SEEDS, walls)
     and math.abs(A.floor_h - N.area.floor_h) > 64 then
       uncertain = false
     end
-    if A.floor_h ~= N.area.floor_h or uncertain then
     local x1, y1, x2, y2 = S:line_coords(dir)
     -- no dedupe: segments overlap by 64 at both ends so the slot
     -- stays sealed where the trigger condition flips between
@@ -973,30 +972,56 @@ function Render_junction(LEVEL, A, S, dir, SEEDS, walls)
                            S.floor_h or A.floor_h)
     local sideB = math.max(N.area.floor_h, N.area.max_floor_h or N.area.floor_h,
                            N.floor_h or N.area.floor_h)
-    if math.abs(sideA - sideB) <= 64 then
-      local ztop = math.min(sideA, sideB)
-      local bx1, by1, bx2, by2 = x1, y1, x2, y2
-      if dir == 2 or dir == 8 then
-        by1, by2 = y1 - 8, y1 + 8
-        bx1, bx2 = math.min(bx1, bx2) - 64, math.max(bx1, bx2) + 64
-      elseif dir == 4 or dir == 6 then
-        bx1, bx2 = x1 - 8, x1 + 8
-        by1, by2 = math.min(by1, by2) - 64, math.max(by1, by2) + 64
+    local liquidA = A.mode == "liquid"
+    local liquidB = N.area.mode == "liquid"
+    local same_level_liquid_seam = liquidA and liquidB and
+      A.floor_h == N.area.floor_h and sideA == sideB
+    -- Equal-height liquid seams already have continuous floor coverage.
+    -- A full-depth seal is redundant there and creates a visible wall
+    -- inside the liquid volume. Check either side so area iteration order
+    -- cannot reintroduce the wall from the non-liquid side.
+    if (A.floor_h ~= N.area.floor_h or uncertain) and not same_level_liquid_seam then
+      if math.abs(sideA - sideB) <= 64 then
+        local ztop = math.min(sideA, sideB)
+        local bx1, by1, bx2, by2 = x1, y1, x2, y2
+        if liquidA ~= liquidB then
+          -- Keep the structural seal, but put it wholly on the dry side.
+          -- The ordinary 64-unit end overlap would put corner wings back
+          -- inside adjacent liquid cells, so liquid edges use the exact
+          -- seed segment.
+          if dir == 2 then
+            by1, by2 = liquidA and y1 - 16 or y1,
+                       liquidA and y1 or y1 + 16
+          elseif dir == 8 then
+            by1, by2 = liquidA and y1 or y1 - 16,
+                       liquidA and y1 + 16 or y1
+          elseif dir == 4 then
+            bx1, bx2 = liquidA and x1 - 16 or x1,
+                       liquidA and x1 or x1 + 16
+          elseif dir == 6 then
+            bx1, bx2 = liquidA and x1 or x1 - 16,
+                       liquidA and x1 + 16 or x1
+          end
+        elseif dir == 2 or dir == 8 then
+          by1, by2 = y1 - 8, y1 + 8
+          bx1, bx2 = math.min(bx1, bx2) - 64, math.max(bx1, bx2) + 64
+        elseif dir == 4 or dir == 6 then
+          bx1, bx2 = x1 - 8, x1 + 8
+          by1, by2 = math.min(by1, by2) - 64, math.max(by1, by2) + 64
+        end
+        if bx1 > bx2 then bx1, bx2 = bx2, bx1 end
+        if by1 > by2 then by1, by2 = by2, by1 end
+        local mat = A.floor_mat or N.area.floor_mat or "e1u1/floor3_1"
+        -- Liquid-to-solid boundaries still seal down to the bed: the
+        -- liquid face is flood-transparent and cannot close the underfloor.
+        local zbot = ztop - 16
+        if A.mode == "liquid" or N.area.mode == "liquid" then
+          zbot = ztop - (tonumber(PARAM.tak4_liquid_depth) or 256)
+        end
+        local brush = brushlib.quad(bx1, by1, bx2, by2, zbot, ztop)
+        brushlib.set_mat(LEVEL, brush, mat, mat)
+        Trans.brush(brush)
       end
-      if bx1 > bx2 then bx1, bx2 = bx2, bx1 end
-      if by1 > by2 then by1, by2 = by2, by1 end
-      local mat = A.floor_mat or N.area.floor_mat or "e1u1/floor3_1"
-      -- liquid boundaries: seal down to the bed (the liquid face
-      -- itself is flood-transparent, so the gap between bed top
-      -- and the neighbouring floor slab must be solid)
-      local zbot = ztop - 16
-      if A.mode == "liquid" or N.area.mode == "liquid" then
-        zbot = ztop - (tonumber(PARAM.tak4_liquid_depth) or 256)
-      end
-      local brush = brushlib.quad(bx1, by1, bx2, by2, zbot, ztop)
-      brushlib.set_mat(LEVEL, brush, mat, mat)
-      Trans.brush(brush)
-    end
     end
   end
 
@@ -1222,6 +1247,21 @@ function Render_corner(LEVEL, cx, cy)
     return table.concat(t, " ")
   end
 
+  local function corner_vertical_bounds()
+    local floor_z, ceil_z
+    for _,S in ipairs(corner.seeds or {}) do
+      local A = S.area
+      if A then
+        local f = S.floor_h or A.floor_h
+        local c = S.ceil_h or A.ceil_h or
+                  (A._tak4_sky_region and A._tak4_sky_region.plane)
+        if f then floor_z = math.min(floor_z or f, f) end
+        if c then ceil_z = math.min(ceil_z or c, c) end
+      end
+    end
+    return floor_z, ceil_z
+  end
+
   local function build_filler_normal(dir, L_tex, top_z)
     -- builds a triangle at the given corner.
 
@@ -1241,10 +1281,12 @@ function Render_corner(LEVEL, cx, cy)
 
     local brush = brushlib.triangle(x, y, x+ax, y+ay, x+bx, y+by)
 
-    if top_z then
-      brushlib.add_top(brush, top_z)
-      brushlib.set_y_offset(brush, 0)
-    end
+    local bottom_z, ceil_z = corner_vertical_bounds()
+    top_z = top_z or ceil_z
+    if not bottom_z or not top_z or top_z <= bottom_z then return end
+    brushlib.add_bottom(brush, bottom_z)
+    brushlib.add_top(brush, top_z)
+    brushlib.set_y_offset(brush, 0)
 
     brushlib.set_mat(LEVEL, brush, L_tex, L_tex)
 
@@ -1262,17 +1304,16 @@ function Render_corner(LEVEL, cx, cy)
     local nx, ny = geom.delta(dir)
     local ax, ay = geom.delta(geom.LEFT[dir])
 
-    -- the wedge must cut INTO the corner, overlapping the ends of the
-    -- two walls, hence the far edge lies on the -dir side of the corner
-    -- (the original code put it on the +dir side, i.e. outside the walls).
+    -- dir is the clear ray being filled. Put the chamfer in that gap,
+    -- not behind the wall ends where it becomes an outside wing.
     -- NOTE: points are kept in counter-clockwise order, like other brushes.
     local brush =
     {
       { x = x - ax*16, y = y - ay*16 },
       { x = x + ax*16, y = y + ay*16 },
 
-      { x = x + ax*8 - nx*8, y = y + ay*8 - ny*8 },
-      { x = x - ax*8 - nx*8, y = y - ay*8 - ny*8 }
+      { x = x + ax*8 + nx*8, y = y + ay*8 + ny*8 },
+      { x = x - ax*8 + nx*8, y = y - ay*8 + ny*8 }
     }
 
     if MITER_DEBUG then
@@ -1282,10 +1323,12 @@ function Render_corner(LEVEL, cx, cy)
               brush[3].x, brush[3].y, brush[4].x, brush[4].y, miter_sectors(), miter_walls())
     end
 
-    if top_z then
-      brushlib.add_top(brush, top_z)
-      brushlib.set_y_offset(brush, 0)
-    end
+    local bottom_z, ceil_z = corner_vertical_bounds()
+    top_z = top_z or ceil_z
+    if not bottom_z or not top_z or top_z <= bottom_z then return end
+    brushlib.add_bottom(brush, bottom_z)
+    brushlib.add_top(brush, top_z)
+    brushlib.set_y_offset(brush, 0)
 
     brushlib.set_mat(LEVEL, brush, L_tex, L_tex)
 
@@ -1341,10 +1384,14 @@ function Render_corner(LEVEL, cx, cy)
       L_fence_z = math.min(L_fence_z, R_fence_z)
     end
 
+    local bottom_z, ceil_z = corner_vertical_bounds()
+    local top_z = L_fence_z or ceil_z
+    if not bottom_z or not top_z or top_z <= bottom_z then return false end
+
     if is_sharp then
-      build_filler_sharp(dir, L_tex, L_fence_z)
+      build_filler_sharp(dir, L_tex, top_z)
     else
-      build_filler_normal(dir, L_tex, L_fence_z)
+      build_filler_normal(dir, L_tex, top_z)
     end
 
     return true
@@ -3542,7 +3589,10 @@ function Render_all_chunks(LEVEL, SEEDS)
       return
     end
 
-    Render_chunk(LEVEL, chunk, SEEDS)
+    local kind = chunk.kind or chunk.content or "unknown"
+    local area_id = chunk.area and chunk.area.id or "?"
+    TAK4_DIAG.with_source("chunk:" .. tostring(kind) .. ":area=" .. tostring(area_id),
+      function() Render_chunk(LEVEL, chunk, SEEDS) end)
   end
 
 
@@ -3634,12 +3684,15 @@ end
 function Render_all_areas(LEVEL, SEEDS)
   LEVEL._tak4_filler_done = {}  -- per-attempt dedupe (layout rerolls reuse LEVEL)
   for _,A in pairs(LEVEL.areas) do
-    Render_area(LEVEL, A, SEEDS)
+    local area_id = A.id or "?"
+    TAK4_DIAG.with_source("area:" .. tostring(area_id),
+      function() Render_area(LEVEL, A, SEEDS) end)
   end
 
   for cx = 1, SEED_W + 1 do
   for cy = 1, SEED_H + 1 do
-    Render_corner(LEVEL, cx, cy)
+    TAK4_DIAG.with_source("corner:" .. cx .. "," .. cy,
+      function() Render_corner(LEVEL, cx, cy) end)
   end
   end
 
