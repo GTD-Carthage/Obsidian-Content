@@ -876,7 +876,7 @@ startFab('alcove', [slabFloor(), slabCeil(),
                     [0, 112, 0, 128, 128, 128, METAL21],
                     [0, 96, 0, 16, 128, 128, SUP], [112, 96, 0, 128, 128, 128, SUP]])
 startFab('bay', [slabFloor(256, 128), slabCeil(256, 128),
-                 [0, 0, 0, 256, 16, 128, METAL21]], 2)
+                 [0, 112, 0, 256, 128, 128, METAL21]], 2)
 
 function exitFab(name, boxes) {
   const extras = [ent('trigger_once', [['target', '__AUTO__']], [[16, 16, 0, 112, 32, 96, METAL]]),

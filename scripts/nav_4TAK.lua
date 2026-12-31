@@ -198,8 +198,25 @@ function NavTAK4_build(LEVEL)
   end
 
   local linked_pairs = {}
+  -- A dense patch of terrain can spend the entire NAV3 budget before
+  -- later rooms get a single edge. Keep a spanning forest per room and
+  -- postpone redundant local paths until doors, stairs and repairs land.
+  -- Never union across rooms: a locked door must not imply a local path.
+  local parent, shortcuts, pending = {}, {}, {}
+  local function root(id)
+    while parent[id] do
+      parent[id] = parent[parent[id]] or parent[id]
+      id = parent[id]
+    end
+    return id
+  end
+
+  local function needs_links(id)
+    return (edges[id] and #edges[id] or 0) + (pending[id] or 0) < 8
+  end
 
   local function add_link_once(a, b, ltype, flags, door_keys)
+    if a == b then return false end
     local pair = math.min(a, b) .. ":" .. math.max(a, b)
 
     if linked_pairs[pair] then return false end
@@ -210,6 +227,18 @@ function NavTAK4_build(LEVEL)
     if link_total + 2 > LINK_BUDGET then return false end
 
     linked_pairs[pair] = true
+    if nodes[a].room == nodes[b].room and not door_keys and ltype ~= LINK_TELEPORT then
+      local ra, rb = root(a), root(b)
+      if ra == rb then
+        local A, B = nodes[a], nodes[b]
+        local dist = (A.x-B.x)^2 + (A.y-B.y)^2 + (A.z-B.z)^2
+        shortcuts[#shortcuts+1] = {a=a, b=b, kind=ltype, flags=flags, dist=dist}
+        pending[a] = (pending[a] or 0) + 1
+        pending[b] = (pending[b] or 0) + 1
+        return false
+      end
+      parent[math.max(ra,rb)] = math.min(ra,rb)
+    end
     add_link(a, b, ltype, flags, door_keys)
     return true
   end
@@ -726,7 +755,7 @@ function NavTAK4_build(LEVEL)
             local dz = math.abs(N1.z - N2.z)
             local dist = math.sqrt((N1.x - N2.x) ^ 2 + (N1.y - N2.y) ^ 2)
 
-            if dz <= 160 and dist <= max_dist and ((#(edges[id1] or {})) < 8 or (#(edges[id2] or {})) < 8) and link_ok(id1, id2) then
+            if dz <= 160 and dist <= max_dist and (needs_links(id1) or needs_links(id2)) and link_ok(id1, id2) then
               local ltype = link_type(dz)
 
               if C.kind == "teleporter" then ltype = LINK_TELEPORT end
@@ -755,7 +784,7 @@ function NavTAK4_build(LEVEL)
           local dz = math.abs(N1.z - N2.z)
           local dist = math.sqrt((N1.x - N2.x) ^ 2 + (N1.y - N2.y) ^ 2)
 
-          if dz <= 160 and dist <= max_dist and ((#(edges[id1] or {})) < 8 or (#(edges[id2] or {})) < 8) and link_ok(id1, id2) then
+          if dz <= 160 and dist <= max_dist and (needs_links(id1) or needs_links(id2)) and link_ok(id1, id2) then
             add_link_once(id1, id2, link_type(dz), 0)
           end
         end
@@ -793,19 +822,11 @@ function NavTAK4_build(LEVEL)
         for _ in pairs(sizes) do ncomp = ncomp + 1 end
         if ncomp <= 1 then break end
 
-        -- Futility short-circuit: each iteration links at most one
-        -- pair, so a room needing more merges than the remaining
-        -- guard iterations can never finish here (massively
-        -- fragmented terrain rooms).  Densify/access pads handle
-        -- those downstream; don't burn rebuilds proving it.
+        -- Defer rooms needing more merges than this pass can make to
+        -- reactive probing instead of repeating expensive pair searches.
         if (ncomp - 1) > (16 - guard + 1) then
           nav_diag.frag = nav_diag.frag + 1
           warn_rooms[R] = true
-          if not bridge_diag_done[R] then
-            bridge_diag_done[R] = true
-            gui.printf("NAVBRIDGE room=%s comps=%d bridging skipped (needs %d links, budget %d)\n",
-              tostring(R.id), ncomp, ncomp - 1, 16 - guard + 1)
-          end
           break
         end
 
@@ -1352,7 +1373,7 @@ function NavTAK4_build(LEVEL)
                 local dz = math.abs(N.z - O.z)
                 local dist = math.sqrt((N.x - O.x) ^ 2 + (N.y - O.y) ^ 2)
                 if dz <= 160 and dist <= max_dist
-                and ((#(edges[nid] or {})) < 8 or (#(edges[oid] or {})) < 8)
+                and (needs_links(nid) or needs_links(oid))
                 and link_ok(nid, oid) then
                   add_link_once(nid, oid, link_type(dz), 0)
                 end
@@ -1370,6 +1391,18 @@ function NavTAK4_build(LEVEL)
         dense_rooms, dense_seeds)
       bridge_room_fragments()
     end
+  end
+
+  if link_total + 2 * #shortcuts > LINK_BUDGET then
+    table.sort(shortcuts, function(P,Q)
+      if P.dist ~= Q.dist then return P.dist < Q.dist end
+      if P.a ~= Q.a then return P.a < Q.a end
+      return P.b < Q.b
+    end)
+  end
+  for _, P in ipairs(shortcuts) do
+    if link_total + 2 > LINK_BUDGET then break end
+    add_link(P.a, P.b, P.kind, P.flags)
   end
 
   local num_nodes = 0
@@ -1548,7 +1581,8 @@ function NavTAK4_build(LEVEL)
     pad(b,from_b,A,src)
   end
 
-  for _, R in pairs(LEVEL.rooms) do
+  local direct_seen = seen
+  for _, R in ipairs(LEVEL.rooms) do
     if not reached_rooms[R] and not locked_frontier[R] then
       local first
 
@@ -1580,6 +1614,13 @@ function NavTAK4_build(LEVEL)
           table.insert(repaired, tostring(R.name))
 
           gui.printf("NAV: added access teleporter to %s\n", tostring(R.name))
+          -- One landing can reconnect a whole branch, including keys.
+          -- Recheck before adding another pair to a now reachable room.
+          seen = flood_from_start(false)
+          for id in pairs(seen) do
+            local room = nodes[id].room
+            if room then reached_rooms[room] = true end
+          end
         end
       end
     end
@@ -1647,7 +1688,6 @@ function NavTAK4_build(LEVEL)
   end
 
   gui.nav_finish()
-  local direct_seen = seen
   if fix_count > 0 then
     have_key = {}
     seen = flood_from_start(true)
