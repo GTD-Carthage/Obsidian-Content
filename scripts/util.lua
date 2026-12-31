@@ -1603,7 +1603,7 @@ function print_area(area)
 end
 
 
--- place the GZDoom particle spray entity in four directions
+-- place the UZDoom particle spray entity in four directions
 -- from the provided position - defaults to white
 function place_debug_marker(pos, color_pick)
   local E = {}

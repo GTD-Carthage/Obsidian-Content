@@ -244,7 +244,7 @@ msgid "Export .MAP files"
 msgstr ""
 
 #: modules/gzdoom_fauna.lua:499
-msgid "GZDoom: Fauna"
+msgid "UZDoom: Fauna"
 msgstr ""
 
 #: modules/gzdoom_fauna.lua:518
@@ -1934,7 +1934,7 @@ msgid "Helion"
 msgstr ""
 
 #: modules/ui_links.lua:122
-msgid "ZDoom Family (UZDoom, GZDoom, LZDoom, ZDoom)"
+msgid "ZDoom Family (UZDoom, UZDoom, LZDoom, ZDoom)"
 msgstr ""
 
 #: modules/ui_links.lua:127
@@ -2576,7 +2576,7 @@ msgid "Shuffles songs using DDFPLAY."
 msgstr ""
 
 #: ports/zdoom.lua:62
-msgid "GZDoom"
+msgid "UZDoom"
 msgstr ""
 
 #: scripts/defs.lua:66
@@ -3374,7 +3374,7 @@ msgstr ""
 msgid ""
 "Available Ports:\n"
 "\n"
-"UZDoom: UZDoom and variants (GZDoom, LZDoom, QZDoom, etc) Most Obsidian content is intially built for UZDoom prior to other engines and compat levels.\n"
+"UZDoom: UZDoom and variants (UZDoom, LZDoom, QZDoom, etc) Most Obsidian content is intially built for UZDoom prior to other engines and compat levels.\n"
 "\n"
 "Boom-Compatible: Ports that are able to use the entire suite of Boom types and features. Most modern source ports fall into this category at a minimum.\n"
 "\n"
@@ -3666,7 +3666,7 @@ msgid "Default Quantity"
 msgstr ""
 
 #: modules/stealth_mons.lua:317
-msgid "Control the appearance of stealth monster variants (GZDoom and EDGE-Classic only)."
+msgid "Control the appearance of stealth monster variants (UZDoom and EDGE-Classic only)."
 msgstr ""
 
 #: modules/stealth_mons.lua:367

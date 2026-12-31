@@ -59,7 +59,7 @@ end
 
 OB_PORTS["zdoom"] =
 {
-  label = _("GZDoom"),
+  label = _("UZDoom"),
   priority = 105,
 
   extends = "advanced",

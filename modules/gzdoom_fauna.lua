@@ -496,7 +496,7 @@ OB_MODULES["fauna_module"] =
 
   name = "fauna_module",
 
-  label = _("GZDoom: Fauna"),
+  label = _("UZDoom: Fauna"),
 
   where = "other",
   priority = 68,
