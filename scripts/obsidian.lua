@@ -1576,6 +1576,23 @@ function ob_init()
 
           gui.set_module_button_option(mod.name, opt.name, opt.value)
 
+        elseif opt.valuator == "text" then
+          opt.default = opt.default or ""
+
+          gui.add_module_text_option(
+            mod.name,
+            opt.name,
+            opt.label,
+            opt.tooltip,
+            opt.longtip,
+            opt.gap,
+            tostring(opt.default)
+          )
+
+          opt.value = tostring(opt.default)
+
+          gui.set_module_text_option(mod.name, opt.name, opt.value)
+
         -- normal choice options
         else
           assert(opt.choices)

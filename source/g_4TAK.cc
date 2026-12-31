@@ -83,6 +83,23 @@ std::string EnvOr(const char *name, const std::string &fallback)
     return fallback;
 }
 
+int ParamIntOr(const char *name, int fallback)
+{
+    const std::string value = ob_param_or(name, "");
+    return value.empty() ? fallback : StringToInt(value);
+}
+
+double ParamDoubleOr(const char *name, double fallback)
+{
+    const std::string value = ob_param_or(name, "");
+    return value.empty() ? fallback : StringToDouble(value);
+}
+
+bool IsAutoPath(const std::string &value)
+{
+    return value.empty() || value == "auto";
+}
+
 std::string CompilerFlags()
 {
     // an explicit environment override wins
@@ -107,41 +124,58 @@ std::string CompilerFlags()
         }
     }
 
-    // Use VIS to cull distant lights. Keep a low ambient floor for service
-    // passages even in the direct-only preview.
+    // Use VIS to cull distant lights during RAD when available.
     if (ob_param_or("tak4_compile_rad", "no") == "yes")
     {
-        flags += " -rad -ambient 8";
+        flags += " -rad";
         if (vis == "none") flags += " -nopvs";
 
-        const std::string quality = ob_param_or("tak4_compile_quality", "fast");
+        const int ambient = std::clamp(ParamIntOr("tak4_ambient", 0), 0, 255);
+        const int choplight = std::clamp(ParamIntOr("tak4_choplight", 240), 32, 1024);
+        const int bounce = std::clamp(ParamIntOr("tak4_bounce", 4), 0, 8);
+        const double blend = std::clamp(ParamDoubleOr("tak4_blend", 1.0), 0.0, 2.0);
+        const int sun_diffuse = std::clamp(ParamIntOr("tak4_sundiffuse", 30), 0, 90);
+        const int blend_angle = std::clamp(ParamIntOr("tak4_blendangle", 61), 0, 180);
+        const int dirt = std::clamp(ParamIntOr("tak4_dirt", 0), 0, 1);
+        const int max_light = std::clamp(ParamIntOr("tak4_maxlight", 255), 0, 255);
+        const int smooth = std::clamp(ParamIntOr("tak4_smooth", 61), 0, 90);
+        const int subdiv = std::clamp(ParamIntOr("tak4_subdiv", 64), 16, 256);
 
-        if (quality == "fast")
+        flags += " -ambient " + std::to_string(ambient);
+        flags += " -choplight " + std::to_string(choplight);
+        flags += " -bounce " + std::to_string(bounce);
+        flags += " -blend " + std::to_string(blend);
+        flags += " -sundiffuse " + std::to_string(sun_diffuse);
+        flags += " -blendangle " + std::to_string(blend_angle);
+        flags += " -dirt " + std::to_string(dirt);
+        flags += " -maxlight " + std::to_string(max_light);
+        flags += " -smooth " + std::to_string(smooth);
+        flags += " -subdiv " + std::to_string(subdiv);
+
+        if (ParamIntOr("tak4_extra_samples", 0) != 0)
         {
-            flags += " -bounce 0 -subdiv 128 -dirt 0";
-        }
-        else if (quality == "high")
-        {
-            flags += " -extra -dirt 0.3 -smooth 61 -bounce 4";
-        }
-        else
-        {
-            flags += " -bounce 2";
+            flags += " -extra";
         }
     }
 
-    const int threads = StringToInt(ob_param_or("tak4_compile_threads", "0"));
+    const int threads = std::clamp(ParamIntOr("tak4_compile_threads", 0), 0, 32);
 
     if (threads > 0)
     {
         flags += " -threads " + std::to_string(threads);
     }
 
-    const int chop = StringToInt(ob_param_or("tak4_chop", "1024"));
+    const int chop = std::clamp(ParamIntOr("tak4_chop", 240), 32, 1024);
 
     if (chop > 0)
     {
         flags += " -chop " + std::to_string(chop);
+    }
+
+    const std::string extra = ob_param_or("tak4_compile_extra", "none");
+    if (!extra.empty() && extra != "none")
+    {
+        flags += " " + extra;
     }
 
     return flags;
@@ -1309,13 +1343,15 @@ void game_interface_c::EndLevel()
         NavQ2::WriteFile(nav_file);
     }
 
-    const std::string basedir_env = EnvOr("TAK4_BASEDIR", "");
+    const std::string basedir_option = ob_param_or("tak4_compile_basedir", "auto");
+    const std::string basedir_source =
+        IsAutoPath(basedir_option) ? EnvOr("TAK4_BASEDIR", "") : basedir_option;
     std::string logfile;
 
-    if (basedir_env.empty())
+    if (basedir_source.empty())
     {
-        checks.lines.push_back(map_name + ": map only (TAK4_BASEDIR unset)");
-        LogPrint("4TAK: TAK4_BASEDIR not set, keeping .map only: %s\n", map_file.c_str());
+        checks.lines.push_back(map_name + ": map only (baseq2 asset directory unset)");
+        LogPrint("4TAK: no baseq2 asset directory set, keeping .map only: %s\n", map_file.c_str());
     }
     else
     {
@@ -1324,22 +1360,28 @@ void game_interface_c::EndLevel()
         const std::string cache_dir = PathAppend(work_dir, "_tak4assets");
 
         std::string       basedir;
-        const AssetSource assets = PrepareAssets(basedir_env, cache_dir, &basedir);
+        const AssetSource assets = PrepareAssets(basedir_source, cache_dir, &basedir);
 
         if (assets == AssetSource::Missing)
         {
             checks.Warn(map_name + ": map only (baseq2 assets unavailable)");
-            LogPrint("4TAK: no usable baseq2 assets in %s, keeping .map only: %s\n", basedir_env.c_str(),
+            LogPrint("4TAK: no usable baseq2 assets in %s, keeping .map only: %s\n", basedir_source.c_str(),
                      map_file.c_str());
         }
         else
         {
-            const std::string gamedir = EnvOr("TAK4_GAMEDIR", GetDirectory(basedir_env));
+            const std::string moddir_option = ob_param_or("tak4_compile_moddir", "auto");
+            const std::string gamedir_option = ob_param_or("tak4_compile_gamedir", "auto");
+            const std::string moddir =
+                IsAutoPath(moddir_option) ? work_dir : moddir_option;
+            const std::string gamedir =
+                IsAutoPath(gamedir_option) ? EnvOr("TAK4_GAMEDIR", GetDirectory(basedir_source))
+                                           : gamedir_option;
             const std::string flags   = CompilerFlags();
 
             WriteStatus("compiling");
 
-            if (!CompileMap(map_file, work_dir, basedir, gamedir, flags, &logfile))
+            if (!CompileMap(map_file, moddir, basedir, gamedir, flags, &logfile))
             {
                 LogPrint("4TAK: compilation failed, see %s\n", logfile.c_str());
                 checks.Error(map_name + ": compilation failed, see " + logfile);

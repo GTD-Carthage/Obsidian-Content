@@ -16,13 +16,6 @@ TAK4_UI.VIS_MODES =
   "none", _("Skip VIS"),
 }
 
-TAK4_UI.LIGHT_QUALITY =
-{
-  "fast",   _("Fast (direct light only)"),
-  "normal", _("Normal"),
-  "high",   _("High (extra samples + dirt)"),
-}
-
 TAK4_UI.YES_NO =
 {
   "yes", _("Yes"),
@@ -176,7 +169,7 @@ OB_MODULES["4TAK_ui"] =
       label = _("Face Blend"),
       valuator = "slider",
       min = 0,
-      max = 1,
+      max = 2,
       increment = 0.05,
       default = 1.0,
       tooltip = _("q2tool -blend: blending between adjacent faces."),
@@ -210,9 +203,9 @@ OB_MODULES["4TAK_ui"] =
       valuator = "slider",
       min = 0,
       max = 1,
-      increment = 0.05,
+      increment = 1,
       default = 0,
-      tooltip = _("Ambient-occlusion dirt factor; 0 disables dirt mapping."),
+      tooltip = _("Enable or disable q2tool dirt mapping."),
     },
 
     {
@@ -241,7 +234,7 @@ OB_MODULES["4TAK_ui"] =
       name = "tak4_subdiv",
       label = _("RAD Patch Size"),
       valuator = "slider",
-      min = 8,
+      min = 16,
       max = 256,
       increment = 8,
       default = 64,
@@ -277,7 +270,7 @@ OB_MODULES["4TAK_ui"] =
       label = _("Game Dir"),
       valuator = "text",
       default = "auto",
-      tooltip = _("q2tool -gamedir. Use auto to derive it from the asset directory."),
+      tooltip = _("q2tool -gamedir. Use auto to prefer TAK4_GAMEDIR, falling back to the asset directory's parent."),
     },
 
     {

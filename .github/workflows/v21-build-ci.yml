@@ -46,7 +46,7 @@ jobs:
           cmake -S "${{ github.workspace }}"
           -B "${{ steps.dirs.outputs.build-dir }}"
           -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_CXX_STANDARD=17
+          -DCMAKE_CXX_STANDARD=20
           -DCMAKE_CXX_STANDARD_REQUIRED=ON
           -DCMAKE_C_COMPILER=${{ matrix.c_compiler }}
           -DCMAKE_CXX_COMPILER=${{ matrix.cpp_compiler }}
@@ -55,7 +55,36 @@ jobs:
         shell: bash
         run: >
           cmake --build "${{ steps.dirs.outputs.build-dir }}"
-          --config Release -j$(nproc)
+          --config Release --parallel
+
+      - name: Configure headless CMake
+        shell: bash
+        run: >
+          cmake -S "${{ github.workspace }}"
+          -B "${{ github.workspace }}/build-headless"
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_CXX_STANDARD=20
+          -DCMAKE_CXX_STANDARD_REQUIRED=ON
+          -DCMAKE_C_COMPILER=${{ matrix.c_compiler }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.cpp_compiler }}
+          -DOBSIDIAN_CONSOLE_ONLY=ON
+
+      - name: Build headless
+        shell: bash
+        run: >
+          cmake --build "${{ github.workspace }}/build-headless"
+          --config Release --parallel
+
+      - name: Smoke-test headless binary
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            exe="build-headless/Release/obsidian.exe"
+          else
+            exe="build-headless/obsidian"
+          fi
+          test -f "$exe"
+          "$exe" --version
 
       - name: Locate built binary (Linux)
         if: runner.os == 'Linux'

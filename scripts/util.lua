@@ -231,6 +231,8 @@ function module_param_up(module)
           end
         elseif opt.valuator == "button" then
           PARAM[opt.name] = tonumber(OB_CONFIG[opt.name])
+        elseif opt.valuator == "text" then
+          PARAM[opt.name] = OB_CONFIG[opt.name]
         end
       else
         PARAM[opt.name] = OB_CONFIG[opt.name]
