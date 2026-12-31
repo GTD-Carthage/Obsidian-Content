@@ -2227,7 +2227,7 @@ function Fab_substitutions(fab, SKIN)
   end
 
 
-  local function do_substitution(value)
+  local function do_substitution(value, field)
     local seen = {}
 
     while is_subst(value) do
@@ -2245,7 +2245,9 @@ function Fab_substitutions(fab, SKIN)
         if type(value) == "string" and string.match(value, "out_tag") then
           new_value = nil
         else
-          error("unknown substitution ref: " .. tostring(value))
+          error(string.format("unknown substitution ref: %s (prefab %s, file %s, field %s, game %s)",
+            tostring(value), tostring(fab.name), tostring(fab.file), tostring(field),
+            tostring(OB_CONFIG.game)))
         end
       end
 
@@ -2261,7 +2263,7 @@ function Fab_substitutions(fab, SKIN)
       local value = fab.fields[name]
 
       if is_subst(value) then
-        fab.fields[name] = do_substitution(value)
+        fab.fields[name] = do_substitution(value, name)
       end
     end
   end
