@@ -186,8 +186,12 @@ function NavTAK4_build(LEVEL)
       local y = A.y + (B.y - A.y) * t
       local z = A.z + (B.z - A.z) * t
 
-      if gui.trace_ray(x, y, z + 16, x, y, z + 56, "p") then return false end
-      if not gui.trace_ray(x, y, z + 16, x, y, z - 64, "p") then return false end
+      if gui.trace_ray(x, y, z + 16, x, y, z + 56, "p") then
+        return false, string.format("head@%.0f,%.0f,%.0f", x, y, z)
+      end
+      if not gui.trace_ray(x, y, z + 16, x, y, z - 64, "p") then
+        return false, string.format("floor@%.0f,%.0f,%.0f", x, y, z)
+      end
     end
 
     return true
@@ -198,15 +202,16 @@ function NavTAK4_build(LEVEL)
   local function add_link_once(a, b, ltype, flags, door_keys)
     local pair = math.min(a, b) .. ":" .. math.max(a, b)
 
-    if linked_pairs[pair] then return end
-    linked_pairs[pair] = true
+    if linked_pairs[pair] then return false end
 
     -- NAV3 s16 limit: stop adding fill links past the budget
     -- (structural links added via add_link directly still land;
     -- navdiag reports the final count)
-    if link_total >= LINK_BUDGET then return end
+    if link_total + 2 > LINK_BUDGET then return false end
 
+    linked_pairs[pair] = true
     add_link(a, b, ltype, flags, door_keys)
+    return true
   end
 
   -- connected components over the current edge set, optionally limited
@@ -774,6 +779,8 @@ function NavTAK4_build(LEVEL)
 
     if #rnodes > 1 then
       local guard = 0
+      local tested_pairs = {}
+      local total_pair_tests = 0
       while guard < 16 do
         if gui.abort() then return end
         guard = guard + 1
@@ -802,6 +809,18 @@ function NavTAK4_build(LEVEL)
           break
         end
 
+        local available_links = math.max(0, math.floor((LINK_BUDGET - link_total) / 2))
+        if (ncomp - 1) > available_links then
+          nav_diag.frag = nav_diag.frag + 1
+          warn_rooms[R] = true
+          if not bridge_diag_done[R] then
+            bridge_diag_done[R] = true
+            gui.printf("NAVBRIDGE room=%s comps=%d bridging skipped (needs %d links, NAV link budget %d)\n",
+              tostring(R.id), ncomp, ncomp - 1, available_links)
+          end
+          break
+        end
+
         -- try the closest few cross-component pairs (the single
         -- closest may face a rock spur while a neighbour pair is open).
         -- Candidates come from a spatial hash (256u cells, 3x3
@@ -826,11 +845,16 @@ function NavTAK4_build(LEVEL)
               for _, b in ipairs(bhash[(cx + dx) .. "," .. (cy + dy)] or {}) do
                 if b > a and comp[a] ~= comp[b] then
                   local B = nodes[b]
+                  local pair = a .. ":" .. b
+                  local dz = math.abs(A.z - B.z)
 
                   -- mezzanine ring nodes must connect via the stairs,
-                  -- never directly across the slab edge
-                  if not ((A.ring or B.ring) and A.ring ~= B.ring) then
-                    pairs_list[#pairs_list + 1] = {(A.x - B.x) ^ 2 + (A.y - B.y) ^ 2, a, b}
+                  -- never directly across the slab edge. Reject height
+                  -- deltas before sorting or tracing: they cannot be
+                  -- represented by a bridge link in this pass.
+                  if dz <= 256 and not tested_pairs[pair] and
+                     not ((A.ring or B.ring) and A.ring ~= B.ring) then
+                    pairs_list[#pairs_list + 1] = {(A.x - B.x) ^ 2 + (A.y - B.y) ^ 2, a, b, pair}
                   end
                 end
               end
@@ -839,44 +863,51 @@ function NavTAK4_build(LEVEL)
         end
         table.sort(pairs_list, function(p, q) return p[1] < q[1] end)
         local linked = false
+        local link_budget_hit = false
+        local first_failure
         for i = 1, math.min(64, #pairs_list) do
-          local _, ba, bb = pairs_list[i][1], pairs_list[i][2], pairs_list[i][3]
+          local _, ba, bb, pair = pairs_list[i][1], pairs_list[i][2], pairs_list[i][3], pairs_list[i][4]
           local dz = math.abs(nodes[ba].z - nodes[bb].z)
-          if dz <= 256 and link_ok(ba, bb) then
-            add_link_once(ba, bb, link_type(dz), 0)
-            linked = true
-            break
+          total_pair_tests = total_pair_tests + 1
+          tested_pairs[pair] = true
+          local valid, why = link_ok(ba, bb)
+          if valid then
+            if add_link_once(ba, bb, link_type(dz), 0) then
+              linked = true
+              break
+            elseif link_total + 2 > LINK_BUDGET then
+              link_budget_hit = true
+              break
+            end
+          elseif not first_failure then
+            first_failure = { ba, bb, why }
           end
         end
         if not linked then
-          nav_diag.frag = nav_diag.frag + 1
+          if #pairs_list > 0 or link_budget_hit then
+            nav_diag.frag = nav_diag.frag + 1
+          end
           warn_rooms[R] = true
+          if link_budget_hit and not bridge_diag_done[R] then
+            bridge_diag_done[R] = true
+            gui.printf("NAVBRIDGE room=%s comps=%d bridging stopped (NAV link budget %d/%d)\n",
+              tostring(R.id), ncomp, link_total, LINK_BUDGET)
+          end
           -- diagnostic: report the closest pair and why it fails
-          if #pairs_list > 0 then
-            local _, ba, bb = pairs_list[1][1], pairs_list[1][2], pairs_list[1][3]
-            local A, B = nodes[ba], nodes[bb]
-            local why = "ok?"
-            local dist = math.sqrt((B.x - A.x) ^ 2 + (B.y - A.y) ^ 2)
-            local nsamp = math.min(12, math.max(2, math.ceil(dist / 48)))
-            if math.abs(A.z - B.z) > 24 then nsamp = math.min(12, nsamp + 2) end
-            for i = 1, nsamp do
-              local t = i / (nsamp + 1)
-              local x = A.x + (B.x - A.x) * t
-              local y = A.y + (B.y - A.y) * t
-              local z = A.z + (B.z - A.z) * t
-              if gui.trace_ray(x, y, z + 16, x, y, z + 56, "p") then
-                why = string.format("head@%.0f,%.0f,%.0f", x, y, z) ; break
-              end
-              if not gui.trace_ray(x, y, z + 16, x, y, z - 64, "p") then
-                why = string.format("floor@%.0f,%.0f,%.0f", x, y, z) ; break
-              end
+          if #pairs_list > 0 and not link_budget_hit then
+            local ba, bb, why
+            if first_failure then
+              ba, bb, why = first_failure[1], first_failure[2], first_failure[3]
+            else
+              ba, bb, why = pairs_list[1][2], pairs_list[1][3], "link not added"
             end
+            local A, B = nodes[ba], nodes[bb]
             if not bridge_diag_done[R] then
               bridge_diag_done[R] = true
-              gui.printf("NAVBRIDGE room=%s comps=%d bestpair=(%.0f,%.0f,%.0f ring=%s mezz=%s)-(%.0f,%.0f,%.0f ring=%s mezz=%s) dz=%.0f %s (tried %d pairs)\n",
+              gui.printf("NAVBRIDGE room=%s comps=%d bestpair=(%.0f,%.0f,%.0f ring=%s mezz=%s)-(%.0f,%.0f,%.0f ring=%s mezz=%s) dz=%.0f %s (checked %d unique pairs)\n",
                 tostring(R.id), ncomp, A.x, A.y, A.z, tostring(A.ring), tostring(A.mezz ~= nil),
                 B.x, B.y, B.z, tostring(B.ring), tostring(B.mezz ~= nil),
-                math.abs(A.z - B.z), why, math.min(64, #pairs_list))
+                math.abs(A.z - B.z), why, total_pair_tests)
             end
           end
           break
@@ -893,12 +924,17 @@ function NavTAK4_build(LEVEL)
         local n2 = 0
         for _ in pairs(sizes2) do n2 = n2 + 1 end
         if n2 > 1 then
-          nav_diag.frag = nav_diag.frag + 1
           warn_rooms[R] = true
-          if not bridge_diag_done[R] then
+          if guard >= 16 and not bridge_diag_done[R] then
+            nav_diag.frag = nav_diag.frag + 1
             bridge_diag_done[R] = true
             gui.printf("NAVBRIDGE room=%s comps=%d guard exhausted after %d linkage iterations\n",
               tostring(R.id), n2, guard)
+          elseif not bridge_diag_done[R] then
+            nav_diag.frag = nav_diag.frag + 1
+            bridge_diag_done[R] = true
+            gui.printf("NAVBRIDGE room=%s comps=%d no viable bridge after %d unique pair checks\n",
+              tostring(R.id), n2, total_pair_tests)
           end
         end
       end
