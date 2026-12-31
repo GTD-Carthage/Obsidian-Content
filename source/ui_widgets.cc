@@ -341,6 +341,20 @@ UI_RButton::~UI_RButton()
 
 //----------------------------------------------------------------
 
+UI_RText::UI_RText(int x, int y, int w, int h)
+    : Fl_Group(x, y, w, h), mod_label(nullptr), mod_input(nullptr), mod_reset(nullptr), mod_help(nullptr), cb_data(nullptr)
+{
+    visible_focus(0);
+    box(FL_NO_BOX);
+}
+
+UI_RText::~UI_RText()
+{
+    delete cb_data;
+}
+
+//----------------------------------------------------------------
+
 UI_CustomCheckBox::UI_CustomCheckBox(int x, int y, int w, int h, const std::string &label)
     : Fl_Check_Button(x, y, w, h, label.empty() ? "" : label.c_str())
 {

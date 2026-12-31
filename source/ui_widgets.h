@@ -32,6 +32,7 @@
 #include "FL/Fl_Double_Window.H"
 #include "FL/Fl_Group.H"
 #include "FL/Fl_Hor_Slider.H"
+#include "FL/Fl_Input.H"
 #include "FL/Fl_Menu_Button.H"
 #include "FL/Fl_Repeat_Button.H"
 #include "FL/Fl_Text_Buffer.H"
@@ -368,6 +369,21 @@ class UI_RButton : public Fl_Group
 
     std::string default_value;
 
+    opt_change_callback_data_t *cb_data;
+};
+
+class UI_RText : public Fl_Group
+{
+  public:
+    UI_RText(int x, int y, int w, int h);
+    virtual ~UI_RText();
+
+    Fl_Box *mod_label;
+    Fl_Input *mod_input;
+    UI_ResetOption *mod_reset;
+    UI_HelpLink *mod_help;
+
+    std::string default_value;
     opt_change_callback_data_t *cb_data;
 };
 

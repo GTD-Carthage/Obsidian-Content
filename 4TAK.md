@@ -3,6 +3,15 @@
 This fork adds a 4TAK output path to Obsidian, targeting the 4TAK engine
 and the q2tools-220 compiler.
 
+For texture, lighting, archive, and prefab authoring guidance, see
+[4TAK Prefab Design Reference](docs/4TAK-prefab-design.md).
+The static all-prefab walkthrough and its numbered index are under
+[games/4TAK/showcase](games/4TAK/showcase/README.md).
+The texture category backlog and generic theme proposal are in
+[games/4TAK/textures/TODO.md](games/4TAK/textures/TODO.md).
+The vertical-layout stages and geometry contract are in
+[docs/4TAK-vertical-design.md](docs/4TAK-vertical-design.md).
+
 ## Status
 
 ### Room functions and moving machinery
@@ -205,10 +214,10 @@ Working end to end:
   themed wall variants.
 - Automated width validation for passable fabs (64 unit minimum).
 - Automatic progression checks run on every 4TAK build. See `4TAK CHECK:`
-  in the log or `<output>.status.txt` beside the PK3 (`check_errors`,
+  in the log or `<output>.status.txt` beside the PAK (`check_errors`,
   `check_warnings`, then one `check=` line per finding or summary). Check
   `phase=done` before using the output: a failed validation leaves any
-  previous PK3 in place and keeps the new build directory for diagnosis.
+  previous PAK in place and keeps the new build directory for diagnosis.
   No PowerShell or Node installation is needed for these checks.
 - Before packaging, `source/tak4_checks.h` checks exported starts, pickups,
   generated key chains, known brush models, targets, hub flags, planned
@@ -247,7 +256,7 @@ Working end to end:
 - Immersive content fabs: river, underwater cave, waterfall, console, crates,
   hanging light.
 - Navigation: `scripts/nav_4TAK.lua` builds a node/link graph from the walkable
-  floor grid, writes `bots/navigation/<map>.nav` (NAV3 v6) into the PK3, and
+  floor grid, writes `bots/navigation/<map>.nav` (NAV3 v6) into the PAK, and
   runs a key-aware reachability simulation from the start to the exit.
 - Floor patching: `TAK4_patch_floors` checks seed centers and adds a slab
   only where both the near and deep floor probes miss.
@@ -281,8 +290,10 @@ Working end to end:
 
 ## Output, sizing and UI
 
-- Output is always a `.pk3` (a zip containing `maps/*.bsp`, plus the
-  intermediate `.map`/`.prt`/compiler log for debugging).
+- Output is always a Quake II `.pak` (an **uncompressed** PACK archive
+  containing compiled maps, generated navigation data, and staged runtime
+  assets). Intermediate `.map`/`.prt` files and compiler logs stay in the
+  sibling `_build` directory rather than inflating the game archive.
 - Level size is a cube in 4TAK units: tiny 1024, small 2048, standard 4096,
   large 6144, xlarge 8192, xxlarge 12288, xxxl 16384, huge 32768. The layout
   grid is 128 units. `6114` is rounded to `6144` for a clean 48x48 grid.
@@ -364,13 +375,13 @@ $env:TAK4TOOL = "$PWD\build\q2tool_bigstack.exe"
 Then run a batch build:
 
 ```
-obsidian.exe -b output.pk3
+obsidian.exe -b output.pak
 ```
 
-Output is written to a `.pk3` (or a directory when the output has no
-`.pk3`/`.zip` extension) containing `maps/*.bsp`. The intermediate
-`maps/*.map` files stay next to it and open directly in Trenchbroom
-(`4TAK (Valve)` format).
+Output is written to an uncompressed Quake II `.pak` containing compiled maps,
+generated navigation data and staged runtime assets. Intermediate
+`maps/*.map` files stay in the sibling `_build` directory and open directly in
+Trenchbroom (`4TAK (Valve)` format).
 
 ## 4TAK fabs
 
@@ -425,12 +436,14 @@ share one map. It also provides built-in coop monster health scaling and
 - Keyed doors are wired at the fab level; full quest-lock assignment and
   return paths still need verification.
 - Trains, rotating/complex doors, crushers and boss arenas are TODO.
-- Rooms-over-rooms: multi-level fabs (loft, atrium) plus the layout-level
-  mezzanine (`scripts/mezzanine.lua`), which stacks a real second floor inside
-  a room and records both floors in the per-seed z-span list. The seed map is
-  still single-valued in XY (`S.area`), so whole rooms are not yet stacked
-  over each other; a fully z-aware seed map is the next step. The mezzanine is
-  not yet part of the nav graph.
+- Vertical occupancy: the mezzanine (`scripts/mezzanine.lua`) stacks a real
+  second floor inside a room. Registered vertical spans are now sorted,
+  overlap-checked and summarized after construction; the mezzanine also has
+  specialized navigation. Upper-floor candidates now support 192/256/320-unit
+  pitches, larger floor plates and sparse supports under taller platforms.
+  The main seed map remains single-valued in XY (`S.area`), so independently
+  stacked rooms and a general floor/connector graph remain future work (see
+  `docs/4TAK-vertical-design.md`).
 - Hub support is a single loop (4TAK_01 -> ... -> 4TAK_07 -> 4TAK_01). Branching
   hubs with cross-level triggers are not built yet.
 - Monster navigation uses engine-side 4TAK nav plus `point_combat` hints; the
@@ -468,9 +481,11 @@ can also win the draw.
 `scripts/mezzanine.lua` tests space and headroom before drawing among
 balconies, two-ended bridges, open galleries and windowed upper rooms.
 Repeated forms receive less weight. The rooms share a parent room and quest
-with the floor below; each has separate vertical occupancy and navigation.
-The planner still uses a single XY seed map. Look for `4TAK flow:`, `4TAK hub:`,
-`4TAK bypass:`, `MEZZANINE: built` and `NAV progression:` in the log.
+with the floor below. Registered occupancy uses sorted per-seed ranges with
+overlap checks; the specialized nav builder models the mezzanine floors and
+stairs. The planner still uses a single XY seed map. Look for `4TAK vertical
+occupancy:`, `4TAK flow:`, `4TAK hub:`, `4TAK bypass:`, `MEZZANINE: built` and
+`NAV progression:` in the log.
 
 ## Texture density
 

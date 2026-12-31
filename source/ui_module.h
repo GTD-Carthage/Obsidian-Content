@@ -48,6 +48,8 @@ class UI_Module : public Fl_Group
 
     std::map<std::string, UI_RButton *> choice_map_button;
 
+    std::map<std::string, UI_RText *> choice_map_text;
+
     std::map<std::string, UI_RHeader *> choice_map_header;
 
     std::map<std::string, UI_RLink *> choice_map_url;
@@ -78,6 +80,9 @@ class UI_Module : public Fl_Group
     void AddButtonOption(const std::string &opt, const std::string &label, const std::string &tip, std::string &longtip, int gap,
                          const std::string &randomize_group, const std::string &default_value);
 
+    void AddTextOption(const std::string &opt, const std::string &label, const std::string &tip,
+                       std::string &longtip, int gap, const std::string &default_value);
+
     void AddOptionChoice(const std::string &option, const std::string &id, const std::string &label);
 
     bool SetOption(const std::string &option, const std::string &value);
@@ -85,6 +90,8 @@ class UI_Module : public Fl_Group
     bool SetSliderOption(const std::string &option, const std::string &value);
 
     bool SetButtonOption(const std::string &option, int value);
+
+    bool SetTextOption(const std::string &option, const std::string &value);
 
     bool Is_UI() const;
 
@@ -101,6 +108,8 @@ class UI_Module : public Fl_Group
 
     UI_RButton *FindButtonOpt(const std::string &opt); // const;
 
+    UI_RText *FindTextOpt(const std::string &opt); // const;
+
     UI_RHeader *FindHeaderOpt(const std::string &opt); // const;
 
     UI_RLink *FindUrlOpt(const std::string &opt);      // const;
@@ -112,6 +121,8 @@ class UI_Module : public Fl_Group
     static void callback_OptChange(Fl_Widget *w, void *data);
     static void callback_OptChangeDefault(Fl_Widget *w, void *data);
     static void callback_OptButtonDefault(Fl_Widget *w, void *data);
+    static void callback_OptTextChange(Fl_Widget *w, void *data);
+    static void callback_OptTextDefault(Fl_Widget *w, void *data);
     static void callback_OptSliderDefault(Fl_Widget *w, void *data);
     static void callback_PresetCheck(Fl_Widget *w, void *data);
     static void callback_SliderPrevious(Fl_Widget *w, void *data);
@@ -163,6 +174,9 @@ class UI_CustomMods : public Fl_Group
     bool AddButtonOption(const std::string &module, const std::string &option, const std::string &label, const std::string &tip,
                          std::string &longtip, int gap, const std::string &randomize_group, const std::string &default_value);
 
+    bool AddTextOption(const std::string &module, const std::string &option, const std::string &label,
+                       const std::string &tip, std::string &longtip, int gap, const std::string &default_value);
+
     bool AddOptionChoice(const std::string &module, const std::string &option, const std::string &id, const std::string &label);
 
     bool SetOption(const std::string &module, const std::string &option, const std::string &value);
@@ -170,6 +184,8 @@ class UI_CustomMods : public Fl_Group
     bool SetSliderOption(const std::string &module, const std::string &option, const std::string &value);
 
     bool SetButtonOption(const std::string &module, const std::string &option, int value);
+
+    bool SetTextOption(const std::string &module, const std::string &option, const std::string &value);
 
     void Locked(bool value);
 

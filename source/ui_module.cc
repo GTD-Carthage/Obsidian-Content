@@ -509,6 +509,79 @@ void UI_Module::AddButtonOption(const std::string &opt, const std::string &label
     choice_map_button[opt] = rbt;
 }
 
+void UI_Module::AddTextOption(const std::string &opt, const std::string &label, const std::string &tip,
+                              std::string &longtip, int gap, const std::string &default_value)
+{
+    int nw = this->parent()->w();
+    int nx = x() + KromulentWidth(6);
+    int ny = y() + cur_opt_y - KromulentHeight(15);
+
+    if (longtip.empty())
+    {
+        longtip = tip;
+    }
+
+    UI_RText *rtext = new UI_RText(nx, ny + KromulentHeight(15), nw * .95, KromulentHeight(24));
+
+    rtext->mod_label = new Fl_Box(rtext->x(), rtext->y(), rtext->w() * .40, KromulentHeight(24), "");
+    rtext->mod_label->copy_label(std::format("{}: ", label).c_str());
+    rtext->mod_label->align(FL_ALIGN_RIGHT | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+    rtext->mod_label->labelfont(font_style);
+    rtext->mod_label->copy_tooltip(tip.c_str());
+
+    rtext->mod_input = new Fl_Input(rtext->x() + (rtext->w() * .40), rtext->y(),
+                                    rtext->w() * .50, KromulentHeight(24));
+    rtext->mod_input->box(FL_DOWN_BOX);
+    rtext->mod_input->color(WINDOW_BG);
+    rtext->mod_input->textcolor(FONT_COLOR);
+    rtext->mod_input->textfont(font_style);
+    rtext->mod_input->when(FL_WHEN_CHANGED | FL_WHEN_ENTER_KEY);
+
+    rtext->mod_reset = new UI_ResetOption(rtext->x() + (rtext->w() * .90), rtext->y(),
+                                          rtext->w() * .075, KromulentHeight(24));
+    rtext->mod_reset->box(FL_NO_BOX);
+    rtext->mod_reset->labelcolor(FONT_COLOR);
+    rtext->mod_reset->visible_focus(0);
+
+    rtext->mod_help = new UI_HelpLink(rtext->x() + (rtext->w() * .95), rtext->y(),
+                                      rtext->w() * .075, KromulentHeight(24));
+    rtext->mod_help->align(FL_ALIGN_INSIDE | FL_ALIGN_CENTER);
+    rtext->mod_help->labelfont(font_style);
+    rtext->mod_help->labelcolor(FONT_COLOR);
+    rtext->mod_help->help_text = longtip;
+    rtext->mod_help->help_title = label;
+    rtext->mod_help->callback(callback_ShowHelp, NULL);
+
+    rtext->cb_data = new opt_change_callback_data_t;
+    rtext->cb_data->mod = rtext;
+    rtext->cb_data->opt_name = opt;
+    rtext->mod_input->callback(callback_OptTextChange, rtext->cb_data);
+    rtext->mod_reset->callback(callback_OptTextDefault, rtext->cb_data);
+
+    rtext->default_value = default_value;
+    rtext->mod_input->value(default_value.c_str());
+
+    if (!mod_button->value())
+    {
+        if (collapse_disabled_modules)
+            rtext->hide();
+        else
+        {
+            rtext->mod_label->deactivate();
+            rtext->mod_input->deactivate();
+            rtext->mod_reset->deactivate();
+        }
+    }
+
+    add(rtext);
+
+    cur_opt_y += (KromulentHeight(26) + (gap * 10));
+    resize(x(), y(), w(), CalcHeight());
+    redraw();
+
+    choice_map_text[opt] = rtext;
+}
+
 int UI_Module::CalcHeight() const
 {
     if (collapse_disabled_modules)
@@ -533,6 +606,7 @@ void UI_Module::update_Enable()
     std::map<std::string, UI_RButton *>::const_iterator IT3;
     std::map<std::string, UI_RHeader *>::const_iterator IT4;
     std::map<std::string, UI_RLink *>::const_iterator   IT5;
+    std::map<std::string, UI_RText *>::const_iterator   IT6;
 
     for (IT = choice_map.begin(); IT != choice_map.end(); IT++)
     {
@@ -667,6 +741,34 @@ void UI_Module::update_Enable()
                 M->hide();
             else
                 M->deactivate();
+        }
+    }
+
+    for (IT6 = choice_map_text.begin(); IT6 != choice_map_text.end(); IT6++)
+    {
+        UI_RText *M = IT6->second;
+
+        if (mod_button->value())
+        {
+            if (collapse_disabled_modules)
+                M->show();
+            else
+            {
+                M->mod_label->activate();
+                M->mod_input->activate();
+                M->mod_reset->activate();
+            }
+        }
+        else
+        {
+            if (collapse_disabled_modules)
+                M->hide();
+            else
+            {
+                M->mod_label->deactivate();
+                M->mod_input->deactivate();
+                M->mod_reset->deactivate();
+            }
         }
     }
 }
@@ -805,6 +907,19 @@ bool UI_Module::SetButtonOption(const std::string &option, int value)
     return true;
 }
 
+bool UI_Module::SetTextOption(const std::string &option, const std::string &value)
+{
+    UI_RText *rtext = FindTextOpt(option);
+
+    if (!rtext)
+    {
+        return false;
+    }
+
+    rtext->mod_input->value(value.c_str());
+    return true;
+}
+
 UI_RChoice *UI_Module::FindOpt(const std::string &option)
 {
     if (choice_map.find(option) == choice_map.end())
@@ -833,6 +948,16 @@ UI_RButton *UI_Module::FindButtonOpt(const std::string &option)
     }
 
     return choice_map_button[option];
+}
+
+UI_RText *UI_Module::FindTextOpt(const std::string &option)
+{
+    if (choice_map_text.find(option) == choice_map_text.end())
+    {
+        return NULL;
+    }
+
+    return choice_map_text[option];
 }
 
 UI_RHeader *UI_Module::FindHeaderOpt(const std::string &option)
@@ -897,6 +1022,30 @@ void UI_Module::callback_OptButtonDefault(Fl_Widget *w, void *data)
 
     UI_Module *parent = (UI_Module *)M->parent();
 
+    ob_set_mod_option(parent->id_name, cb_data->opt_name, M->default_value);
+}
+
+void UI_Module::callback_OptTextChange(Fl_Widget *w, void *data)
+{
+    Fl_Input *input = (Fl_Input *)w;
+    opt_change_callback_data_t *cb_data = (opt_change_callback_data_t *)data;
+
+    SYS_ASSERT(input);
+    SYS_ASSERT(cb_data);
+
+    UI_RText *M = (UI_RText *)cb_data->mod;
+    UI_Module *parent = (UI_Module *)M->parent();
+    ob_set_mod_option(parent->id_name, cb_data->opt_name, input->value());
+}
+
+void UI_Module::callback_OptTextDefault(Fl_Widget *w, void *data)
+{
+    opt_change_callback_data_t *cb_data = (opt_change_callback_data_t *)data;
+
+    SYS_ASSERT(cb_data);
+
+    UI_RText *M = (UI_RText *)cb_data->mod;
+    UI_Module *parent = (UI_Module *)M->parent();
     ob_set_mod_option(parent->id_name, cb_data->opt_name, M->default_value);
 }
 
@@ -1278,6 +1427,22 @@ bool UI_CustomMods::AddButtonOption(const std::string &module, const std::string
     return true;
 }
 
+bool UI_CustomMods::AddTextOption(const std::string &module, const std::string &option, const std::string &label,
+                                  const std::string &tip, std::string &longtip, int gap,
+                                  const std::string &default_value)
+{
+    UI_Module *M = FindID(module);
+
+    if (!M)
+    {
+        return false;
+    }
+
+    M->AddTextOption(option, label, tip, longtip, gap, default_value);
+    PositionAll();
+    return true;
+}
+
 bool UI_CustomMods::AddOptionChoice(const std::string &module, const std::string &option, const std::string &id,
                                     const std::string &label)
 {
@@ -1359,6 +1524,18 @@ bool UI_CustomMods::SetButtonOption(const std::string &module, const std::string
     return M->SetButtonOption(option, value);
 }
 
+bool UI_CustomMods::SetTextOption(const std::string &module, const std::string &option, const std::string &value)
+{
+    UI_Module *M = FindID(module);
+
+    if (!M)
+    {
+        return false;
+    }
+
+    return M->SetTextOption(option, value);
+}
+
 bool UI_CustomMods::EnableMod(const std::string &id, bool enable)
 {
     SYS_ASSERT(!id.empty());
@@ -1380,7 +1557,7 @@ bool UI_CustomMods::EnableMod(const std::string &id, bool enable)
 
     // no options => no height change => no need to reposition
     if (M->choice_map.size() > 0 || M->choice_map_slider.size() > 0 || M->choice_map_button.size() > 0 ||
-        M->choice_map_header.size() > 0 || M->choice_map_url.size() > 0)
+        M->choice_map_text.size() > 0 || M->choice_map_header.size() > 0 || M->choice_map_url.size() > 0)
     {
         PositionAll();
     }
@@ -1820,7 +1997,7 @@ void UI_CustomMods::callback_ModEnable(Fl_Widget *w, void *data)
 
     // no options => no height change => no need to reposition
     if (M->choice_map.size() > 0 || M->choice_map_slider.size() > 0 || M->choice_map_button.size() > 0 ||
-        M->choice_map_url.size() > 0)
+        M->choice_map_text.size() > 0 || M->choice_map_url.size() > 0)
     {
         cb_data->parent->PositionAll(M);
     }

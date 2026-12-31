@@ -1,61 +1,60 @@
-# 4TAK fab library - notes
+# 4TAK prefab library notes
 
-Fabs are a `.lua` manifest plus a Valve 220 `.map`. Geometry stays editable in
-Trenchbroom (`4TAK (Valve)` format).
+Fabs are Lua manifest definitions backed by editable Valve 220 `.map` source
+geometry. The current library has **332 selectable definitions** resolving to
+**257 source maps**. The static gallery and exact manifest-to-map index are in
+[`../showcase/README.md`](../showcase/README.md) and `../showcase/catalog.csv`.
+For current generator/machinery status, see [`../../../4TAK.md`](../../../4TAK.md).
+This file is a concise authoring and status note.
 
-## Conventions
+## Authoring conventions
 
-- Build on a 128 unit seed grid; openings must be at least 64 units wide so
-  two players can pass (4TAK players collide, Doom players do not).
-- Doors use `wait -1` so they stay open in coop.
-- Use real baseq2 texture names (`e1u1/metal1_1`, not made-up names).
-- Brush entities (`func_door`, `func_plat`, `func_train`, triggers) belong in
-  the `.map`; the manifest can configure them (e.g. `door_key`).
-- `__AUTO__` in a key value is replaced with a unique targetname per fab
-  instance, so self-contained mechanisms never cross-link.
-- Obsidian markers are point entities: `obsidian_spot` (`kind`, `radius`,
-  `height`, `rank`, `angle`), `obsidian_light`, `obsidian_secret`.
-- Fitted fabs (`x_fit`/`y_fit`) must have their lowest X/Y coordinate at 0.
-- Passable fabs are checked for a 64 unit clearance at startup; narrow ones
-  are disabled automatically.
+- Use the 128-unit seed grid for structural footprints and align shared seams
+  to 16-unit increments. Use real target-game texture names.
+- A 64-unit opening is only the prefab loader's general narrow-clearance
+  threshold. Do not treat it as co-op passability: the current shared-route
+  target is at least 192 units wide by 128 units high.
+- Doors that should remain open in co-op use `wait "-1"`.
+- Keep brush entities, their brushes, origins, and target wiring in the source
+  `.map`; manifests configure placement, fit, theme, and prefab-specific
+  options.
+- Use `__AUTO__` for mechanism-local names and references that must be unique
+  per placement. The loader replaces it with one name for that instance.
+- Marker point entities are authoring instructions: `obsidian_spot`
+  (`kind`, `radius`, `height`, `rank`, `angle`), `obsidian_light`, and
+  `obsidian_secret`. The generator converts/removes them as appropriate.
+- For `x_fit`/`y_fit`, author the fitted prefab from local X=0 and Y=0, set
+  explicit bounds, and inspect min/nominal/max placements. Rigid mechanisms
+  should not be stretched.
+- Rotating brush entities need an `origin`-contents brush inside the mover.
+  The prefab loader infers its pivot; the exported final entity must have a
+  matching `origin` key. Check positive `distance`, rotation-axis flags, and
+  swept clearance.
+- A source map existing in the catalog does not prove that every manifest
+  setting or entity field is runtime-supported. Verify in the target DLL.
 
-## Done
+## Implemented library and machinery
 
-- start, exit (with changelevel trigger), door (plain + keyed), arch, window,
-  stairs, lift (`func_plat`)
-- curved stairs (64 rise) and spiral stairs (128 rise), 64 unit tread
-- L-shaped stairs, button elevator, switch + door, teleporter bridge and pad,
-  trap closet, river, underwater cave, waterfall
-- joiner (plain + keyed door variants), hall, terminator, cage,
-  item closet/pedestal, switch panel, picture, pillar, decor, light, depot,
-  fence post, console, crates, hanging light
-- loft/mezzanine and atrium (multi-level rooms-over-rooms)
-- rotating door (`func_door_rotating` with an origin brush) and areaportal
-  wired to a door
-- themed wall variants (`BASE`, `INDUSTRIAL`, `CITY` wall groups)
-- skin-driven themed wall variants (`BASE_TECH`, `BASE_HANGAR`, `IND_PIPE`,
-  `IND_STORAGE`, `CITY_BRICK`, `CITY_OFFICE`): the wall texture comes from
-  the room theme palette via `tex_WALL = "?wall"`, fixed accents keep each
-  group recognizable
-- themed windows (`barred`, `tall`, `grate`, `city`), seven light fixtures
-  (one per light colour), decor (pipe cluster, terminal, city lamp post) and
-  floor slabs (grate, tech)
+Current definitions cover architecture and room parts; beams, bridges, cages,
+fences, walls, windows, floors, halls, stairs, doors, exits, starts, switches,
+items, pictures, lights, decoration, teleports, and traps. The manifests
+include themed wall/window variants, keyed-door variants, rotating doors,
+stairs and platforms, button lifts, a teleporter bridge/pad, an underwater
+cave, river/waterfall pieces, machinery, and static decor.
 
-## TODO - next structures
+Trains and elevators are no longer blanket TODOs:
 
-- [ ] Trains: `func_train` + `path_corner` chains for trams, moving walkways
-      and multi-stop elevators.
-- [ ] Double doors and airlocks with `func_water`.
-- [ ] Full keyed-door network: door + matching key pedestal + return path,
-      and quest-lock assignment.
-- [ ] Shootable switches and hidden `func_door_secret` walls.
-- [ ] Boss arenas: entry lock, wave triggers, exit unlock on boss death.
-- [ ] Crushers, laser fields and spawn-wave traps.
-- [ ] Coop-specific fabs: extra ammo caches, wide respawn pads, shared-key
-      mechanisms.
-- [ ] `func_areaportal` at chokepoints for vis/sound.
-- [ ] Skybox / outdoor fabs using `sky1` textures.- [ ] More wall groups and theme-specific fab sets (jail / mine / palace /
-      space material units are still unused).
-- [ ] Ceiling fabs: 4TAK has no ceiling kind yet, so ceiling identity comes
-      only from room-theme materials.
-- [ ] Dedicated vista fabs and a placement rule for height-mismatched edges.
+- The prefab set includes train/path-corner examples. `architecture/freight.map`
+  is a source reference; the current freight elevator is assembled
+  parametrically by `scripts/machinery_4TAK.lua`.
+- The current freight car has three stops, landing calls, and a touch-pushable
+  selector that rides on the car. This `movewith`/queued-call behavior requires
+  the patched 4TAK DLL; verify behavior in the target runtime.
+- Same-prefab route and machinery clearance checks exist. Cross-prefab train
+  and elevator network generation remains future work; the bent route-train
+  ride is not yet verified in-engine.
+
+The generated entity catalog is a reference to known class definitions, not a
+claim that every possible field or spawnflag combination is validated. Run the
+4TAK final-map checks and q2tools-220, then test movers, co-op clearance, and
+runtime-only features in the exact engine/DLL build.

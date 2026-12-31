@@ -117,6 +117,7 @@ set(OBSIDIAN_SOURCE_FILES
     source/lex.yy.c
     source/lib_argv.cc
     source/lib_midi.cc
+    source/lib_pak.cc
     source/lib_tga.cc
     source/lib_util.cc
     source/lib_wad.cc

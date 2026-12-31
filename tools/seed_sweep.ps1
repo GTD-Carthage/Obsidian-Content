@@ -88,7 +88,7 @@ try {
         $outLog = Join-Path $Runner "sweep-out.log"
         $errLog = Join-Path $Runner "sweep-err.log"
         $proc = Start-Process $exe -WorkingDirectory $Runner `
-            -ArgumentList '-b','leakcheck.pk3','-v' `
+            -ArgumentList '-b','leakcheck.pak','-v' `
             -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru
         if (-not $proc.WaitForExit(300000)) { $proc.Kill(); $proc.WaitForExit() }
 
@@ -216,7 +216,7 @@ if ($Determinism -and $Seeds.Count -gt 0) {
     [System.IO.File]::WriteAllBytes($obsidianLua, $latin1.GetBytes($script))
     Remove-Item (Join-Path $Runner "leakcheck.status.txt") -ErrorAction SilentlyContinue
     $proc = Start-Process $exe -WorkingDirectory $Runner `
-        -ArgumentList '-b','leakcheck.pk3','-v' `
+        -ArgumentList '-b','leakcheck.pak','-v' `
         -RedirectStandardOutput (Join-Path $Runner "sweep-out.log") `
         -RedirectStandardError (Join-Path $Runner "sweep-err.log") -PassThru
     if (-not $proc.WaitForExit(300000)) { $proc.Kill(); $proc.WaitForExit() }

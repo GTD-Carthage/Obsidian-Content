@@ -36,10 +36,13 @@ MEZZANINE =
   -- in games/4TAK/params.lua).  Stair width and headroom follow the
   -- 192x128 minimum clearance.
   height        = 192,  -- lower floor to mezzanine floor
+  rises         = { 192, 256, 320 }, -- larger pitches only where headroom permits
   slab          = 48,   -- platform thickness
   rail_h        = 32,   -- railing height above the platform
   rail_thick    = 8,
   open_inset    = 96,   -- slab ring width around the vista opening
+  support_width = 24,   -- discreet pilotis beneath taller upper plates
+  support_step  = 256,
   step_rise     = 16,
   step_tread    = 24,
   stair_width   = 192,
@@ -255,8 +258,9 @@ local function mez_find_in_area(LEVEL, SEEDS, A)
 
   local sx1, sy1, sx2, sy2 = A:calc_seed_bbox()
 
-  local sizes = { {3,3}, {3,2}, {2,3}, {2,2}, {1,2}, {2,1},
-                  {1,3}, {3,1}, {1,4}, {4,1} }
+  local sizes = { {4,4}, {4,3}, {3,4}, {3,3}, {3,2}, {2,3},
+                  {2,2}, {1,2}, {2,1}, {1,3}, {3,1}, {1,4}, {4,1},
+                  {2,5}, {5,2} }
   rand.shuffle(sizes)
 
   local options = {}
@@ -290,54 +294,71 @@ local function mez_find_in_area(LEVEL, SEEDS, A)
           if max_rise and max_rise >= MEZZANINE.step_rise * 6 then
             stats.rects_tall = (stats.rects_tall or 0) + 1
 
-            local rise = math.min(MEZZANINE.height,
-              math.floor(max_rise / MEZZANINE.step_rise) * MEZZANINE.step_rise)
-
-            local dirs = { 2, 4, 6, 8 }
-            rand.shuffle(dirs)
-
-            local exits = {}
-            for _, dir in ipairs(dirs) do
-              local strip = {}
-              if mez_stair_strip_ok(LEVEL, SEEDS, map, A, base,
-                                    rx1, ry1, rx2, ry2, dir, rise, strip) then
-                exits[dir] = strip
+            local rises = {}
+            for _, pitch in ipairs(MEZZANINE.rises or {}) do
+              if pitch <= max_rise then table.insert(rises, pitch) end
+            end
+            -- Preserve the original adaptive behavior for rooms too short
+            -- for one of the preferred tower pitches.
+            if #rises == 0 then
+              local pitch = math.min(MEZZANINE.height,
+                math.floor(max_rise / MEZZANINE.step_rise) * MEZZANINE.step_rise)
+              if pitch >= MEZZANINE.step_rise * 6 then
+                table.insert(rises, pitch)
               end
             end
-            for _, dir in ipairs(dirs) do
-              if exits[dir] then
-                stats.stairs_ok = (stats.stairs_ok or 0) + 1
+            rand.shuffle(rises)
 
-                local score = w*h + (top-base)/256
-                local other
-                for _,side in ipairs({10-dir,geom.LEFT[dir],geom.RIGHT[dir]}) do
-                  if exits[side] then other = side ; break end
-                end
-                local function candidate(second)
-                  return { A=A, rx1=rx1, ry1=ry1, rx2=rx2, ry2=ry2,
-                    base=base, top=top, dir=dir, rise=rise, second=second, exits=exits }
-                end
-                if w == 1 or h == 1 then
-                  local along = (w == 1) == (dir == 2 or dir == 8)
-                  if along and exits[10-dir] then
-                    offer("bridge",score,candidate(10-dir))
-                  end
-                  -- A balcony hugs an edge and looks into the open area.
-                  local dx,dy = geom.delta(10-dir)
-                  local bx,by = rx1+dx,ry1+dy
-                  if dx > 0 then bx = rx2+dx end
-                  if dy > 0 then by = ry2+dy end
-                  if not along and not map[mez_seed_key(bx,by)] then
-                    offer("balcony",score,candidate(nil))
-                  end
-                else
-                  local bonus = other and 3 or 0
-                  offer("gallery",score+bonus,candidate(other))
-                  if top-base-rise >= 128 then
-                    offer("upper_room",score+bonus,candidate(other))
-                  end
-                end
+            for _, rise in ipairs(rises) do
+              local dirs = { 2, 4, 6, 8 }
+              rand.shuffle(dirs)
 
+              local exits = {}
+              for _, dir in ipairs(dirs) do
+                local strip = {}
+                if mez_stair_strip_ok(LEVEL, SEEDS, map, A, base,
+                                      rx1, ry1, rx2, ry2, dir, rise, strip) then
+                  exits[dir] = strip
+                end
+              end
+              for _, dir in ipairs(dirs) do
+                if exits[dir] then
+                  stats.stairs_ok = (stats.stairs_ok or 0) + 1
+
+                  -- Prefer spacious plates, then use additional available
+                  -- headroom to vary the floor pitch without making a tall
+                  -- room automatically become a repetitive maximum stack.
+                  local score = w*h + (top-base)/256 + rise/2048
+                  local other
+                  for _,side in ipairs({10-dir,geom.LEFT[dir],geom.RIGHT[dir]}) do
+                    if exits[side] then other = side ; break end
+                  end
+                  local function candidate(second)
+                    return { A=A, rx1=rx1, ry1=ry1, rx2=rx2, ry2=ry2,
+                      base=base, top=top, dir=dir, rise=rise, second=second, exits=exits }
+                  end
+                  if w == 1 or h == 1 then
+                    local along = (w == 1) == (dir == 2 or dir == 8)
+                    if along and exits[10-dir] then
+                      offer("bridge",score,candidate(10-dir))
+                    end
+                    -- A balcony hugs an edge and looks into the open area.
+                    local dx,dy = geom.delta(10-dir)
+                    local bx,by = rx1+dx,ry1+dy
+                    if dx > 0 then bx = rx2+dx end
+                    if dy > 0 then by = ry2+dy end
+                    if not along and not map[mez_seed_key(bx,by)] then
+                      offer("balcony",score,candidate(nil))
+                    end
+                  else
+                    local bonus = other and 3 or 0
+                    offer("gallery",score+bonus,candidate(other))
+                    if top-base-rise >= 128 then
+                      offer("upper_room",score+bonus,candidate(other))
+                    end
+                  end
+
+                end
               end
             end
           end
@@ -620,23 +641,6 @@ end
 ------------------------------------------------------------------------
 
 
-local function mez_check_spans(S)
-  local list = S.z_spans or {}
-
-  for i = 1, #list do
-    for j = i + 1, #list do
-      local A, B = list[i], list[j]
-
-      if A.z1 < B.z2 - 0.01 and B.z1 < A.z2 - 0.01 then
-        error(string.format(
-          "Mezzanine: overlapping z-spans on seed (%d,%d): [%.0f..%.0f] and [%.0f..%.0f]",
-          S.sx, S.sy, A.z1, A.z2, B.z1, B.z2))
-      end
-    end
-  end
-end
-
-
 function Mezzanine_build(LEVEL, SEEDS, R, info)
   local A = info.A
 
@@ -741,6 +745,42 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
     slab(ox2, oy1, x2, oy2) -- east strip
   end
 
+  -- Taller, broad upper plates can otherwise read as a floating slab above
+  -- a cavernous empty room. Add a sparse perimeter colonnade, staying clear
+  -- of the stair approach (which terminates outside the platform edge).
+  if rise >= 256 and (x2-x1 >= 256 or y2-y1 >= 256) then
+    local width = MEZZANINE.support_width
+    local inset = 32
+    local xs, ys = {x1+inset}, {y1+inset}
+    for x = x1+inset+MEZZANINE.support_step, x2-inset-width, MEZZANINE.support_step do
+      table.insert(xs, x)
+    end
+    for y = y1+inset+MEZZANINE.support_step, y2-inset-width, MEZZANINE.support_step do
+      table.insert(ys, y)
+    end
+    local xend, yend = x2-inset-width, y2-inset-width
+    if xend > xs[#xs] then table.insert(xs, xend) end
+    if yend > ys[#ys] then table.insert(ys, yend) end
+
+    local posts = {}
+    local function post(x, y)
+      local key = x .. "," .. y
+      if posts[key] then return end
+      posts[key] = true
+      mez_emit_box(LEVEL, x, y, x+width, y+width, base, zb,
+                   wall_mat, wall_mat, wall_mat)
+    end
+    for _, x in ipairs(xs) do
+      post(x, y1+inset)
+      post(x, yend)
+    end
+    for _, y in ipairs(ys) do
+      post(x1+inset, y)
+      post(xend, y)
+    end
+    MEZ.support_posts = table.size(posts)
+  end
+
   info.wall_mat = wall_mat
   freight_site(LEVEL,SEEDS,MEZ,info)
   if MEZ.freight then
@@ -820,13 +860,13 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
 
     local lower_z1 = S.floor_h or A.floor_h
 
-    S:add_z_span({ z1 = lower_z1, z2 = zb, owner = A, kind = "room",
+    S:add_z_span({ z1 = lower_z1, z2 = zb, floor_h = lower_z1,
+                   owner = A, kind = "room",
                    name = A.name })
 
-    S:add_z_span({ z1 = z1, z2 = info.top, owner = MEZ, kind = "mezzanine",
+    S:add_z_span({ z1 = z1, z2 = info.top, floor_h = z1,
+                   owner = MEZ, kind = "mezzanine",
                    name = MEZ.name })
-
-    mez_check_spans(S)
 
     table.insert(MEZ.seeds, S)
   end end
@@ -847,6 +887,10 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
 
   gui.printf("MEZZANINE:   stair dir=%d steps=%d width=%d  opening=%s\n",
     info.dir, MEZ.stair_steps, MEZ.stair_width, opening_str)
+  if MEZ.support_posts then
+    gui.printf("MEZZANINE:   perimeter support posts=%d spacing=%d\n",
+      MEZ.support_posts, MEZZANINE.support_step)
+  end
   gui.printf("MEZZANINE:   TWO FLOORS AT THE SAME XY on %d seeds:\n", #MEZ.seeds)
 
   for _, S in pairs(MEZ.seeds) do

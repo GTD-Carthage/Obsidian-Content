@@ -654,6 +654,8 @@ function ob_set_mod_option(name, option, value)
       gui.set_module_slider_option(name, option, value)
     elseif opt.valuator == "button" then
       gui.set_module_button_option(name, option, tonumber(value))
+    elseif opt.valuator == "text" then
+      gui.set_module_text_option(name, option, value)
     end
   end
 
@@ -1254,6 +1256,13 @@ function ob_restart()
               gui.add_module_button_option(mod.name, opt.name, opt.label, opt.tooltip, opt.longtip, opt.gap, opt.randomize_group or "", tostring(opt.default))
               opt.value = opt.default
               gui.set_module_button_option(mod.name, opt.name, opt.value)
+            elseif opt.valuator == "text" then
+              if opt.default == nil then
+                opt.default = ""
+              end
+              gui.add_module_text_option(mod.name, opt.name, opt.label, opt.tooltip, opt.longtip, opt.gap, tostring(opt.default))
+              opt.value = tostring(opt.default)
+              gui.set_module_text_option(mod.name, opt.name, opt.value)
             end
           else
             -- select a default value
@@ -1848,7 +1857,7 @@ function ob_default_filename()
       formatstring = "custom"
    end
 
-   local ext = (ob_game_format() == "4TAK") and ".pk3" or ".wad"
+   local ext = (ob_game_format() == "4TAK") and ".pak" or ".wad"
 
    return gui.format_prefix(levelcount, OB_CONFIG.game, OB_CONFIG.port, OB_CONFIG.theme, formatstring) .. str .. ext
 

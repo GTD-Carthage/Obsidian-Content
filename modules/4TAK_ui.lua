@@ -36,10 +36,24 @@ function TAK4_UI.setup(self)
   local defaults =
   {
     tak4_compile_vis     = "fast",
-    tak4_compile_rad     = "yes",
-    tak4_compile_quality = "fast",
+    tak4_compile_rad     = "no",
     tak4_compile_threads = 0,
-    tak4_chop            = 1024,
+    tak4_chop            = 240,
+    tak4_choplight       = 240,
+    tak4_ambient         = 0,
+    tak4_bounce          = 4,
+    tak4_blend           = 1.0,
+    tak4_sundiffuse      = 30,
+    tak4_blendangle      = 61,
+    tak4_dirt            = 0,
+    tak4_maxlight        = 255,
+    tak4_smooth          = 61,
+    tak4_subdiv          = 64,
+    tak4_extra_samples   = 0,
+    tak4_compile_moddir  = "auto",
+    tak4_compile_basedir = "auto",
+    tak4_compile_gamedir = "auto",
+    tak4_compile_extra   = "none",
     tak4_keep_build      = 1,
     tak4_coop_extra      = 50,
     tak4_liquid_depth    = 256,
@@ -97,18 +111,20 @@ OB_MODULES["4TAK_ui"] =
       name = "tak4_compile_rad",
       label = _("Lighting"),
       choices = TAK4_UI.YES_NO,
-      default = "yes",
+      default = "no",
       randomize_group = "architecture",
       tooltip = _("Run the q2tool lighting pass."),
     },
 
     {
-      name = "tak4_compile_quality",
-      label = _("Lighting Quality"),
-      choices = TAK4_UI.LIGHT_QUALITY,
-      default = "fast",
-      randomize_group = "architecture",
-      tooltip = _("Fast: direct light only, no radiosity.\nNormal: 2 bounces.\nHigh: 4 bounces, extra samples and dirt mapping."),
+      name = "tak4_ambient",
+      label = _("Ambient"),
+      valuator = "slider",
+      min = 0,
+      max = 255,
+      increment = 1,
+      default = 0,
+      tooltip = _("Minimum light level passed to q2tool RAD."),
     },
 
     {
@@ -129,8 +145,147 @@ OB_MODULES["4TAK_ui"] =
       min = 32,
       max = 1024,
       increment = 32,
-      default = 1024,
+      default = 240,
       tooltip = _("Maximum polygon size before subdivision. Higher is faster; lower if the BSP has problems."),
+    },
+
+    {
+      name = "tak4_choplight",
+      label = _("Light Chop"),
+      valuator = "slider",
+      min = 32,
+      max = 1024,
+      increment = 16,
+      default = 240,
+      tooltip = _("q2tool -choplight: subdivision size for surface lights."),
+    },
+
+    {
+      name = "tak4_bounce",
+      label = _("Light Bounces"),
+      valuator = "slider",
+      min = 0,
+      max = 8,
+      increment = 1,
+      default = 4,
+      tooltip = _("Maximum radiosity bounce count."),
+    },
+
+    {
+      name = "tak4_blend",
+      label = _("Face Blend"),
+      valuator = "slider",
+      min = 0,
+      max = 1,
+      increment = 0.05,
+      default = 1.0,
+      tooltip = _("q2tool -blend: blending between adjacent faces."),
+    },
+
+    {
+      name = "tak4_sundiffuse",
+      label = _("Sun Diffuse"),
+      valuator = "slider",
+      min = 0,
+      max = 90,
+      increment = 1,
+      default = 30,
+      tooltip = _("Soft-shadow diffuse angle in degrees."),
+    },
+
+    {
+      name = "tak4_blendangle",
+      label = _("Blend Angle"),
+      valuator = "slider",
+      min = 0,
+      max = 180,
+      increment = 1,
+      default = 61,
+      tooltip = _("Maximum angle between face normals for blending."),
+    },
+
+    {
+      name = "tak4_dirt",
+      label = _("Dirt Mapping"),
+      valuator = "slider",
+      min = 0,
+      max = 1,
+      increment = 0.05,
+      default = 0,
+      tooltip = _("Ambient-occlusion dirt factor; 0 disables dirt mapping."),
+    },
+
+    {
+      name = "tak4_maxlight",
+      label = _("Maximum Light"),
+      valuator = "slider",
+      min = 0,
+      max = 255,
+      increment = 1,
+      default = 255,
+      tooltip = _("Maximum output light level."),
+    },
+
+    {
+      name = "tak4_smooth",
+      label = _("Phong Smooth"),
+      valuator = "slider",
+      min = 0,
+      max = 90,
+      increment = 1,
+      default = 61,
+      tooltip = _("Automatic phong smoothing threshold in degrees."),
+    },
+
+    {
+      name = "tak4_subdiv",
+      label = _("RAD Patch Size"),
+      valuator = "slider",
+      min = 8,
+      max = 256,
+      increment = 8,
+      default = 64,
+      tooltip = _("q2tool -subdiv: maximum radiosity patch size."),
+    },
+
+    {
+      name = "tak4_extra_samples",
+      label = _("Extra Light Samples"),
+      valuator = "button",
+      default = 0,
+      tooltip = _("Enable q2tool -extra for smoother lighting (slower)."),
+    },
+
+    {
+      name = "tak4_compile_moddir",
+      label = _("Compiler Mod Dir"),
+      valuator = "text",
+      default = "auto",
+      tooltip = _("q2tool -moddir. Use auto for the generated build directory."),
+    },
+
+    {
+      name = "tak4_compile_basedir",
+      label = _("Asset Base Dir"),
+      valuator = "text",
+      default = "auto",
+      tooltip = _("q2tool -basedir / asset source. Use auto to use TAK4_BASEDIR and the extracted asset cache."),
+    },
+
+    {
+      name = "tak4_compile_gamedir",
+      label = _("Game Dir"),
+      valuator = "text",
+      default = "auto",
+      tooltip = _("q2tool -gamedir. Use auto to derive it from the asset directory."),
+    },
+
+    {
+      name = "tak4_compile_extra",
+      label = _("Extra q2tool Args"),
+      valuator = "text",
+      default = "none",
+      tooltip = _("Additional q2tool command-line arguments appended after the generated options. Use none for no extras."),
     },
 
     {
@@ -138,7 +293,7 @@ OB_MODULES["4TAK_ui"] =
       label = _("Keep Build Files"),
       valuator = "button",
       default = 1,
-      tooltip = _("Keep the intermediate .map, .prt and compiler log next to the PK3."),
+      tooltip = _("Keep the intermediate .map, .prt and compiler log next to the PAK."),
     },
 
     {

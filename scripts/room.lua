@@ -4907,7 +4907,10 @@ function Room_build_all(LEVEL, SEEDS)
   Render_all_chunks(LEVEL, SEEDS)
   Render_all_areas(LEVEL, SEEDS)
 
-  if GAME.format == "4TAK" then TAK4_FACILITY.install(LEVEL, SEEDS) end
+  if GAME.format == "4TAK" then
+    TAK4_FACILITY.install(LEVEL, SEEDS)
+    Seed_validate_z_spans(SEEDS)
+  end
 
   Render_triggers(LEVEL)
   Render_determine_spots(LEVEL, SEEDS)

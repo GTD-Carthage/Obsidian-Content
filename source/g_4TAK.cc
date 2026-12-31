@@ -17,7 +17,7 @@
 #include "csg_main.h"
 #include "csg_local.h"
 #include "lib_util.h"
-#include "lib_zip.h"
+#include "lib_pak.h"
 #include "m_cookie.h"
 #include "m_lua.h"
 #include "m_trans.h"
@@ -598,7 +598,7 @@ class game_interface_c : public ::game_interface_c
 {
   private:
     std::string filename;
-    std::string zip_filename;
+    std::string pak_filename;
     std::string work_dir;
 
     bool first_level;
@@ -619,7 +619,7 @@ class game_interface_c : public ::game_interface_c
 
   public:
     game_interface_c()
-        : filename(), zip_filename(), work_dir(), first_level(true), keep_build(true), compile_failed(false),
+        : filename(), pak_filename(), work_dir(), first_level(true), keep_build(true), compile_failed(false),
           level_index(0), level_total(0), start_time(0), level_name(), level_desc(), level_props(), used_names()
     {
     }
@@ -698,7 +698,7 @@ bool game_interface_c::Start(const char *preset)
     else
     {
 #ifndef OBSIDIAN_CONSOLE_ONLY
-        filename = DLG_OutputFilename("pk3", preset);
+        filename = DLG_OutputFilename("pak", preset);
 #endif
     }
 
@@ -708,11 +708,12 @@ bool game_interface_c::Start(const char *preset)
         return false;
     }
 
-    // 4TAK output is always a PK3 (a zip of maps/*.bsp)
-    zip_filename = filename;
-    ReplaceExtension(zip_filename, ".pk3");
+    // 4TAK output is always a Quake II PAK archive.
+    pak_filename = filename;
+    ReplaceExtension(pak_filename, ".pak");
+    filename = pak_filename;
 
-    work_dir = zip_filename;
+    work_dir = pak_filename;
 
     const std::string::size_type dot = work_dir.find_last_of('.');
 
@@ -725,7 +726,7 @@ bool game_interface_c::Start(const char *preset)
 
     std::error_code ec;
 
-    if (!zip_filename.empty())
+    if (!pak_filename.empty())
     {
         fs::remove_all(fs::path(work_dir), ec);
         ec.clear();
@@ -772,20 +773,20 @@ bool game_interface_c::Finish(bool build_ok)
         return false;
     }
 
-    if (zip_filename.empty())
+    if (pak_filename.empty())
     {
         Recent_AddFile(RECG_Output, work_dir);
         return true;
     }
 
-    if (!zip_filename.empty() && FileExists(zip_filename))
-    {
-        FileDelete(zip_filename);
-    }
+    const std::string temp_pak = pak_filename + ".tmp";
+    if (FileExists(temp_pak))
+        FileDelete(temp_pak);
 
-    if (!ZIPF_OpenWrite(zip_filename))
+    if (!PAKF_OpenWrite(temp_pak))
     {
-        LogPrint("4TAK: could not create %s\n", zip_filename.c_str());
+        LogPrint("4TAK: could not create %s\n", temp_pak.c_str());
+        WriteStatus("failed");
         return false;
     }
 
@@ -803,32 +804,62 @@ bool game_interface_c::Finish(bool build_ok)
         const std::string full = entry.path().string();
         std::string       rel  = fs::relative(entry.path(), fs::path(work_dir)).generic_string();
 
-        // the extracted baseq2 assets are compiler input, not part of the PK3
-        if (rel == "_tak4assets" || rel.compare(0, 10, "_tak4assets/") == 0)
+        // the extracted baseq2 assets are compiler input, not part of the PAK
+        if (rel == "_tak4assets" || rel.rfind("_tak4assets/", 0) == 0)
         {
             continue;
         }
 
-        const std::string::size_type slash = rel.find_last_of('/');
-        const std::string           dir   = (slash == std::string::npos) ? "" : rel.substr(0, slash);
-
-        if (!ZIPF_AddFile(full, dir))
+        const auto has_prefix = [&rel](const char *prefix) {
+            return rel.rfind(prefix, 0) == 0;
+        };
+        const std::string extension = entry.path().extension().string();
+        const bool compiled_map = has_prefix("maps/") && extension == ".bsp";
+        const bool navigation = has_prefix("bots/navigation/") && extension == ".nav";
+        const bool runtime_asset = has_prefix("textures/") || has_prefix("pics/") ||
+                                   has_prefix("sound/") || has_prefix("models/") ||
+                                   has_prefix("env/") || has_prefix("music/");
+        if (!compiled_map && !navigation && !runtime_asset)
         {
-            LogPrint("4TAK: failed to add %s to %s\n", full.c_str(), zip_filename.c_str());
+            continue;
+        }
+
+        if (!PAKF_AddFile(full, rel))
+        {
+            LogPrint("4TAK: failed to add %s to %s\n", full.c_str(), temp_pak.c_str());
             ok = false;
             break;
         }
     }
 
-    if (!ZIPF_CloseWrite())
+    if (!PAKF_CloseWrite())
     {
-        LogPrint("4TAK: failed to finish %s\n", zip_filename.c_str());
+        LogPrint("4TAK: failed to finish %s\n", temp_pak.c_str());
         ok = false;
+    }
+
+    std::error_code pack_ec;
+    if (ok)
+    {
+        fs::remove(fs::path(pak_filename), pack_ec);
+        if (!pack_ec)
+            fs::rename(fs::path(temp_pak), fs::path(pak_filename), pack_ec);
+        if (pack_ec)
+        {
+            LogPrint("4TAK: failed to install %s : %s\n", pak_filename.c_str(), pack_ec.message().c_str());
+            ok = false;
+        }
+    }
+
+    if (!ok)
+    {
+        std::error_code cleanup_ec;
+        fs::remove(fs::path(temp_pak), cleanup_ec);
     }
 
     if (ok)
     {
-        Recent_AddFile(RECG_Output, zip_filename);
+        Recent_AddFile(RECG_Output, pak_filename);
 
         if (!keep_build)
         {
