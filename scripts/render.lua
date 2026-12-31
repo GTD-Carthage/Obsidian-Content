@@ -1091,36 +1091,6 @@ function Render_junction(LEVEL, A, S, dir, SEEDS, walls)
   E.long = 1
   E.deep = 16
 
-  -- 4TAK floor-seam seal: plain openings (no wall backing, no fab
-  -- floor slab) leave the inset gap between neighbouring floor
-  -- slabs open to the under-floor void.  Fill the strip at the
-  -- lower floor level (shared dedupe with the threshold seal).
-  if GAME.format == "4TAK" and (E.kind == "nothing" or E.kind == "ignore")
-  and N and N.area and N.area.floor_h and A.floor_h then
-    local x1, y1, x2, y2 = S:line_coords(dir)
-    LEVEL._tak4_filler_done = LEVEL._tak4_filler_done or {}
-    local fkey = table.concat({ math.min(x1,x2), math.min(y1,y2),
-                                math.max(x1,x2), math.max(y1,y2) }, ":")
-    if not LEVEL._tak4_filler_done[fkey] then
-      LEVEL._tak4_filler_done[fkey] = true
-      local ztop = math.min(A.floor_h, N.area.floor_h)
-      local bx1, by1, bx2, by2 = x1, y1, x2, y2
-      if dir == 2 or dir == 8 then
-        by1, by2 = y1 - 8, y1 + 8
-        bx1, bx2 = math.min(bx1, bx2) - 64, math.max(bx1, bx2) + 64
-      elseif dir == 4 or dir == 6 then
-        bx1, bx2 = x1 - 8, x1 + 8
-        by1, by2 = math.min(by1, by2) - 64, math.max(by1, by2) + 64
-      end
-      if bx1 > bx2 then bx1, bx2 = bx2, bx1 end
-      if by1 > by2 then by1, by2 = by2, by1 end
-      local mat = A.floor_mat or N.area.floor_mat or "e1u1/floor3_1"
-      local brush = brushlib.quad(bx1, by1, bx2, by2, ztop - 16, ztop)
-      brushlib.set_mat(LEVEL, brush, mat, mat)
-      Trans.brush(brush)
-    end
-  end
-
   Render_edge(LEVEL, E, SEEDS, walls)
 end
 
@@ -1262,6 +1232,34 @@ function Render_corner(LEVEL, cx, cy)
     return floor_z, ceil_z
   end
 
+  local function corner_fill_sector_occupied(dir, is_sharp)
+    local sectors = Corner_get_area_sectors(corner)
+    -- If the corner topology is ambiguous, don't guess a fill direction.
+    if not sectors then return true end
+
+    local dirs
+    if is_sharp then
+      -- A side-facing bevel spans the two 45-degree sectors beside its ray.
+      dirs = {
+        [2] = {6, 7}, [4] = {4, 5},
+        [6] = {8, 1}, [8] = {2, 3}
+      }
+      dirs = dirs[dir]
+    else
+      local dx, dy = geom.delta(dir)
+      if dx < 0 and dy < 0 then dirs = {5, 6}
+      elseif dx > 0 and dy < 0 then dirs = {7, 8}
+      elseif dx < 0 and dy > 0 then dirs = {3, 4}
+      elseif dx > 0 and dy > 0 then dirs = {1, 2} end
+    end
+
+    for _,index in ipairs(dirs or {}) do
+      local A = sectors[index]
+      if A and A.mode ~= "void" then return true end
+    end
+    return false
+  end
+
   local function build_filler_normal(dir, L_tex, top_z)
     -- builds a triangle at the given corner.
 
@@ -1275,7 +1273,7 @@ function Render_corner(LEVEL, cx, cy)
     bx = bx * 16 ; by = by * 16
 
     if MITER_DEBUG then
-      stderrf("MITER-N C=(%d,%d) dir=%d tri=(%d,%d) (%d,%d) (%d,%d) sectors[E,SE,S,SW,W,NW,N,NE]=%s\n            walls: %s\n",
+      stderrf("MITER-N C=(%d,%d) dir=%d tri=(%d,%d) (%d,%d) (%d,%d) sectors[E-NE,NE-N,N-NW,NW-W,W-SW,SW-S,S-SE,SE-E]=%s\n            walls: %s\n",
               corner.cx, corner.cy, dir, x, y, x+ax, y+ay, x+bx, y+by, miter_sectors(), miter_walls())
     end
 
@@ -1317,7 +1315,7 @@ function Render_corner(LEVEL, cx, cy)
     }
 
     if MITER_DEBUG then
-      stderrf("MITER-S C=(%d,%d) dir=%d quad=(%d,%d) (%d,%d) (%d,%d) (%d,%d) sectors[E,SE,S,SW,W,NW,N,NE]=%s\n            walls: %s\n",
+      stderrf("MITER-S C=(%d,%d) dir=%d quad=(%d,%d) (%d,%d) (%d,%d) (%d,%d) sectors[E-NE,NE-N,N-NW,NW-W,W-SW,SW-S,S-SE,SE-E]=%s\n            walls: %s\n",
               corner.cx, corner.cy, dir,
               brush[1].x, brush[1].y, brush[2].x, brush[2].y,
               brush[3].x, brush[3].y, brush[4].x, brush[4].y, miter_sectors(), miter_walls())
@@ -1388,10 +1386,20 @@ function Render_corner(LEVEL, cx, cy)
     local top_z = L_fence_z or ceil_z
     if not bottom_z or not top_z or top_z <= bottom_z then return false end
 
+    -- The detected ray is the geometric gap, but at a concave room corner
+    -- that gap can be occupied by the room itself. Put the 45-degree miter
+    -- on the opposite (wall) side instead of adding a prism into that area.
+    local fill_dir = dir
+    if corner_fill_sector_occupied(fill_dir, is_sharp) then
+      local back_dir = 10 - dir
+      if corner_fill_sector_occupied(back_dir, is_sharp) then return false end
+      fill_dir = back_dir
+    end
+
     if is_sharp then
-      build_filler_sharp(dir, L_tex, top_z)
+      build_filler_sharp(fill_dir, L_tex, top_z)
     else
-      build_filler_normal(dir, L_tex, top_z)
+      build_filler_normal(fill_dir, L_tex, top_z)
     end
 
     return true
@@ -1983,59 +1991,6 @@ function Render_void_area(LEVEL, A, S, SEEDS)
   end
 
   for _,VS in ipairs(A.seeds) do seal_seed(VS) end
-
-  -- Chunk seeds with no floor/ceil/span coverage of their own can
-  -- sit in a concave notch next to void: their chunk prefab does
-  -- not fill them, walls/ceilings built for them are CSG-eaten,
-  -- and void-only sealing never sees them.  Cap those too.
-  -- Exposure propagates within the same chunk area (a notch seed
-  -- may only touch other chunk seeds of its own chunk).
-  if not LEVEL._tak4_chunk_sealed then
-    LEVEL._tak4_chunk_sealed = true
-    local function seed_at(sx, sy)
-      local c = SEEDS[sx]
-      local N = type(c) == "table" and c[sy]
-      return type(N) == "table" and N or nil
-    end
-    local cand, exposed_set = {}, {}
-    for sx, col in pairs(SEEDS) do
-      if type(col) == "table" then
-        for sy, CS in pairs(col) do
-          if CS.sx == sx and CS.sy == sy and not CS.is_dead and
-             not CS.floor_h and not CS.ceil_h and
-             (not CS.z_spans or #CS.z_spans == 0) and
-             CS.area and CS.area.mode == "chunk" then
-            cand[CS] = true
-            for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
-              local N = seed_at(sx + d[1], sy + d[2])
-              if not N or not N.area or N.area.mode == "void" then
-                exposed_set[CS] = true
-                break
-              end
-            end
-          end
-        end
-      end
-    end
-    local changed = true
-    while changed do
-      changed = false
-      for CS in pairs(cand) do
-        if not exposed_set[CS] then
-          for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
-            local N = seed_at(CS.sx + d[1], CS.sy + d[2])
-            if N and cand[N] and N.area and CS.area and
-               N.area == CS.area and exposed_set[N] then
-              exposed_set[CS] = true
-              changed = true
-              break
-            end
-          end
-        end
-      end
-    end
-    for CS in pairs(exposed_set) do seal_seed(CS) end
-  end
 
   -- Follow the actual footprint. Outdoor areas provide their own sky;
   -- perimeter strips span only the occupied heights at this seed.
@@ -3536,7 +3491,10 @@ function Render_area(LEVEL, A, SEEDS)
         Render_junction(LEVEL, A, S, dir, SEEDS, walls)
       end
     end
-    if walls then TAK4_GEOMETRY.build_walls(LEVEL, A, walls) end
+    if walls and #walls > 0 then
+      LEVEL._tak4_wall_batches = LEVEL._tak4_wall_batches or {}
+      table.insert(LEVEL._tak4_wall_batches, {area=A, walls=walls})
+    end
   end
 
   Ambient_pop()
@@ -3683,11 +3641,26 @@ end
 
 function Render_all_areas(LEVEL, SEEDS)
   LEVEL._tak4_filler_done = {}  -- per-attempt dedupe (layout rerolls reuse LEVEL)
+  LEVEL._tak4_wall_batches = {}
   for _,A in pairs(LEVEL.areas) do
     local area_id = A.id or "?"
     TAK4_DIAG.with_source("area:" .. tostring(area_id),
       function() Render_area(LEVEL, A, SEEDS) end)
   end
+
+  -- Match wall endpoints across area boundaries before emitting the
+  -- continuous backings. Keep each area's materials and relief plan local.
+  local shared_walls = {}
+  for _,batch in ipairs(LEVEL._tak4_wall_batches) do
+    for _,w in ipairs(batch.walls) do table.insert(shared_walls, w) end
+  end
+  for _,batch in ipairs(LEVEL._tak4_wall_batches) do
+    TAK4_DIAG.with_source("area:" .. tostring(batch.area.id or "?"),
+      function()
+        TAK4_GEOMETRY.build_walls(LEVEL, batch.area, batch.walls, shared_walls)
+      end)
+  end
+  LEVEL._tak4_wall_batches = nil
 
   for cx = 1, SEED_W + 1 do
   for cy = 1, SEED_H + 1 do

@@ -180,6 +180,54 @@ function TAK4_GEOMETRY.dress(LEVEL, R, fab)
   end
 end
 
+local function clipped_wall_footprint(u1, u2, d1, d2, point, miters)
+  local x1,y1 = point(u1,d1)
+  local x2,y2 = point(u2,d1)
+  local x3,y3 = point(u2,d2)
+  local x4,y4 = point(u1,d2)
+  local poly = {
+    {x=x1,y=y1}, {x=x2,y=y2},
+    {x=x3,y=y3}, {x=x4,y=y4}
+  }
+
+  for side = 1, 2 do
+    local plane = miters[side]
+    if plane then
+      local clipped, prev = {}, poly[#poly]
+      local pv = plane.sign * (plane.nx*(prev.x-plane.x) +
+                               plane.ny*(prev.y-plane.y))
+      for _,curr in ipairs(poly) do
+        local cv = plane.sign * (plane.nx*(curr.x-plane.x) +
+                                 plane.ny*(curr.y-plane.y))
+        local pin, cin = pv >= -0.0001, cv >= -0.0001
+        if pin ~= cin then
+          local t = pv / (pv - cv)
+          table.insert(clipped, {
+            x=prev.x + t*(curr.x-prev.x),
+            y=prev.y + t*(curr.y-prev.y)
+          })
+        end
+        if cin then table.insert(clipped, curr) end
+        prev, pv = curr, cv
+      end
+      poly = clipped
+    end
+  end
+
+  if #poly < 3 then return end
+  local area2 = 0
+  for i,p in ipairs(poly) do
+    local q = poly[i % #poly + 1]
+    area2 = area2 + p.x*q.y - q.x*p.y
+  end
+  if area2 < 0 then
+    local reversed = {}
+    for i = #poly, 1, -1 do table.insert(reversed, poly[i]) end
+    poly = reversed
+  end
+  return poly
+end
+
 local function build_wall(LEVEL, area, w)
   local horizontal = w.dir == 2 or w.dir == 8
   local sign = (w.dir == 2 or w.dir == 4) and 1 or -1
@@ -199,6 +247,18 @@ local function build_wall(LEVEL, area, w)
 
   local length, height = w.u2-w.u1, w.z2-w.z1
   local material = w.material
+  local function emit_mitered(u1,u2, d1,d2, miters)
+    local poly = clipped_wall_footprint(u1,u2, d1,d2, point, miters)
+    if not poly then return false end
+    local brush = {}
+    for _,p in ipairs(poly) do table.insert(brush, {x=p.x, y=p.y}) end
+    if not w.footing then brushlib.add_bottom(brush, w.z1) end
+    brushlib.add_top(brush, w.z2)
+    brushlib.set_mat(LEVEL, brush, material, prefix.."wall1")
+    Trans.brush(brush)
+    return true
+  end
+
   local tex = GAME.MATERIALS[material] and GAME.MATERIALS[material].t
   local role = area.room and area.room.tak4_plan
   if role and role.profile.density > 0 and not w.plain and
@@ -212,27 +272,57 @@ local function build_wall(LEVEL, area, w)
   end
   -- The continuous backing alone seals the room. Relief stays within
   -- the original 16-unit depth reserved by the planner.
-  -- Extend the backing slab 8 units past the wall line (into the
-  -- void side): flush slabs there are eaten by CSG region merging
-  -- against chunk/floor slabs they merely touch edge-to-edge.
+  -- Extend 8 units into the void side so CSG does not eat a wall that
+  -- only touches a neighboring chunk or floor slab edge-to-edge.
   -- Keep the bay plan continuous across seams in long perimeter walls.
   local start = w.u1
   while start < w.u2 do
     local stop = math.min(start+1024, w.u2)
     if stop < w.u2 and w.u2-stop < 128 then stop = stop-128 end
-    local T = placement(start,stop, -8,8, w.z1)
-    T.fitted_z = height
-    T.tak4_floor = w.footing
-    TAK4_GEOMETRY.slab(LEVEL, T, material, prefix.."wall1", prefix.."wall1")
+    local miters = {}
+    if start == w.u1 and w.miters then miters[1] = w.miters[1] end
+    if stop == w.u2 and w.miters then miters[2] = w.miters[2] end
+
+    if miters[1] or miters[2] then
+      if not emit_mitered(start,stop, -8,8, miters) then
+        local T = placement(start,stop, -8,8, w.z1)
+        T.fitted_z = height
+        T.tak4_floor = w.footing
+        TAK4_GEOMETRY.slab(LEVEL, T, material, prefix.."wall1", prefix.."wall1")
+      end
+    else
+      local T = placement(start,stop, -8,8, w.z1)
+      T.fitted_z = height
+      T.tak4_floor = w.footing
+      TAK4_GEOMETRY.slab(LEVEL, T, material, prefix.."wall1", prefix.."wall1")
+    end
     start = stop
   end
-  if w.plain or height < 80 or length < 96 then return end
+
+  -- Keep protruding wall relief away from the join. A short flat shoulder
+  -- completes the miter through the full wall depth so it cannot read as a
+  -- square notch behind an uncut panel.
+  local shoulder = math.min(32, length/2)
+  local decor_start = w.u1 + (w.miters and w.miters[1] and shoulder or 0)
+  local decor_stop = w.u2 - (w.miters and w.miters[2] and shoulder or 0)
+  local has_relief = not w.plain and height >= 80 and
+                     decor_stop-decor_start >= 96
+  if has_relief then
+    if w.miters and w.miters[1] then
+      emit_mitered(w.u1, w.u1+shoulder, 8,16, {[1]=w.miters[1]})
+    end
+    if w.miters and w.miters[2] then
+      emit_mitered(w.u2-shoulder, w.u2, 8,16, {[2]=w.miters[2]})
+    end
+  end
+  if not has_relief then return end
 
   local spacing = (area.mode == "scenic" or area.is_outdoor) and 384 or 256
-  local bays = math.max(1, math.floor(length/spacing + 0.5))
+  local decor_length = decor_stop-decor_start
+  local bays = math.max(1, math.floor(decor_length/spacing + 0.5))
   local function boundary(i)
-    if i == bays then return w.u2 end
-    return w.u1 + 64 * math.floor(i * length / bays / 64 + 0.5)
+    if i == bays then return decor_stop end
+    return decor_start + 64 * math.floor(i * decor_length / bays / 64 + 0.5)
   end
   local skin = {trim=prefix.."trim", panel=finish(LEVEL,area,1,3),
                 screen=finish(LEVEL,area,4,area.id), lamp=prefix.."light"}
@@ -265,21 +355,94 @@ local function build_wall(LEVEL, area, w)
   end
 end
 
-function TAK4_GEOMETRY.build_walls(LEVEL, area, walls)
+function TAK4_GEOMETRY.build_walls(LEVEL, area, walls, shared_walls)
   table.sort(walls, function(a,b)
     if a.key ~= b.key then return a.key < b.key end
     return a.u1 < b.u1
   end)
-  local run
+  local runs, run = {}, nil
   for _,w in ipairs(walls) do
     if run and run.key == w.key and run.u2 == w.u1 then
       run.u2 = w.u2
     else
-      if run then build_wall(LEVEL, area, run) end
+      if run then table.insert(runs, run) end
       run = w
     end
   end
-  if run then build_wall(LEVEL, area, run) end
+  if run then table.insert(runs, run) end
+
+  local function endpoint(w, side)
+    if w.dir == 2 or w.dir == 8 then
+      return side == 1 and w.u1 or w.u2, w.outside
+    end
+    return w.outside, side == 1 and w.u1 or w.u2
+  end
+
+  local function inward(w, side)
+    if w.dir == 2 or w.dir == 8 then
+      return side == 1 and 1 or -1, 0
+    end
+    return 0, side == 1 and 1 or -1
+  end
+
+  -- Match perpendicular wall centerlines at their endpoints, including
+  -- adjoining areas whose walls are collected in separate render passes.
+  -- Complementary 45-degree cuts miter both convex and concave joins.
+  for i,w in ipairs(runs) do
+    w.miters = {}
+    local horizontal = w.dir == 2 or w.dir == 8
+    for side = 1, 2 do
+      local x, y = endpoint(w, side)
+      local rx, ry = inward(w, side)
+      local matches, seen = {}, {}
+      for j,v in ipairs(runs) do
+        if i ~= j then
+          local v_horizontal = v.dir == 2 or v.dir == 8
+          if horizontal ~= v_horizontal and w.z1 == v.z1 and w.z2 == v.z2 then
+            for vside = 1, 2 do
+              local vx, vy = endpoint(v, vside)
+              if x == vx and y == vy then
+                local qx, qy = inward(v, vside)
+                local key = qx .. ":" .. qy
+                if not seen[key] then
+                  seen[key] = true
+                  table.insert(matches, {x=qx, y=qy})
+                end
+              end
+            end
+          end
+        end
+      end
+      for _,v in ipairs(shared_walls or {}) do
+        local v_horizontal = v.dir == 2 or v.dir == 8
+        if horizontal ~= v_horizontal and w.z1 == v.z1 and w.z2 == v.z2 then
+          for vside = 1, 2 do
+            local vx, vy = endpoint(v, vside)
+            if x == vx and y == vy then
+              local qx, qy = inward(v, vside)
+              local key = qx .. ":" .. qy
+              if not seen[key] then
+                seen[key] = true
+                table.insert(matches, {x=qx, y=qy})
+              end
+            end
+          end
+        end
+      end
+      if #matches == 1 then
+        local nx, ny = rx-matches[1].x, ry-matches[1].y
+        local dot = nx*rx + ny*ry
+        if dot ~= 0 then
+          w.miters[side] = {
+            x=x, y=y, nx=nx, ny=ny, sign=dot > 0 and 1 or -1
+          }
+        end
+      end
+    end
+    if not w.miters[1] and not w.miters[2] then w.miters = nil end
+  end
+
+  for _,w in ipairs(runs) do build_wall(LEVEL, area, w) end
 end
 
 -- A glass window blocks movement but connects BSP areas. Only one
