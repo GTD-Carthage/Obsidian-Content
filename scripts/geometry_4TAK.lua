@@ -180,41 +180,19 @@ function TAK4_GEOMETRY.dress(LEVEL, R, fab)
   end
 end
 
-local function clipped_wall_footprint(u1, u2, d1, d2, point, miters)
-  local x1,y1 = point(u1,d1)
-  local x2,y2 = point(u2,d1)
-  local x3,y3 = point(u2,d2)
-  local x4,y4 = point(u1,d2)
+local function wall_footprint(u1, u2, point, miters)
+  -- A miter moves the two ends of a cross-section in opposite directions.
+  -- Clipping a rectangle at the centreline loses the projecting half.
+  local left, right = miters[1] or 0, miters[2] or 0
+  local x1,y1 = point(u1-8*left, -8)
+  local x2,y2 = point(u2-8*right, -8)
+  local x3,y3 = point(u2+8*right, 8)
+  local x4,y4 = point(u1+8*left, 8)
   local poly = {
     {x=x1,y=y1}, {x=x2,y=y2},
     {x=x3,y=y3}, {x=x4,y=y4}
   }
 
-  for side = 1, 2 do
-    local plane = miters[side]
-    if plane then
-      local clipped, prev = {}, poly[#poly]
-      local pv = plane.sign * (plane.nx*(prev.x-plane.x) +
-                               plane.ny*(prev.y-plane.y))
-      for _,curr in ipairs(poly) do
-        local cv = plane.sign * (plane.nx*(curr.x-plane.x) +
-                                 plane.ny*(curr.y-plane.y))
-        local pin, cin = pv >= -0.0001, cv >= -0.0001
-        if pin ~= cin then
-          local t = pv / (pv - cv)
-          table.insert(clipped, {
-            x=prev.x + t*(curr.x-prev.x),
-            y=prev.y + t*(curr.y-prev.y)
-          })
-        end
-        if cin then table.insert(clipped, curr) end
-        prev, pv = curr, cv
-      end
-      poly = clipped
-    end
-  end
-
-  if #poly < 3 then return end
   local area2 = 0
   for i,p in ipairs(poly) do
     local q = poly[i % #poly + 1]
@@ -247,16 +225,13 @@ local function build_wall(LEVEL, area, w)
 
   local length, height = w.u2-w.u1, w.z2-w.z1
   local material = w.material
-  local function emit_mitered(u1,u2, d1,d2, miters)
-    local poly = clipped_wall_footprint(u1,u2, d1,d2, point, miters)
-    if not poly then return false end
-    local brush = {}
-    for _,p in ipairs(poly) do table.insert(brush, {x=p.x, y=p.y}) end
+  local function emit_mitered(u1,u2, miters)
+    local brush = wall_footprint(u1,u2, point, miters)
+    brushlib.set_kind(brush, "solid", {wall_miter=1})
     if not w.footing then brushlib.add_bottom(brush, w.z1) end
     brushlib.add_top(brush, w.z2)
     brushlib.set_mat(LEVEL, brush, material, prefix.."wall1")
     Trans.brush(brush)
-    return true
   end
 
   local tex = GAME.MATERIALS[material] and GAME.MATERIALS[material].t
@@ -284,12 +259,7 @@ local function build_wall(LEVEL, area, w)
     if stop == w.u2 and w.miters then miters[2] = w.miters[2] end
 
     if miters[1] or miters[2] then
-      if not emit_mitered(start,stop, -8,8, miters) then
-        local T = placement(start,stop, -8,8, w.z1)
-        T.fitted_z = height
-        T.tak4_floor = w.footing
-        TAK4_GEOMETRY.slab(LEVEL, T, material, prefix.."wall1", prefix.."wall1")
-      end
+      emit_mitered(start,stop, miters)
     else
       local T = placement(start,stop, -8,8, w.z1)
       T.fitted_z = height
@@ -299,22 +269,12 @@ local function build_wall(LEVEL, area, w)
     start = stop
   end
 
-  -- Keep protruding wall relief away from the join. A short flat shoulder
-  -- completes the miter through the full wall depth so it cannot read as a
-  -- square notch behind an uncut panel.
+  -- Leave the joint clear of relief. Only the two wall faces meet here.
   local shoulder = math.min(32, length/2)
   local decor_start = w.u1 + (w.miters and w.miters[1] and shoulder or 0)
   local decor_stop = w.u2 - (w.miters and w.miters[2] and shoulder or 0)
   local has_relief = not w.plain and height >= 80 and
                      decor_stop-decor_start >= 96
-  if has_relief then
-    if w.miters and w.miters[1] then
-      emit_mitered(w.u1, w.u1+shoulder, 8,16, {[1]=w.miters[1]})
-    end
-    if w.miters and w.miters[2] then
-      emit_mitered(w.u2-shoulder, w.u2, 8,16, {[2]=w.miters[2]})
-    end
-  end
   if not has_relief then return end
 
   local spacing = (area.mode == "scenic" or area.is_outdoor) and 384 or 256
@@ -388,56 +348,35 @@ function TAK4_GEOMETRY.build_walls(LEVEL, area, walls, shared_walls)
   -- Match perpendicular wall centerlines at their endpoints, including
   -- adjoining areas whose walls are collected in separate render passes.
   -- Complementary 45-degree cuts miter both convex and concave joins.
-  for i,w in ipairs(runs) do
+  for _,w in ipairs(runs) do
     w.miters = {}
     local horizontal = w.dir == 2 or w.dir == 8
+    local depth_sign = (w.dir == 2 or w.dir == 4) and 1 or -1
     for side = 1, 2 do
       local x, y = endpoint(w, side)
       local rx, ry = inward(w, side)
-      local matches, seen = {}, {}
-      for j,v in ipairs(runs) do
-        if i ~= j then
-          local v_horizontal = v.dir == 2 or v.dir == 8
-          if horizontal ~= v_horizontal and w.z1 == v.z1 and w.z2 == v.z2 then
-            for vside = 1, 2 do
-              local vx, vy = endpoint(v, vside)
-              if x == vx and y == vy then
-                local qx, qy = inward(v, vside)
-                local key = qx .. ":" .. qy
-                if not seen[key] then
-                  seen[key] = true
-                  table.insert(matches, {x=qx, y=qy})
-                end
-              end
-            end
-          end
-        end
-      end
-      for _,v in ipairs(shared_walls or {}) do
+      local slope, ambiguous
+      for _,v in ipairs(shared_walls or runs) do
         local v_horizontal = v.dir == 2 or v.dir == 8
-        if horizontal ~= v_horizontal and w.z1 == v.z1 and w.z2 == v.z2 then
+        if horizontal ~= v_horizontal and w.z1 < v.z2 and v.z1 < w.z2 then
           for vside = 1, 2 do
             local vx, vy = endpoint(v, vside)
             if x == vx and y == vy then
               local qx, qy = inward(v, vside)
-              local key = qx .. ":" .. qy
-              if not seen[key] then
-                seen[key] = true
-                table.insert(matches, {x=qx, y=qy})
+              local other_sign = (v.dir == 2 or v.dir == 4) and 1 or -1
+              -- Outside corners can meet across a floor or ceiling step.
+              -- Keep the old height restriction on recessed joins.
+              local convex = depth_sign == -(qx+qy) and other_sign == -(rx+ry)
+              if convex or (w.z1 == v.z1 and w.z2 == v.z2) then
+                local s = depth_sign * (rx+ry) * (qx+qy)
+                if slope and slope ~= s then ambiguous = true end
+                slope = s
               end
             end
           end
         end
       end
-      if #matches == 1 then
-        local nx, ny = rx-matches[1].x, ry-matches[1].y
-        local dot = nx*rx + ny*ry
-        if dot ~= 0 then
-          w.miters[side] = {
-            x=x, y=y, nx=nx, ny=ny, sign=dot > 0 and 1 or -1
-          }
-        end
-      end
+      if not ambiguous then w.miters[side] = slope end
     end
     if not w.miters[1] and not w.miters[2] then w.miters = nil end
   end

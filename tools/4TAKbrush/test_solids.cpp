@@ -51,6 +51,27 @@ int main()
 
     // Complementary triangular prisms share an oblique plane and bounds.
     double n=std::sqrt(0.5);
+    // A rectangular seal reaching the centreline must not split either
+    // wall into a butt-ended span and a detached triangular tip.
+    auto horizontal=Box({-8,-8,0},{128,8,128});
+    auto vertical=Box({-8,-8,0},{8,128,128});
+    Plane seam{{-n,n,0},0};
+    assert(horizontal.Cut(seam) && vertical.Cut(seam.Flip()));
+    horizontal.wall_miter=vertical.wall_miter=true;
+    assert(!Subtract(horizontal,vertical,nullptr));
+    items={Box({0,0,-16},{128,128,144}),horizontal,vertical};
+    result=Partition(items);
+    int walls=0;
+    for (const auto &wall:result) if (wall.wall_miter)
+    {
+        ++walls;
+        assert(wall.sides.size()==6 && wall.vertices.size()==8);
+        assert(std::abs(wall.Size()-136*16*128)<eps);
+        assert(!wall.IsBox());
+    }
+    assert(walls==2);
+    Pairs(result,[&](size_t i,size_t j){assert(!Subtract(result[i],result[j],nullptr));});
+
     Plane diagonal{{n,0,n},10*n};
     Brush left=a,right=a;
     assert(left.Cut(diagonal) && right.Cut(diagonal.Flip()));

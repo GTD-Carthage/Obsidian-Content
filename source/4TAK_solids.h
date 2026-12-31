@@ -45,6 +45,7 @@ struct Brush
     Point lo{}, hi{};
     bool detail = false;
     bool roof_fill = false;
+    bool wall_miter = false;
     std::vector<std::string> sources;
 
     double Size() const { return (hi[0]-lo[0])*(hi[1]-lo[1])*(hi[2]-lo[2]); }
@@ -181,6 +182,9 @@ inline std::vector<Brush> Partition(std::vector<Brush> &items)
     // Keep large spans intact, using canonical input order to break ties.
     std::stable_sort(items.begin(),items.end(),[](const Brush &a,const Brush &b){
         if (a.detail!=b.detail) return !a.detail;
+        // Keep both halves of the joint intact. Subtracting a rectangular
+        // void seal first can slice the projecting tip off one wall.
+        if (a.wall_miter!=b.wall_miter) return a.wall_miter;
         if (a.roof_fill!=b.roof_fill) return !a.roof_fill;
         // Keep rectangular walls intact where irregular terrain meets a
         // corner. A diagonal cutter can leave a narrow wedge in the wall.

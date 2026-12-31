@@ -1219,6 +1219,7 @@ void MapWriter::WriteBrush(const csg_brush_c *B, const double *lo, const double 
         return;
     }
     Solids::Brush brush;
+    brush.wall_miter = B->props.getInt("wall_miter")!=0;
     brush.roof_fill = B->props.getInt("roof_fill")!=0;
     if (sources) AddSources(brush.sources, *sources);
     else
