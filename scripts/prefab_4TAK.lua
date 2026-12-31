@@ -866,6 +866,14 @@ function Fab_check_clearance(fab, min_width, min_height)
     end
   end
 
+  local function is_clearance_obstacle(B)
+    -- Liquids are traversable; they must not consume the opening's usable
+    -- width or headroom. Keep them in the prefab bounds below.
+    return B[1].m ~= "spot" and B[1].m ~= "light"
+       and B[1].m ~= "liquid"
+       and not mover_links[B[1].link_entity] and not B[1].detail
+  end
+
   local x1, y1, z1 = 1e9, 1e9, 1e9
   local x2, y2, z2 = -1e9, -1e9, -1e9
 
@@ -919,8 +927,7 @@ function Fab_check_clearance(fab, min_width, min_height)
     for i = 1, gx do solid3[i] = {} end
 
     for _, B in ipairs(fab.brushes) do
-      if B[1].m ~= "spot" and B[1].m ~= "light"
-      and not mover_links[B[1].link_entity] and not B[1].detail then
+      if is_clearance_obstacle(B) then
         local b, t = nil, nil
         local poly = {}
         local bx1, by1, bx2, by2 = 1e9, 1e9, -1e9, -1e9
@@ -1036,8 +1043,7 @@ function Fab_check_clearance(fab, min_width, min_height)
           local blocked = false
 
           for _, B in ipairs(fab.brushes) do
-            if B[1].m ~= "spot" and B[1].m ~= "light"
-            and not mover_links[B[1].link_entity] and not B[1].detail then
+            if is_clearance_obstacle(B) then
               local b, t = nil, nil
               local poly = {}
 
