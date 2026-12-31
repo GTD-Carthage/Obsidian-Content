@@ -4435,8 +4435,6 @@ function Room_set_sky_heights(LEVEL)
 
     local seen = {}
     local regions = {}
-    local waste = 0
-    local gables = 0
 
     for _, A in pairs(LEVEL.areas) do
       if region_open(A) and not seen[A] then
@@ -4446,8 +4444,8 @@ function Room_set_sky_heights(LEVEL)
         local maxfloor = A.max_floor_h or A.floor_h
         local adjceil = nil
 
-        for head = 1, #queue do
-          local B = queue[head]
+        -- The queue grows while we visit neighbours.
+        for _, B in ipairs(queue) do
           table.insert(reg.areas, B)
           maxfloor = math.max(maxfloor, B.max_floor_h or B.floor_h or 0)
 
@@ -4466,7 +4464,6 @@ function Room_set_sky_heights(LEVEL)
         local plane = math.max(maxfloor + 192, (adjceil or maxfloor) + 16)
         plane = math.ceil(plane / 64) * 64
         reg.plane = plane
-        reg.maxfloor = maxfloor
         table.insert(regions, reg)
       end
     end
@@ -4516,15 +4513,12 @@ function Room_set_sky_heights(LEVEL)
           B:set_ceil(reg.plane)
           B:set_ceil_mat("_SKY")
           B._tak4_sky_region = reg
-          waste = waste + math.max(0, reg.plane - (reg.maxfloor or 0)) * #(B.seeds or {})
         end
       end
-      LEVEL._tak4_sky_groups = (function() local s = {} for i in ipairs(regions) do s[find(i)] = true end local n = 0 for _ in pairs(s) do n = n + 1 end return n end)()
     end
 
     -- scenic areas visible from a region inherit its plane; other
     -- scenic areas keep their existing (solid) ceilings
-    local unseen_scenic_seeds = 0
     for _, A in pairs(LEVEL.areas) do
       if A.mode == "scenic" and A.floor_h then
         local reg = nil
@@ -4535,13 +4529,11 @@ function Room_set_sky_heights(LEVEL)
           A:set_ceil(reg.plane)
           A:set_ceil_mat("_SKY")
           A._tak4_sky_region = reg
-        else
-          unseen_scenic_seeds = unseen_scenic_seeds + #(A.seeds or {})
         end
       end
     end
 
-    -- cap closed neighbours below their region plane, count gables
+    -- cap closed neighbours below their region plane
     for _, A in pairs(LEVEL.areas) do
       if A.floor_h and A.ceil_h and A:is_closed_to_sky() then
         local adjplane = nil
@@ -4552,7 +4544,6 @@ function Room_set_sky_heights(LEVEL)
           end
         end
         if adjplane then
-          if A.ceil_h < adjplane - 16 then gables = gables + 1 end
           if A.ceil_h > adjplane - 16 then
             A:set_ceil(adjplane - 16)
           end
@@ -4571,17 +4562,6 @@ function Room_set_sky_heights(LEVEL)
       if zp then Z.sky_h = zp end
     end
 
-    if #regions > 0 then
-      local pmin, pmax = nil, nil
-      for _, reg in ipairs(regions) do
-        pmin = math.min(pmin or reg.plane, reg.plane)
-        pmax = math.max(pmax or reg.plane, reg.plane)
-      end
-      LEVEL._tak4_sky_diag = string.format(
-        " | skydiag regions=%d groups=%d planes=%s..%s waste=%d unseen_scenic_seeds=%d gables=%d",
-        #regions, LEVEL._tak4_sky_groups or #regions, tostring(pmin), tostring(pmax), waste,
-        unseen_scenic_seeds, gables)
-    end
   end
 
   -- handle locked and secret fences
@@ -4843,6 +4823,48 @@ end
 
 ------------------------------------------------------------------------
 
+-- Scenic vistas and some open chunks acquire their sky material only
+-- after Room_set_sky_heights. Join the finished outdoor footprints here,
+-- without propagating a zone-wide fallback height through scenic areas.
+local function finish_sky_regions(LEVEL)
+  local seen = {}
+  local groups, lo, hi = 0, nil, nil
+  local function open(A)
+    return A.mode ~= "void" and A.ceil_mat == "_SKY" and A.ceil_h
+  end
+  for _, A in ipairs(LEVEL.areas) do
+    if open(A) and not seen[A] then
+      local reg = { areas = { A } }
+      seen[A] = true
+      local plane, fallback, clearance
+      for _, B in ipairs(reg.areas) do
+        local old = B._tak4_sky_region
+        if old then plane = math.N_max(plane, old.plane) end
+        fallback = math.N_max(fallback, B.ceil_h)
+        local floor = B.max_floor_h or B.floor_h
+        if floor then clearance = math.N_max(clearance, floor + 192) end
+        for _, N in pairs(B.neighbors or {}) do
+          if open(N) and not seen[N] then
+            seen[N] = true
+            table.insert(reg.areas, N)
+          end
+        end
+      end
+      plane = plane or fallback
+      reg.plane = math.ceil(math.max(plane, clearance or plane) / 16) * 16
+      for _, B in ipairs(reg.areas) do
+        B._tak4_sky_region = reg
+        B:set_ceil(reg.plane)
+      end
+      groups = groups + 1
+      lo = math.min(lo or reg.plane, reg.plane)
+      hi = math.max(hi or reg.plane, reg.plane)
+    end
+  end
+  LEVEL._tak4_sky_diag = string.format(" | skydiag groups=%d planes=%s..%s",
+    groups, tostring(lo), tostring(hi))
+end
+
 function Room_build_all(LEVEL, SEEDS)
   gui.printf("\n--==|  Build Rooms |==--\n\n")
 
@@ -4905,6 +4927,9 @@ function Room_build_all(LEVEL, SEEDS)
   Render_set_all_properties(LEVEL)
 
   Render_all_chunks(LEVEL, SEEDS)
+  if GAME.format == "4TAK" and PARAM.bool_tak4_sky_regions ~= 0 then
+    finish_sky_regions(LEVEL)
+  end
   Render_all_areas(LEVEL, SEEDS)
 
   if GAME.format == "4TAK" then

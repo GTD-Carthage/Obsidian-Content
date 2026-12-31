@@ -25,6 +25,13 @@ Shared parser used by the analyzers below: tokenizes a Valve 220 map into
 entities with keys and brushes (per-side points, texture, UV axes, flags),
 and derives true brush corners from plane intersections (`bbox`).
 
+### `check_sky.js` — outdoor ceiling seams
+
+`node tools/4TAKbrush/check_sky.js <map>` checks 16-unit sky slabs and
+compares both heights along shared footprint edges. It exits nonzero on
+mismatches. Review flagged pairs in the editor: projected edges can also
+meet across a separating wall or at a scenic sky floor.
+
 ### `check_overlap.js` — fixed solid geometry
 
 `node tools/4TAKbrush/check_overlap.js <map> [...]` independently clips

@@ -482,7 +482,12 @@ function Render_edge(LEVEL, E, SEEDS, walls)
 
     if GAME.format == "4TAK" then
       -- A sky ceiling alone leaves the side of the outdoor sector open.
-      -- Use the same sky surface on its vertical map edge.
+      -- Stop at the slab top; an omitted top adds another footing
+      -- above the adjoining roof when the writer fits neighbour caps.
+      if A._tak4_sky_region then
+        table.insert(f_brush, { b=A.floor_h - 16 })
+        table.insert(f_brush, { t=A._tak4_sky_region.plane + 16 })
+      end
       brushlib.set_mat(LEVEL, f_brush, "_SKY", "_SKY")
       TAK4_GEOMETRY.surface(LEVEL, f_brush)
       return
@@ -1022,36 +1027,6 @@ function Render_junction(LEVEL, A, S, dir, SEEDS, walls)
         brushlib.set_mat(LEVEL, brush, mat, mat)
         Trans.brush(brush)
       end
-    end
-  end
-
-  -- 4TAK gable seal over plain openings: beside a sky region, the
-  -- closed side's ceiling is below the region plane, so the band
-  -- between them must be filled or the yard connects over the
-  -- neighbouring roof to the outside void.
-  if GAME.format == "4TAK" and N and N.area and N.area ~= A
-  and N.area._tak4_sky_region and A.ceil_h
-  and A.ceil_h < N.area._tak4_sky_region.plane then
-    local x1, y1, x2, y2 = S:line_coords(dir)
-    LEVEL._tak4_gable_done = LEVEL._tak4_gable_done or {}
-    local gkey = table.concat({ math.min(x1,x2), math.min(y1,y2),
-                                math.max(x1,x2), math.max(y1,y2) }, ":")
-    if not LEVEL._tak4_gable_done[gkey] then
-      LEVEL._tak4_gable_done[gkey] = true
-      local bx1, by1, bx2, by2 = x1, y1, x2, y2
-      if dir == 2 or dir == 8 then
-        by1, by2 = y1 - 8, y1 + 8
-        bx1, bx2 = math.min(bx1, bx2) - 64, math.max(bx1, bx2) + 64
-      elseif dir == 4 or dir == 6 then
-        bx1, bx2 = x1 - 8, x1 + 8
-        by1, by2 = math.min(by1, by2) - 64, math.max(by1, by2) + 64
-      end
-      if bx1 > bx2 then bx1, bx2 = bx2, bx1 end
-      if by1 > by2 then by1, by2 = by2, by1 end
-      local mat = A.wall_mat or A.floor_mat or N.area.floor_mat or "e1u1/floor3_1"
-      local brush = brushlib.quad(bx1, by1, bx2, by2, A.ceil_h, N.area._tak4_sky_region.plane)
-      brushlib.set_mat(LEVEL, brush, mat, mat)
-      Trans.brush(brush)
     end
   end
 
@@ -2014,6 +1989,25 @@ function Render_void_area(LEVEL, A, S, SEEDS)
       end
       return bottom,top
     end
+    -- Cutting a structural cave roof around every irregular rock cell
+    -- leaves narrow wedges that BSP can discard. Keep the roof intact
+    -- in enclosed caves, but let skylights take priority where present.
+    local enclosed = {}
+    local function enclosed_cave(area)
+      if area.mode ~= "nature" or area.external_sky or not area.blobs then return false end
+      if enclosed[area] ~= nil then return enclosed[area] end
+      for x = 1, area.cw do
+        for y = 1, area.ch do
+          local cell = area.blobs[x][y]
+          if cell and cell.is_sky then
+            enclosed[area] = false
+            return false
+          end
+        end
+      end
+      enclosed[area] = true
+      return true
+    end
     for sx, col in pairs(SEEDS) do
       if type(col) == "table" then
         for sy, S in pairs(col) do
@@ -2028,7 +2022,7 @@ function Render_void_area(LEVEL, A, S, SEEDS)
               local mat = (S.area._tak4_sky_region or S.area.ceil_mat == "_SKY")
                           and "_SKY" or "_DEFAULT"
               brushlib.set_mat(LEVEL,roof,mat,mat)
-              roof[1].roof_fill = 1
+              if mat == "_SKY" or not enclosed_cave(S.area) then roof[1].roof_fill = 1 end
               Trans.brush(roof)
               for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
                 local N = seed_at2(sx + d[1], sy + d[2])
@@ -2139,6 +2133,9 @@ function Render_ceiling(LEVEL, A, SEEDS)
 
   local function render_seed(S)
     local c_h = S.ceil_h or A.ceil_h
+    if A._tak4_sky_region and (S.ceil_mat or A.ceil_mat) == "_SKY" then
+      c_h = A._tak4_sky_region.plane
+    end
 
     if not c_h then
       -- open to the sky: the sky is built elsewhere
@@ -5192,6 +5189,10 @@ function Render_cells(LEVEL, area)
         top.sound_area = 70000 + area.id
       end
 
+      -- Give scenic sky floors a fixed thickness independent of nearby terrain.
+      if B.floor_mat == "_SKY" and GAME.format == "4TAK" then
+        table.insert(f_brush, { b = f_h - 16 })
+      end
       table.insert(f_brush, top)
     end
 
@@ -5229,10 +5230,15 @@ function Render_cells(LEVEL, area)
 
     local c_brush = Cave_brush(area, x, y)
 
-    local bottom = { b=B.ceil_h }
+    local height = B.is_sky and area._tak4_sky_region and area._tak4_sky_region.plane or B.ceil_h
+    if GAME.format == "4TAK" and B.is_sky then
+      -- Align isolated cave skylights before the writer snaps both faces outward.
+      height = math.ceil(height / 16) * 16
+    end
+    local bottom = { b=height }
     table.insert(c_brush, bottom)
     if GAME.format == "4TAK" and B.is_sky then
-      table.insert(c_brush, { t=B.ceil_h + 16 })
+      table.insert(c_brush, { t=height + 16 })
     end
 
     local c_mat

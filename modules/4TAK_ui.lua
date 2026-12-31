@@ -302,7 +302,7 @@ OB_MODULES["4TAK_ui"] =
       label = _("Sky Regions"),
       valuator = "button",
       default = 1,
-      tooltip = _("Logical sky regions by flood-fill over outdoor areas, with per-region planes and gable sealing. Off falls back to legacy zone sky planes."),
+      tooltip = _("Connected outdoor ceilings and scenic vistas share a level sky surface. Off uses legacy zone sky heights."),
     },
 
     {

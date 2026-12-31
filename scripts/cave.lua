@@ -5072,7 +5072,9 @@ function Cave_build_a_scenic_vista(LEVEL, area, SEEDS)
 
     local FL = new_blob()
 
-    FL.floor_h = get_most_extreme_neighbor_floor(area, "lowest") - 8192
+    -- 4TAK: a thin sky plate under the lowest neighbour, not a deep column
+    FL.floor_h = get_most_extreme_neighbor_floor(area, "lowest") -
+                 (GAME.format == "4TAK" and 16 or 8192)
 
     FL.floor_mat = assert("_SKY" --[[area.zone.fence_mat]])
 
@@ -5180,7 +5182,7 @@ function Cave_build_a_scenic_vista(LEVEL, area, SEEDS)
     local FL = new_blob()
 
     local main_h = get_most_extreme_neighbor_floor(area, "lowest")
-    FL.floor_h = main_h - 8192
+    FL.floor_h = main_h - (GAME.format == "4TAK" and 16 or 8192)
     FL.floor_mat = "_SKY"
 
     temp_install_floor(FL)
