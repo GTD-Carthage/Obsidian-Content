@@ -1811,6 +1811,10 @@ function Grower_grammatical_pass(SEEDS, LEVEL, R, pass, apply_num, stop_prob,
   -- reset before each new rule is tested
   local focal_volume_cache = {}
 
+  -- cache transformed pattern coordinates for each orientation
+  -- reset for every candidate rule
+  local pattern_offset_cache = {}
+
   -- if rule matches a link ('@'), this is the link chunk
   local link_chunk
 
@@ -2081,6 +2085,53 @@ function Grower_grammatical_pass(SEEDS, LEVEL, R, pass, apply_num, stop_prob,
     if T.transpose then px, py = py, px end
 
     return T.x + px, T.y + py
+  end
+
+
+  -- precompute transformed pattern-cell offsets
+  -- offsets are relative to the transformation origin (0, 0)
+  local function get_pattern_offsets(T)
+
+    -- identify the transform orientation
+    local key =
+      (T.flip_x and 1 or 0) +
+      (T.flip_y and 2 or 0) +
+      (T.transpose and 4 or 0)
+
+    -- reuse previously calculated offsets
+    local cached = pattern_offset_cache[key]
+
+    if cached then
+      return cached
+    end
+
+    -- use a zero-origin transform to calculate relative offsets
+    local base_T =
+    {
+      x = 0,
+      y = 0,
+
+      flip_x = T.flip_x,
+      flip_y = T.flip_y,
+      transpose = T.transpose
+    }
+
+    local offsets = {}
+
+    for px = 1, cur_rule.input.w do
+      local column = {}
+      offsets[px] = column
+
+      for py = 1, cur_rule.input.h do
+        local dx, dy = transform_coord(base_T, px, py)
+
+        column[py] = { dx, dy }
+      end
+    end
+
+    pattern_offset_cache[key] = offsets
+
+    return offsets
   end
 
 
@@ -2751,7 +2802,12 @@ stderrf("prelim_conn %s --> %s : S=%s dir=%d\n", c_out.R1.name, c_out.R2.name, S
 
 
   local function match_or_install_element(what, E1, E2, T, px, py)
-    local sx, sy = transform_coord(T, px, py)
+    -- reuse precomputed relative coordinates
+    local offset = T.pattern_offsets[px][py]
+
+    local sx = T.x + offset[1]
+    local sy = T.y + offset[2]
+
 
     -- never allow patterns to touch edge of map
     if sx <= 1 or sx >= SEED_W or
@@ -3611,7 +3667,12 @@ stderrf("Link pieces: %s dir:%d <--> %s dir:%d\n",
 
 
   local function match_or_install_pat_raw(what, T)
+
+    -- assign the cached offsets for this orientation
+    T.pattern_offsets = get_pattern_offsets(T)
+
     if what == "INSTALL" then pre_install(T) end
+
 
     for px = 1, cur_rule.input.w do
     for py = 1, cur_rule.input.h do
@@ -3628,6 +3689,7 @@ if pass == "grow" then
 gui.debugf("  failed at (%d %d) : %s -> %s\n", px, py, E1.kind, E2.kind)
 end
 --]]
+        T.pattern_offsets = nil
         return false
       end
     end -- px, py
@@ -3641,6 +3703,9 @@ end
 --]]
 
     if what == "INSTALL" then post_install(T) end
+
+    -- remove the temporary reference after matching
+    T.pattern_offsets = nil
 
     return true
   end
@@ -3996,6 +4061,9 @@ end
 
     -- each candidate rule gets a fresh volume cache
     focal_volume_cache = {}
+  
+    -- each candidate rule gets fresh transformation offsets
+    pattern_offset_cache = {}
 
     -- exit rooms (and auxiliary pieces) do not rotate or mirror
     local found
