@@ -45,6 +45,7 @@ PREFABS.Decor_outdoor_billboard_UAC_sheet =
     ADVCR2 = 50,
     ADVCR4 = 50,
     ADVCR6 = 50,
+    ADVCR7 = 50,
 
     ADVDE1 = 50,
     ADVDE2 = 50,

@@ -209,6 +209,7 @@ PREFABS.Decor_advert_board1 =
     ADVCR2 = 50,
     ADVCR4 = 50,
     ADVCR6 = 50,
+    ADVCR7 = 50,
 
     ADVDE1 = 50,
     ADVDE2 = 50,
@@ -242,6 +243,7 @@ PREFABS.Decor_advert_board2 =
     ADVCR2 = 50,
     ADVCR4 = 50,
     ADVCR6 = 50,
+    ADVCR7 = 50,
 
     ADVDE1 = 50,
     ADVDE2 = 50,
