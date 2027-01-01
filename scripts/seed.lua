@@ -64,10 +64,6 @@
 
     floor_h, ceil_h -- floor and ceiling heights
     f_tex,   c_tex  -- floor and ceiling textures
-
-    bridge_base_area    : AREA    -- lower endpoint; relative height origin
-    bridge_surface_area : AREA    -- higher endpoint
-    bridge_delta_h      : number  -- bridge surface offset above base floor
 --]]
 
 

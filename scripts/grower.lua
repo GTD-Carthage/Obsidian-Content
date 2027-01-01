@@ -3456,60 +3456,6 @@ stderrf("Link pieces: %s dir:%d <--> %s dir:%d\n",
         A.prelim_h = assert(source.prelim_h)
       end
     end
-
-    -- resolve bridge height offsets after all connected areas
-    -- have received their preliminary heights
-    for _, chunk in ipairs(new_chunks) do
-      if chunk.kind == "bridge" then
-        local from_area = assert(chunk.from_area)
-        local dest_area = assert(chunk.dest_area)
-
-        if from_area == dest_area then
-          error(
-            "Grower: Bridge connects an area to itself in " ..
-            cur_rule.name
-          )
-        end
-
-        local from_h = assert(
-          from_area.prelim_h,
-          "Grower: Bridge source area has no preliminary height in " ..
-          cur_rule.name
-        )
-
-        local dest_h = assert(
-          dest_area.prelim_h,
-          "Grower: Bridge destination area has no preliminary height in " ..
-          cur_rule.name
-        )
-
-        local base_area
-        local surface_area
-        local base_h
-        local surface_h
-
-        if from_h <= dest_h then
-          base_area = from_area
-          surface_area = dest_area
-
-          base_h = from_h
-          surface_h = dest_h
-        else
-          base_area = dest_area
-          surface_area = from_area
-
-          base_h = dest_h
-          surface_h = from_h
-        end
-
-        chunk.bridge_base_area = base_area
-        chunk.bridge_surface_area = surface_area
-
-        -- relative height above the lower floor, not world Z
-        chunk.bridge_delta_h = surface_h - base_h
-      end
-    end
-
   end
 
 
@@ -4143,7 +4089,7 @@ end
 
     -- each candidate rule gets a fresh volume cache
     focal_volume_cache = {}
-
+  
     -- each candidate rule gets fresh transformation offsets
     pattern_offset_cache = {}
 
