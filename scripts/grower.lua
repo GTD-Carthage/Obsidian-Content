@@ -69,7 +69,7 @@ SHAPE RULE ELEMENTS:
 
   ~    represents a liquid SEED
   #    disable - disallows anything to be placed in this spot and only ! can match here
-  =    represents a rectangular 3D-floor bridge chunk
+  =    bridge, unused
 
   1    represents match patterns for different AREAS in the same room
   2
@@ -256,8 +256,7 @@ SHAPE RULE ELEMENTS:
     end
 
     -- original magic check code
-    if E1.kind == "stair" or E1.kind == "bridge" or
-       E1.kind == "joiner" or E1.kind == "closet" or
+    if E1.kind == "stair" or E1.kind == "joiner" or E1.kind == "closet" or
        E1.kind == "disable" or E1.kind == "magic"
     then
       error("bad element in " .. def.name .. ": cannot overwrite a " .. E1.kind)
@@ -759,7 +758,7 @@ SHAPE RULE ELEMENTS:
     end
 
     if E.dir then
-      -- directional chunk (stairs and bridges)
+      -- directional stair
       r.from_dir = 10 - E.dir
 
     elseif kind == "link" then
@@ -786,40 +785,13 @@ SHAPE RULE ELEMENTS:
         )
       end
 
-      if (kind == "stair" or kind == "bridge") and not r.dest_area then
+      if kind == "stair" and not r.dest_area then
         local dest_ref = determine_from_area(
           kind, x, y, 10 - r.from_dir
         )
 
-        if kind == "bridge" then
-          -- bridges may connect any existing or newly-created area
+        if NEW_AREA_TOKEN_TO_ID[dest_ref] then
           r.dest_area = dest_ref
-
-        elseif NEW_AREA_TOKEN_TO_ID[dest_ref] then
-          r.dest_area = dest_ref
-        end
-      end
-
-      if kind == "bridge" then
-        if not r.from_area then
-          error(
-            "Missing bridge source area in grammar rule: " ..
-            tostring(def.name)
-          )
-        end
-
-        if not r.dest_area then
-          error(
-            "Missing bridge destination area in grammar rule: " ..
-            tostring(def.name)
-          )
-        end
-
-        if r.from_area == r.dest_area then
-          error(
-            "Bridge connects an area to itself in grammar rule: " ..
-            tostring(def.name)
-          )
         end
       end
 
@@ -912,7 +884,6 @@ SHAPE RULE ELEMENTS:
         find_connections()
 
         locate_all_contiguous_parts("stair")
-        locate_all_contiguous_parts("bridge")
         locate_all_contiguous_parts("joiner")
         locate_all_contiguous_parts("closet")
 
@@ -2473,8 +2444,8 @@ stderrf("prelim_conn %s --> %s : S=%s dir=%d\n", c_out.R1.name, c_out.R2.name, S
 
   local function is_element_a_chunk(E)
     return E.kind == "closet" or E.kind == "joiner" or
-           E.kind == "stair"  or E.kind == "bridge" or
-           E.kind == "hallway" or E.kind == "link"
+           E.kind == "stair"  or E.kind == "hallway" or
+           E.kind == "link"
   end
 
 
@@ -2645,8 +2616,9 @@ stderrf("prelim_conn %s --> %s : S=%s dir=%d\n", c_out.R1.name, c_out.R2.name, S
 
     local chunk = S.chunk
 
-    if E1.kind == "bridge" then
-      return chunk and chunk.kind == "bridge"
+    if E1.kind == "stair" then
+      -- note: we do not check direction of stair
+      return chunk and chunk.kind == "stair"
     end
 
     if E1.kind == "closet" then
