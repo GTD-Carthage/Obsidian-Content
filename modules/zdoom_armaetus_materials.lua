@@ -1353,6 +1353,7 @@ OBS_RESOURCE_PACK_MATERIALS = {
   ADVCR4 = { t="ADVCR4", f="CEIL4_3"},
   ADVCR5 = { t="ADVCR5", f="CEIL4_3"},
   ADVCR6 = { t="ADVCR6", f="CEIL4_3"},
+  ADVCR7 = { t="ADVCR7", f="CEIL4_3"},
 
   ADVDE1 = { t="ADVDE1", f="CEIL4_3"},
   ADVDE2 = { t="ADVDE2", f="CEIL4_3"},
@@ -3213,6 +3214,10 @@ brightmap texture ADVCR4
   map ADVERTBR
 }
 brightmap texture ADVCR6
+{
+  map ADVERTBR
+}
+brightmap texture ADVCR7
 {
   map ADVERTBR
 }
