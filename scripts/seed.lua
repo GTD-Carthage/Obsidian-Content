@@ -134,7 +134,13 @@
                     -- "hallway" piece
                     -- "link",
 
-    area : AREA
+    area : AREA   -- ordinary chunk area; NIL for bridge overlays
+
+    bridge_logical_area : AREA
+    bridge_under_area   : AREA
+    bridge_base_area    : AREA
+    bridge_surface_area : AREA
+    bridge_delta_h      : number
 
     sx1, sy1, sx2, sy2   -- seed range
     cx1, cy1, cx2, cy2   -- cell range (for CAVES only)

@@ -803,7 +803,7 @@ SHAPE RULE ELEMENTS:
       if kind == "bridge" then
         if not r.from_area then
           error(
-            "Missing bridge source area in grammar rule: " ..
+            "Missing bridge logical area in grammar rule: " ..
             tostring(def.name)
           )
         end
@@ -815,9 +815,18 @@ SHAPE RULE ELEMENTS:
           )
         end
 
-        if r.from_area == r.dest_area then
+        -- both ends of a bridge must refer to the
+        -- same newly-created logical area
+        if r.from_area ~= r.dest_area then
           error(
-            "Bridge connects an area to itself in grammar rule: " ..
+            "Bridge must occupy one logical area in grammar rule: " ..
+            tostring(def.name)
+          )
+        end
+
+        if not NEW_AREA_TOKEN_TO_ID[r.from_area] then
+          error(
+            "Bridge logical area must be newly-created in grammar rule: " ..
             tostring(def.name)
           )
         end
@@ -2767,6 +2776,26 @@ stderrf("prelim_conn %s --> %s : S=%s dir=%d\n", c_out.R1.name, c_out.R2.name, S
     local chunk = find_chunk(S.sx, S.sy)
 
     if chunk then
+      if chunk.kind == "bridge" then
+        -- preserve the existing floor-area relations
+        if not S.area or S.area.room ~= R then
+          error(
+            "Grower: Bridge seed has no underlying area in " ..
+            cur_rule.name
+          )
+        end
+
+        if S.chunk and S.chunk ~= chunk then
+          error(
+            "Grower: Bridge overlaps another chunk in " ..
+            cur_rule.name
+          )
+        end
+
+        S.chunk = chunk
+        return
+      end
+
       assert(chunk.area)
       set_seed(S, chunk.area)
       S.chunk = chunk
@@ -3227,7 +3256,9 @@ stderrf("prelim_conn %s --> %s : S=%s dir=%d\n", c_out.R1.name, c_out.R2.name, S
         R2 = new_room
       end
 
-      do
+      -- bridge chunks are overlays and must not create
+      -- replacement areas for the seeds beneath them
+      if r.kind ~= "bridge" then
         A = AREA_CLASS.new(LEVEL, "chunk")
         R2:add_area(A)
 
@@ -3358,6 +3389,7 @@ stderrf("Link pieces: %s dir:%d <--> %s dir:%d\n",
       if r.kind == "closet" then table.insert(R.closets, chunk) end
       if r.kind == "stair"  then table.insert(R.stairs,  chunk) end
       if r.kind == "joiner" then table.insert(R.joiners, chunk) end
+      if r.kind == "bridge" then table.insert(R.bridges, chunk) end
     end
 
 
@@ -3457,55 +3489,73 @@ stderrf("Link pieces: %s dir:%d <--> %s dir:%d\n",
       end
     end
 
-    -- resolve bridge height offsets after all connected areas
-    -- have received their preliminary heights
+    -- resolve bridge height offsets using the staircase
+    -- which connects its logical area to the existing area
     for _, chunk in ipairs(new_chunks) do
       if chunk.kind == "bridge" then
-        local from_area = assert(chunk.from_area)
-        local dest_area = assert(chunk.dest_area)
+        local bridge_area = assert(chunk.from_area)
 
-        if from_area == dest_area then
+        if chunk.dest_area ~= bridge_area then
           error(
-            "Grower: Bridge connects an area to itself in " ..
+            "Grower: Bridge does not occupy one logical area in " ..
             cur_rule.name
           )
         end
 
-        local from_h = assert(
-          from_area.prelim_h,
-          "Grower: Bridge source area has no preliminary height in " ..
-          cur_rule.name
-        )
+        -- find the staircase leading into this logical area
+        local stair_source_area
+        local found_stair = false
 
-        local dest_h = assert(
-          dest_area.prelim_h,
-          "Grower: Bridge destination area has no preliminary height in " ..
-          cur_rule.name
-        )
+        for _, stair in ipairs(R.stairs) do
+          if stair.dest_area == bridge_area then
+            local candidate = assert(stair.from_area)
+
+            if stair_source_area and stair_source_area ~= candidate then
+              error(
+                "Grower: Conflicting staircase sources for bridge area in " ..
+                cur_rule.name
+              )
+            end
+
+            stair_source_area = candidate
+            found_stair = true
+          end
+        end
+
+        if not found_stair then
+          error(
+            "Grower: Bridge area has no connecting staircase in " ..
+            cur_rule.name
+          )
+        end
+
+        local source_h = assert(stair_source_area.prelim_h)
+        local bridge_h = assert(bridge_area.prelim_h)
 
         local base_area
         local surface_area
         local base_h
         local surface_h
 
-        if from_h <= dest_h then
-          base_area = from_area
-          surface_area = dest_area
+        if source_h <= bridge_h then
+          base_area = stair_source_area
+          surface_area = bridge_area
 
-          base_h = from_h
-          surface_h = dest_h
+          base_h = source_h
+          surface_h = bridge_h
         else
-          base_area = dest_area
-          surface_area = from_area
+          base_area = bridge_area
+          surface_area = stair_source_area
 
-          base_h = dest_h
-          surface_h = from_h
+          base_h = bridge_h
+          surface_h = source_h
         end
+
+        chunk.bridge_logical_area = bridge_area
+        chunk.bridge_under_area = base_area
 
         chunk.bridge_base_area = base_area
         chunk.bridge_surface_area = surface_area
-
-        -- relative height above the lower floor, not world Z
         chunk.bridge_delta_h = surface_h - base_h
       end
     end

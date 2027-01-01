@@ -157,6 +157,7 @@ function ROOM_CLASS.new(LEVEL)
     closets            = {},
     stairs             = {},
     joiners            = {},
+    bridges            = {},
     pieces             = {},
 
     cages              = {},
