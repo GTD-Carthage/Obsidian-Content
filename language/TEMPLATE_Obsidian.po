@@ -1934,7 +1934,7 @@ msgid "Helion"
 msgstr ""
 
 #: modules/ui_links.lua:122
-msgid "ZDoom Family (UZDoom, UZDoom, LZDoom, ZDoom)"
+msgid "ZDoom Family (UZDoom, GZDoom, LZDoom, ZDoom)"
 msgstr ""
 
 #: modules/ui_links.lua:127

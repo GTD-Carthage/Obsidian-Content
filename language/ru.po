@@ -7057,7 +7057,7 @@ msgid ""
 msgstr ""
 "Доступные игровые движки.\n"
 "\n"
-"- UZDoom: общее название всех производных от UZDoom: UZDoom, UZDoom, LZDoom, Zandronum, QZDoom, VkDoom и другие.\n"
+"- UZDoom: общее название всех производных от UZDoom: UZDoom, GZDoom, LZDoom, Zandronum, QZDoom, VkDoom и другие.\n"
 "\n"
 "- Совместивый с Boom: движки, совместимые с Boom, и позволяющие использовать все его возможности и расширения. Практически все современные порты поддерживают эту категорию.\n"
 "\n"
@@ -8394,8 +8394,8 @@ msgid "Chex Quest 3: Vanilla"
 msgstr "Chex Quest 3: Vanilla"
 
 #: modules/ui_links.lua:122
-msgid "ZDoom Family (UZDoom, UZDoom, LZDoom, ZDoom)"
-msgstr "Семейство портов *ZDoom (ZDoom, UZDoom, UZDoom, LZDoom, …)"
+msgid "ZDoom Family (UZDoom, GZDoom, LZDoom, ZDoom)"
+msgstr "Семейство портов *ZDoom (ZDoom, UZDoom, GZDoom, LZDoom, …)"
 
 #: modules/miscellaneous.lua:382
 msgid "Clearings"
