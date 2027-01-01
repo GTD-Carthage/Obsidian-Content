@@ -944,19 +944,8 @@ function Layout_add_traps(LEVEL)
 
       local is_same = (info.room == R)
 
-      if OB_CONFIG.ambushes and OB_CONFIG.ambushes ~= "none" then
+      -- select ambush type according to player preference.
 
-        if closet_dice(info.room, is_same) then
-          closet_locs = locs_for_room(info.room, "closet")
-        end
-
-        if teleport_dice(info.room, is_same) then
-          telep_locs = locs_for_room(info.room, "teleport")
-        end
-      end
-
-
-      --selecting based on ratio
       local prob_tab =
       {
         closets = 0,
@@ -971,7 +960,10 @@ function Layout_add_traps(LEVEL)
       }
 
       if OB_CONFIG.ambushes and OB_CONFIG.ambushes ~= "none" then
-        if rand.odds(prob_tab[OB_CONFIG.ambushes_style]) then
+        local teleport_prob =
+            prob_tab[OB_CONFIG.ambushes_style] or prob_tab.default
+
+        if rand.odds(teleport_prob) then
           if teleport_dice(info.room, is_same) then
             telep_locs = locs_for_room(info.room, "teleport")
           end
