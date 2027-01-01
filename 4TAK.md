@@ -216,9 +216,14 @@ Working end to end:
   themed wall variants.
 - Automated width validation for passable fabs (64 unit minimum).
 - Automatic progression checks run on every 4TAK build. See `4TAK CHECK:`
-  in the log or `<output>.status.txt` beside the PAK (`check_errors`,
-  `check_warnings`, then one `check=` line per finding or summary). Check
-  `phase=done` before using the output: a failed validation leaves any
+  in the log or `<output>.status.txt` beside the PAK (`seed`, `check_errors`,
+  `check_warnings`, then one `check=` line per finding or summary).
+  `<output>.status.txt` also summarizes warnings emitted during generation:
+  `generation_warnings` is the total and each `generation_warning=<type>: <n>`
+  line counts one category (for example `low_ammo`, `low_health`,
+  `layout_metrics`, `nav_exit_unreachable`, `unplaced_boss`). Validation
+  warnings remain separate under `check_warnings`/`check=WARNING`.
+  Check `phase=done` before using the output: a failed validation leaves any
   previous PAK in place and keeps the new build directory for diagnosis.
   No PowerShell or Node installation is needed for these checks.
 - Before packaging, `source/tak4_checks.h` checks exported starts, pickups,

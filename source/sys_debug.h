@@ -50,8 +50,11 @@ void              ProgStatus(const char *message, ...);
 #endif
 
 using log_display_func_t = void (*)(std::string_view line, void *priv_data);
+using log_observer_func_t = void (*)(std::string_view chunk, void *priv_data);
 
 void LogSetLiveDisplay(log_display_func_t display_func, void *priv_data);
+void LogSetObserver(log_observer_func_t observer, void *priv_data);
+void LogSetObserverEnabled(bool enabled);
 void LogReadLines(log_display_func_t display_func, void *priv_data);
 
 //--- editor settings ---

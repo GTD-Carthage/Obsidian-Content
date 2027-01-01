@@ -35,6 +35,9 @@ static FILE *log_file = nullptr;
 static FILE *ref_file = nullptr;
 static log_display_func_t live_log_display = nullptr;
 static void *live_log_data = nullptr;
+static log_observer_func_t log_observer = nullptr;
+static void *log_observer_data = nullptr;
+static bool log_observer_enabled = true;
 std::string  log_filename;
 std::string  ref_filename;
 
@@ -149,7 +152,7 @@ void RefClose(void)
 
 void LogPrint(const char *message, ...)
 {
-    if (!log_file && !terminal && !live_log_display)
+    if (!log_file && !terminal && !live_log_display && !(log_observer && log_observer_enabled))
         return;
 
     if (!message_buf)
@@ -188,12 +191,29 @@ void LogPrint(const char *message, ...)
     {
         live_log_display(message_buf, live_log_data);
     }
+
+    if (log_observer && log_observer_enabled)
+    {
+        log_observer(message_buf, log_observer_data);
+    }
 }
 
 void LogSetLiveDisplay(log_display_func_t display_func, void *priv_data)
 {
     live_log_display = display_func;
     live_log_data = priv_data;
+}
+
+void LogSetObserver(log_observer_func_t observer, void *priv_data)
+{
+    log_observer = observer;
+    log_observer_data = priv_data;
+    log_observer_enabled = (observer != nullptr);
+}
+
+void LogSetObserverEnabled(bool enabled)
+{
+    log_observer_enabled = enabled && (log_observer != nullptr);
 }
 
 void RefPrint(const char *message, ...)

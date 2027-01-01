@@ -5,6 +5,7 @@
 #include "g_4TAK.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -626,6 +627,117 @@ void EnsureDoorKeys(const std::map<csg_entity_c *, std::vector<const csg_brush_c
     }
 }
 
+std::string LowerASCII(std::string_view text)
+{
+    std::string result(text);
+    for (char &c : result)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return result;
+}
+
+bool HasWarningWord(const std::string &lower)
+{
+    const std::string word = "warning";
+    for (size_t pos = lower.find(word); pos != std::string::npos; pos = lower.find(word, pos + 1))
+    {
+        const size_t end = pos + word.size();
+        const bool before = (pos == 0) || !std::isalpha(static_cast<unsigned char>(lower[pos - 1]));
+        const bool after = (end == lower.size()) || !std::isalpha(static_cast<unsigned char>(lower[end]));
+        if (before && after) return true;
+    }
+    return false;
+}
+
+std::string WarningCategory(const std::string &line, const std::string &next)
+{
+    std::string text = line;
+    // A few warnings put their description on the following line.
+    std::string remainder = text;
+    for (const char *token : {"warning", "-", "!", ":", " ", "\t"})
+    {
+        size_t pos;
+        while ((pos = remainder.find(token)) != std::string::npos)
+            remainder.erase(pos, std::char_traits<char>::length(token));
+    }
+    if (remainder.empty() && !next.empty())
+        text += " " + next;
+
+    auto has = [&text](const char *phrase) { return text.find(phrase) != std::string::npos; };
+    if (has("ammo may be low")) return "low_ammo";
+    if (has("health may be low")) return "low_health";
+    if (has("dull map")) return "dull_map";
+    if (has("unable to place nice item")) return "unplaced_nice_item";
+    if (has("unable to place weapon")) return "unplaced_weapon";
+    if (has("could not add a secret exit")) return "unplaced_secret_exit";
+    if (has("using replacement boss")) return "replacement_boss";
+    if (has("cannot place boss monster")) return "unplaced_boss";
+    if (has("access pads required")) return "access_pads";
+    if (has("layout metrics failing")) return "layout_metrics";
+    if (has("nav exit isolated")) return "nav_exit_isolated";
+    if (has("upper nodes unreachable")) return "nav_upper_unreachable";
+    if (has("exit room") && has("not reach")) return "nav_exit_unreachable";
+    if (has("multiple conns")) return "exit_multiple_connections";
+    if (has("no diagonal found")) return "missing_window_diagonal";
+    if (has("cave steps failed")) return "cave_steps";
+    if (has("no floor found for start")) return "start_no_floor";
+    if (has("door has unknown key")) return "unknown_door_key";
+    if (has("no room for key")) return "key_no_room";
+    if (has("no usable sinks")) return "missing_sinks";
+    if (has("no street sinks")) return "missing_street_sinks";
+    if (has("no fence_posts")) return "missing_fence_posts";
+    if (has("skybox")) return "missing_skybox";
+    if (has("unresolved target")) return "unresolved_target";
+    if (has("accepting with warning")) return "accepting_with_warning";
+    return "other";
+}
+
+struct GenerationWarnings
+{
+    std::map<std::string, int> by_type;
+    int total = 0;
+
+    void Observe(std::string_view chunk)
+    {
+        std::vector<std::string> lines;
+        size_t start = 0;
+        while (start <= chunk.size())
+        {
+            size_t end = chunk.find('\n', start);
+            if (end == std::string_view::npos) end = chunk.size();
+            std::string line(chunk.substr(start, end - start));
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            lines.push_back(LowerASCII(line));
+            if (end == chunk.size()) break;
+            start = end + 1;
+        }
+
+        for (size_t i = 0; i < lines.size(); ++i)
+        {
+            const std::string &line = lines[i];
+            if (!HasWarningWord(line)) continue;
+            // The dull-map warning spans two printed lines with the same
+            // marker; count the pair as the single warning it is.
+            if (line.find("room variety, secrets, landmarks") != std::string::npos)
+                continue;
+
+            size_t begin = line.find_first_not_of(" \t");
+            if (begin != std::string::npos &&
+                (line.compare(begin, 11, "4tak check:") == 0 ||
+                 line.compare(begin, 6, "check=") == 0))
+                continue;
+
+            ++total;
+            const std::string next = (i + 1 < lines.size()) ? lines[i + 1] : "";
+            ++by_type[WarningCategory(line, next)];
+        }
+    }
+};
+
+void ObserveGenerationLog(std::string_view chunk, void *data)
+{
+    static_cast<GenerationWarnings *>(data)->Observe(chunk);
+}
+
 } // namespace
 
 class game_interface_c : public ::game_interface_c
@@ -649,12 +761,14 @@ class game_interface_c : public ::game_interface_c
     std::map<std::string, std::string> level_props;
     std::map<std::string, int>         used_names;
     BuildChecks checks;
+    GenerationWarnings generation_warnings;
     bool strict_nav = false;
 
   public:
     game_interface_c()
         : filename(), pak_filename(), work_dir(), first_level(true), keep_build(true), compile_failed(false),
-          level_index(0), level_total(0), start_time(0), level_name(), level_desc(), level_props(), used_names()
+          level_index(0), level_total(0), start_time(0), level_name(), level_desc(), level_props(), used_names(),
+          generation_warnings(), strict_nav(false)
     {
     }
 
@@ -687,14 +801,21 @@ void game_interface_c::WriteStatus(const char *phase)
     if (fp)
     {
         const unsigned long elapsed = static_cast<unsigned long>((TimeGetMillies() - start_time) / 1000);
+        std::string seed = string_seed.empty() ? std::to_string(next_rand_seed) : string_seed;
+        for (char &c : seed)
+            if (c == '\r' || c == '\n') c = ' ';
 
         fprintf(fp, "game=4TAK\n");
         fprintf(fp, "output=%s\n", filename.c_str());
+        fprintf(fp, "seed=%s\n", seed.c_str());
         fprintf(fp, "phase=%s\n", phase);
         fprintf(fp, "level_index=%d\n", level_index);
         fprintf(fp, "level_total=%d\n", level_total);
         fprintf(fp, "level_name=%s\n", level_name.c_str());
         fprintf(fp, "elapsed=%lu\n", elapsed);
+        fprintf(fp, "generation_warnings=%d\n", generation_warnings.total);
+        for (const auto &entry : generation_warnings.by_type)
+            fprintf(fp, "generation_warning=%s: %d\n", entry.first.c_str(), entry.second);
         fprintf(fp, "check_errors=%d\ncheck_warnings=%d\n", checks.errors, checks.warnings);
         for (const auto &line : checks.lines)
             fprintf(fp, "check=%s\n", line.c_str());
@@ -779,6 +900,9 @@ bool game_interface_c::Start(const char *preset)
     start_time = TimeGetMillies();
     level_index = 0;
     level_total = 0;
+    generation_warnings.by_type.clear();
+    generation_warnings.total = 0;
+    LogSetObserver(ObserveGenerationLog, &generation_warnings);
     WriteStatus("start");
 
     return true;
@@ -786,6 +910,7 @@ bool game_interface_c::Start(const char *preset)
 
 bool game_interface_c::Finish(bool build_ok)
 {
+    LogSetObserver(nullptr, nullptr);
     LogPrint("4TAK: finish (%d)\n", build_ok);
 
     if (build_ok) checks.CheckPack(level_total);
@@ -1381,7 +1506,11 @@ void game_interface_c::EndLevel()
 
             WriteStatus("compiling");
 
-            if (!CompileMap(map_file, moddir, basedir, gamedir, flags, &logfile))
+            // Compiler diagnostics are not generation warnings.
+            LogSetObserverEnabled(false);
+            const bool compiled = CompileMap(map_file, moddir, basedir, gamedir, flags, &logfile);
+            LogSetObserverEnabled(true);
+            if (!compiled)
             {
                 LogPrint("4TAK: compilation failed, see %s\n", logfile.c_str());
                 checks.Error(map_name + ": compilation failed, see " + logfile);
