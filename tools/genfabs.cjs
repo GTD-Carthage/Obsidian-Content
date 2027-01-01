@@ -292,7 +292,7 @@ wallInsert('extinguisher', [[52, 16, 24, 76, 26, 88, ALARM], [60, 16, 88, 68, 26
 
 // ---------------------------------------------------------------- halls
 function hallFab(name, closed, o = {}) {
-  const { h = 128, postsOnly = false, header = true } = o
+  const { h = 128, postsOnly = false, header = true, shape = 'any', axis = '' } = o
   const w = 128
   const boxes = [slabFloor(w, w), slabCeil(w, w, h)]
   const specs = { S: [0, 0, w, 16], N: [0, w - 16, w, w], W: [0, 0, 16, w], E: [w - 16, 0, w, w] }
@@ -313,10 +313,12 @@ function hallFab(name, closed, o = {}) {
   let lua = `--\n-- 4TAK ${name.replace(/_/g, ' ')} hall (generated component)\n--\n\n`
   const hallFields = [fFile('hall', name), '',
     'prob   = 400,', '', 'where  = "seeds",', '',
-    `shape  = "${o.shape || 'any'}",`, 'group  = "any",', 'key    = "any",', '',
+    `shape  = "${shape}",`]
+  if (axis) hallFields.push(`map_axis = "${axis}",`)
+  hallFields.push('group  = "any",', 'key    = "any",', '',
     'seed_w = 1,', 'seed_h = 1,', '',
     'x_fit  = "stretch",', 'y_fit  = "stretch",', '',
-    'bound_z1 = 0,', `bound_z2 = ${h},`]
+    'bound_z1 = 0,', `bound_z2 = ${h},`)
   if (h < 128) hallFields.push('-- 96u low ceiling: secrets / secondary paths only', 'allow_low = true,')
   lua += luaDef('TAK4_Hall_' + title(name), hallFields)
   writeLua('hall', name, lua)
@@ -324,10 +326,10 @@ function hallFab(name, closed, o = {}) {
 // NOTE: bent hall variants (corner/tee/cross/deadend) were tried and
 // dropped: hall placement only rotates straight pieces correctly,
 // bent pieces placed unrotated block corridor connections.
-hallFab('wide', 'SN', { h: 192, shape: 'I' })
-hallFab('low', 'SN', { h: 96, shape: 'I' })
-hallFab('pillars', 'S', { postsOnly: true, shape: 'I' })
-hallFab('straight2', 'SN', { shape: 'I' })
+hallFab('wide', 'SN', { h: 192, shape: 'I', axis: 'x' })
+hallFab('low', 'SN', { h: 96, shape: 'I', axis: 'x' })
+hallFab('pillars', 'S', { postsOnly: true, shape: 'P' })
+hallFab('straight2', 'SN', { shape: 'I', axis: 'x' })
 
 // ---------------------------------------------------------------- joiners
 function joinerFab(name, w, d, o = {}) {
@@ -386,13 +388,15 @@ tripleDoorFab()
 
 // ---------------------------------------------------------------- stairs
 function stairDef(name, delta, o = {}) {
-  const { sw = 1, sh = 1, bound2 = null, extra = '' } = o
+  const { sw = 1, sh = 1, bound2 = null, extra = '', shape = 'I', axis = '' } = o
   const fields = [fFile('stairs', name), '', 'prob   = 400,', '',
-    'where  = "seeds",', 'shape  = "any",', '',
+    'where  = "seeds",', `shape  = "${shape}",`]
+  if (axis) fields.push(`map_axis = "${axis}",`)
+  fields.push('',
     `seed_w = ${sw},`, `seed_h = ${sh},`, '',
     'x_fit  = "stretch",', 'y_fit  = "stretch",', '',
     'bound_z1 = 0,', `bound_z2 = ${bound2 || (128 + delta)},`, '',
-    `delta_h = ${delta},`, 'needs_floor = true,']
+    `delta_h = ${delta},`, 'needs_floor = true,')
   if (extra) fields.push(extra)
   let lua = `--\n-- 4TAK ${name.replace(/_/g, ' ')} stair (generated component)\n--\n\n`
   lua += luaDef('TAK4_Stair_' + title(name), fields)
@@ -422,7 +426,8 @@ function stairStraight(name, nsteps, rise, o = {}) {
     }
   }
   writeFab('stairs', name, boxes, [lightEnt(64, 64, nsteps * rise + 64)])
-  stairDef(name, nsteps * rise)
+  // These maps are authored along local X; chunk placement uses local Y.
+  stairDef(name, nsteps * rise, { axis: 'x' })
 }
 stairStraight('128_8', 8, 16)
 stairStraight('64_4', 4, 16)
@@ -440,7 +445,7 @@ function stairL(name) {
   boxes.push([64, 0, 0, 128, 64, 64, METAL21])
   for (let i = 0; i < 4; i++) boxes.push([72, 64 + i * 16, 64, 128, 64 + (i + 1) * 16, 80 + i * 16, METAL21])
   writeFab('stairs', name, boxes, [lightEnt(64, 64, 160)])
-  stairDef(name, 128)
+  stairDef(name, 128, { shape: 'L', axis: 'x' })
 }
 stairL('lturn')
 
@@ -455,7 +460,7 @@ function stairU(name) {
     boxes.push([96 - (i + 1) * 24, 72, 64, 96 - i * 24, 128, 80 + i * 16, METAL21])
   boxes.push([0, 56, 0, 96, 72, 16, METAL21])
   writeFab('stairs', name, boxes, [lightEnt(64, 64, 192)])
-  stairDef(name, 128)
+  stairDef(name, 128, { shape: 'U' })
 }
 stairU('uturn')
 
@@ -474,7 +479,7 @@ function stairSpiral(name) {
     boxes.push([x0, y0, z0, x1, y1, z0 + 16, METAL21])
   boxes.push([160, 160, 128, 224, 224, 136, SUP])
   writeFab('stairs', name, boxes, [lightEnt(128, 128, 220)])
-  stairDef(name, 128, { sw: 2, sh: 2, bound2: 272, extra: 'needs_floor = true,' })
+  stairDef(name, 128, { sw: 2, sh: 2, bound2: 272, shape: 'U', extra: 'needs_floor = true,' })
 }
 stairSpiral('spiral2')
 
@@ -952,8 +957,8 @@ wallInsert('diagpipes', [[0, 18, 16, 48, 26, 32, PIPE], [48, 18, 32, 80, 26, 48,
                          [80, 18, 48, 128, 26, 64, PIPE], [0, 18, 80, 128, 26, 88, PIPE]])
 stairStraight('192_12', 12, 16)
 stairStraight('half_rail', 8, 16, { width: 64, rails: true })
-hallFab('corner2', 'NE')
-hallFab('tee2', 'W')
+hallFab('corner2', 'NE', { shape: 'L' })
+hallFab('tee2', 'W', { shape: 'T' })
 decorFab('barrel1', [[40, 40, 0, 72, 72, 56, METAL4], [36, 36, 56, 76, 76, 64, SUP]])
 decorFab('cabinet', [[32, 32, 0, 96, 80, 112, METAL21], [40, 80, 88, 88, 88, 104, COMP],
                      [40, 80, 24, 88, 88, 40, GRATE1]])

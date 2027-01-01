@@ -10,10 +10,10 @@ PREFABS.TAK4_Plat =
   file   = "stairs/4TAK_plat.map",
   transport = "freight",
 
-  prob   = 300,
+  prob   = 0, -- sealed shaft: unavailable until it has a usable doorway
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "I",
 
   x_fit  = "stretch",
   y_fit  = "stretch",

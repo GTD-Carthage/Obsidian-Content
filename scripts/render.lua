@@ -3360,7 +3360,14 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
 
   local x1, y1, x2, y2 = chunk_coords(def)
 
-  local T = Trans.box_transform(x1, y1, x2, y2, z1, dir)
+  -- Several 4TAK prefabs are authored along local X while chunk
+  -- placement uses local Y as the travel axis. Rotate those maps
+  -- with the chunk so their ends face the rooms they connect.
+  local place_dir = dir
+  if GAME.format == "4TAK" and def.map_axis == "x" then
+    place_dir = geom.LEFT[dir]
+  end
+  local T = Trans.box_transform(x1, y1, x2, y2, z1, place_dir)
 
   if def.z_fit then
     if not z2 and chunk.from_area.ceil_h then
@@ -3373,24 +3380,29 @@ chunk.goal.action = "S1_OpenDoor"  -- FIXME IT SHOULD BE SET WHEN JOINER IS REND
   end
 
   if (chunk.kind == "stair" or chunk.kind == "joiner" or chunk.kind == "hallway") and
-     chunk.shape == "L" and
-     chunk.dest_dir == geom.LEFT[chunk.from_dir]
+     chunk.shape == "L" and chunk.from_dir and chunk.dest_dir
   then
-    T.mirror_x = chunk.sw * SEED_SIZE / 2
+    local mirror
+    if def.mirror_dest == "right" then
+      mirror = chunk.dest_dir == geom.RIGHT[chunk.from_dir]
+    else
+      mirror = chunk.dest_dir == geom.LEFT[chunk.from_dir]
+    end
+    if mirror then T.mirror_x_prefab = true end
   end
 
   -- MSSP: special code for flipped hallway sections, mostly for stairs
   if chunk.hallway_flip then
-    T.mirror_y = chunk.sw * SEED_SIZE / 2
+    T.mirror_y_prefab = true
   end
 
   -- code for mirroring hallway sections sideways (mostly for plain I pieces)
   if chunk.hallway_mirror then
-    T.mirror_x = chunk.sw * SEED_SIZE / 2
+    T.mirror_x_prefab = true
   end
 
   if def.mirror_x and rand.odds(50) then
-    T.mirror_x = chunk.sw * SEED_SIZE / 2
+    T.mirror_x_prefab = true
   end
 
   Ambient_push(A.lighting)

@@ -10,7 +10,7 @@ PREFABS.TAK4_Hall_Pillars =
   
   where  = "seeds",
   
-  shape  = "I",
+  shape  = "P",
   group  = "any",
   key    = "any",
   

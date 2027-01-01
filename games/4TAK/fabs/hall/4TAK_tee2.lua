@@ -10,7 +10,7 @@ PREFABS.TAK4_Hall_Tee2 =
   
   where  = "seeds",
   
-  shape  = "any",
+  shape  = "T",
   group  = "any",
   key    = "any",
   

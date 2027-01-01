@@ -43,7 +43,7 @@ PREFABS.TAK4_Stair_32 =
   prob   = 500,
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "I",
 
   x_fit  = "stretch",
   y_fit  = "stretch",
@@ -81,10 +81,10 @@ PREFABS.TAK4_Lift_64 =
 {
   file   = "stairs/4TAK_lift_64.map",
 
-  prob   = 200,
+  prob   = 0, -- placeholder shaft has no moving platform: unavailable
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "I",
 
   seed_w = 2,
 
@@ -266,7 +266,7 @@ PREFABS.TAK4_Decor_Crate =
 '@
 
 #----------------------------------------------------------------
-# terminator: dead-end cap
+# terminator: open hallway end piece
 #----------------------------------------------------------------
 
 $map = New-TAK4Map
@@ -277,7 +277,6 @@ Add-TAK4Box $world 0 0 -16 128 128 0    'e1u1/floor3_1'
 Add-TAK4Box $world 0 0 128 128 128 144  'e1u1/ceil1_1'
 Add-TAK4Box $world 0 0 0 16 128 128     'e1u1/metal1_1'
 Add-TAK4Box $world 112 0 0 128 128 128  'e1u1/metal1_1'
-Add-TAK4Box $world 0 112 0 128 128 128  'e1u1/metal1_1'
 
 Add-TAK4Point $map 'light' 64 64 96 @{ light = '180' }
 
@@ -285,7 +284,7 @@ Save-TAK4Map $map (Join-Path $root 'terminator\4TAK_dead_end.map')
 
 Write-Manifest (Join-Path $root 'terminator\4TAK_dead_end.lua') @'
 --
--- 4TAK starter dead end
+-- 4TAK hallway end piece (historical key: TAK4_Dead_End)
 --
 
 PREFABS.TAK4_Dead_End =
@@ -925,10 +924,10 @@ PREFABS.TAK4_Plat =
 {
   file   = "stairs/4TAK_plat.map",
 
-  prob   = 300,
+  prob   = 0, -- sealed shaft: unavailable until it has a usable doorway
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "I",
 
   x_fit  = "stretch",
   y_fit  = "stretch",

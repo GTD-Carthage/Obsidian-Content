@@ -10,7 +10,7 @@ PREFABS.TAK4_Hall =
 
   where  = "seeds",
 
-  shape  = "any",
+  shape  = "U",
   group  = "any",
   key    = "any",
 

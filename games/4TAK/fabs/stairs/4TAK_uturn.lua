@@ -9,7 +9,7 @@ PREFABS.TAK4_Stair_Uturn =
   prob   = 400,
   
   where  = "seeds",
-  shape  = "any",
+  shape  = "U",
   
   seed_w = 1,
   seed_h = 1,

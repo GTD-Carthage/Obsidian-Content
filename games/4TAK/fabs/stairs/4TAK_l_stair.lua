@@ -9,7 +9,8 @@ PREFABS.TAK4_L_Stair =
   prob   = 400,
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "L",
+  mirror_dest = "right",
 
   seed_w = 2,
   seed_h = 2,

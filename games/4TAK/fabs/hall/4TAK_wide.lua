@@ -11,6 +11,7 @@ PREFABS.TAK4_Hall_Wide =
   where  = "seeds",
   
   shape  = "I",
+  map_axis = "x",
   group  = "any",
   key    = "any",
   

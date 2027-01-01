@@ -9,7 +9,8 @@ PREFABS.TAK4_Stair_192_12 =
   prob   = 400,
   
   where  = "seeds",
-  shape  = "any",
+  shape  = "I",
+  map_axis = "x",
   
   seed_w = 1,
   seed_h = 1,

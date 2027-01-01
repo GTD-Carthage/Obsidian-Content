@@ -6,10 +6,10 @@ PREFABS.TAK4_Lift_64 =
 {
   file   = "stairs/4TAK_lift_64.map",
 
-  prob   = 200,
+  prob   = 0, -- placeholder shaft has no moving platform: unavailable
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "I",
 
   seed_w = 2,
 

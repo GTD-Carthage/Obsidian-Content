@@ -9,7 +9,7 @@ PREFABS.TAK4_Curve_Stair =
   prob   = 400,
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "U",
 
   seed_w = 2,
   seed_h = 2,

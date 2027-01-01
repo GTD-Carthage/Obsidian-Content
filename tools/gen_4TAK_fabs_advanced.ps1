@@ -59,7 +59,7 @@ PREFABS.TAK4_Curve_Stair =
   prob   = 400,
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "U",
 
   seed_w = 2,
   seed_h = 2,
@@ -115,7 +115,7 @@ PREFABS.TAK4_Spiral_Stair =
   prob   = 250,
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "U",
 
   seed_w = 2,
   seed_h = 2,
@@ -171,10 +171,10 @@ PREFABS.TAK4_Button_Lift =
 {
   file   = "stairs/4TAK_button_lift.map",
 
-  prob   = 200,
+  prob   = 0, -- sealed shaft: unavailable until it has a usable doorway
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "I",
 
   x_fit  = "stretch",
   y_fit  = "stretch",
@@ -495,7 +495,8 @@ PREFABS.TAK4_L_Stair =
   prob   = 400,
 
   where  = "seeds",
-  shape  = "any",
+  shape  = "L",
+  mirror_dest = "right",
 
   seed_w = 2,
   seed_h = 2,

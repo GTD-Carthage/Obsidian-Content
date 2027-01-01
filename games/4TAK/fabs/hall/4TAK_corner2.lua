@@ -10,7 +10,7 @@ PREFABS.TAK4_Hall_Corner2 =
   
   where  = "seeds",
   
-  shape  = "any",
+  shape  = "L",
   group  = "any",
   key    = "any",
   

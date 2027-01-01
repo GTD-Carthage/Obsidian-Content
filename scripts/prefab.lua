@@ -2744,6 +2744,17 @@ function Fabricate(LEVEL, room, def, T, skins)
 
   Fab_bound_it(fab)
 
+  -- Mirror about the authored prefab, before stretch fitting.
+  -- Chunk-width centers move the prefab outside a stretched footprint.
+  if T.mirror_x_prefab then
+    T.mirror_x = (fab.bbox.x1 + fab.bbox.x2) / 2
+    T.mirror_x_prefab = nil
+  end
+  if T.mirror_y_prefab then
+    T.mirror_y = (fab.bbox.y1 + fab.bbox.y2) / 2
+    T.mirror_y_prefab = nil
+  end
+
   if GAME.format == "4TAK" and def.file == "exit/4TAK_exit.map" and #GAME.levels > 1 then
     TAK4FAB.hub_exit(LEVEL,fab)
   end
