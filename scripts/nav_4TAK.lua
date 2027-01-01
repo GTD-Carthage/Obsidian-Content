@@ -171,6 +171,8 @@ function NavTAK4_build(LEVEL)
   local function link_ok(a, b)
     local A, B = nodes[a], nodes[b]
     if not A or not B then return false end
+    if A.storey and B.storey and A.mezz == B.mezz and
+       not TAK4_STOREYS.link(A.mezz,A,B) then return false,"door jamb" end
 
     -- Sample roughly every 48 units along the span (steep spans
     -- denser), with floor search widened so sloped terrain under
@@ -990,6 +992,7 @@ function NavTAK4_build(LEVEL)
       local ring_count = 0
 
       local function spot_ok(x, y)
+        if MEZ.connector and not TAK4_STOREYS.clear(MEZ,x,y,16) then return false end
         if x < MEZ.x1 + margin or x > MEZ.x2 - margin then return false end
         if y < MEZ.y1 + margin or y > MEZ.y2 - margin then return false end
 
@@ -1018,6 +1021,7 @@ function NavTAK4_build(LEVEL)
                                   string.format("mz%d:%d,%d", MEZ.id, gx, gy), true)
 
               nodes[id].mezz = MEZ
+              if MEZ.room_at then nodes[id].storey = MEZ.room_at(x,y) end
               nodes[id].ring = true
 
               mezz_nodes[id] = MEZ
@@ -1052,6 +1056,7 @@ function NavTAK4_build(LEVEL)
             local id = add_node(P[1], P[2], z, R, A, 0,
                                 string.format("mz%d:corner%.0f,%.0f", MEZ.id, P[1], P[2]), true)
             nodes[id].mezz = MEZ
+            if MEZ.room_at then nodes[id].storey = MEZ.room_at(P[1],P[2]) end
             nodes[id].ring = true
             mezz_nodes[id] = MEZ
             ring[id] = true
@@ -1070,8 +1075,8 @@ function NavTAK4_build(LEVEL)
               local ex = grid[(gx + step) .. "," .. gy]
               local ey = grid[gx .. "," .. (gy + step)]
 
-              if ex then add_link(id, ex, LINK_WALK, 0) end
-              if ey then add_link(id, ey, LINK_WALK, 0) end
+              if ex and (not MEZ.connector or link_ok(id,ex)) then add_link(id, ex, LINK_WALK, 0) end
+              if ey and (not MEZ.connector or link_ok(id,ey)) then add_link(id, ey, LINK_WALK, 0) end
             end
           end
         end
@@ -1121,6 +1126,7 @@ function NavTAK4_build(LEVEL)
       elseif dir == 6 then edge, center = MEZ.x2, (MEZ.y1 + MEZ.y2) / 2
       elseif dir == 2 then edge, center = MEZ.y1, (MEZ.x1 + MEZ.x2) / 2
       else edge, center = MEZ.y2, (MEZ.x1 + MEZ.x2) / 2 end
+      if MEZ.connector then center = MEZ.connector.center end
 
       for i = 1, steps do
         local d = (steps - i + 0.5) * tread
@@ -1162,8 +1168,9 @@ function NavTAK4_build(LEVEL)
 
         local linked_top = false
         for _, C in ipairs(cands) do
-          if link_ok(top, C.id) then
+          if (not MEZ.entry or nodes[C.id].storey == MEZ.entry) and link_ok(top, C.id) then
             add_link(top, C.id, LINK_WALK, 0)
+            if MEZ.connector then MEZ.connector.top_node = C.id end
             linked_top = true
             break
           end
@@ -1211,6 +1218,7 @@ function NavTAK4_build(LEVEL)
           if not used_comp[C.comp] and link_ok(bottom, C.id) then
             used_comp[C.comp] = true
             linked_bottom = true
+            if MEZ.connector then MEZ.connector.bottom_node = C.id end
             add_link(bottom, C.id, link_type(C.dz), 0)
 
 
@@ -1772,6 +1780,39 @@ function NavTAK4_build(LEVEL)
   end
 
   local upper = ""
+  if LEVEL.storeys then
+    for _,room in ipairs(LEVEL.storeys.rooms) do
+      local total, reached, direct = 0,0,0
+      for id in pairs(mezz_nodes) do
+        if nodes[id].storey == room then
+          total = total+1
+          if seen[id] then reached = reached+1 end
+          if direct_seen[id] then direct = direct+1 end
+        end
+      end
+      gui.printf("NAV: %s reachable %d/%d direct, %d/%d final, entities=%d\n",
+        room.name,direct,total,reached,total,room.entities or 0)
+      if total == 0 or reached < total then
+        table.insert(issues,"inaccessible "..room.name)
+      end
+    end
+    for _,edge in ipairs(LEVEL.storeys.links) do
+      if edge.kind == "stair" and not (edge.top_node and edge.bottom_node) then
+        table.insert(issues,"disconnected stair to "..edge.to.name)
+      elseif edge.kind == "door" then
+        local connected = false
+        for id in pairs(mezz_nodes) do
+          if nodes[id].storey == edge.from then
+            for _,link in ipairs(edges[id] or {}) do
+              if nodes[link.to].storey == edge.to then connected = true ; break end
+            end
+          end
+          if connected then break end
+        end
+        if not connected then table.insert(issues,"disconnected door to "..edge.to.name) end
+      end
+    end
+  end
   -- second pass now that the access teleporters exist in the graph,
   -- used to prove the mezzanine upper floors can be reached from start
   if next(mezz_nodes) then

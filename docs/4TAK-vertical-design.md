@@ -18,10 +18,35 @@ decorative.
 - Specialized mezzanine navigation, plus a parametrically built multi-stop
   freight elevator.
 
-This is not yet a general multi-floor layout. Most layout, room growth and
-render code still treats each XY seed as having one `S.area`. Mezzanines are
-special structures inside that 2D area; independently stacked rooms are not
-yet represented by the main topology.
+Most layout, room growth and render code still treats each XY seed as having
+one `S.area`. The storey planner adds a local room graph within that layout.
+
+## First connected storeys
+
+`scripts/storeys_4TAK.lua` searches eligible indoor floors before the legacy
+platform pass. A building uses its own ground elevation as Z origin. The
+128×128×192 cells have a 48-unit intermediate slab and 144 units clear below.
+The top cell uses the existing ceiling, with at least 144 units of clearance.
+`S:storey_at(z)` returns the cell containing a clear-space elevation. The
+slab and staircase have separate reservations without walkable room cells.
+
+The planner tests all four orientations for a 2×2 entry room, a 2×4 stair
+and apron, and an optional adjoining 2×2 room. The stair climbs 12 steps
+of 16 units over 288 units, leaving 224 for the approach. Both the stair
+and internal doorway are 192 wide. `LEVEL.storeys` records upper rooms and
+links. Navigation counts upper room nodes separately from stair nodes.
+Rewards and encounters use the upper floor and respect the divider jambs.
+
+The first pass chooses at most one stack per level. It requires an existing
+tall, level floor and shares `bool_tak4_mezzanine` and the two-platform
+budget. It does not raise roofs, place required quest objectives upstairs,
+span host boundaries or grow a third floor.
+
+For a single-map run that generated a stack, keep the matching generation
+log and run `node tools/4TAKbrush/check_storeys.js <map> <LOGS.txt>`.
+This samples exported world solids on both floors, across the stair and
+through the doorway, and checks per-room navigation counts. Use q2tool BSP
+for leaks and the engine for actual collision and co-op traversal.
 
 ## Design model
 
@@ -74,8 +99,8 @@ single-area representation; this is a guardrail, not the completed 3D index.
 - Mezzanine plates now consider larger 4x3, 3x4, 4x4 and 2x5/5x2 footprints.
 - Taller, broad plates receive sparse perimeter support posts, helping the
   raised geometry read as a structure instead of a floating slab.
-- A general tower record, independent stacked room identities, setbacks and
-  atrium openings are still future work; the current seed map is still 2D.
+- The storey graph now gives upper rooms distinct identities. General tower
+  growth, setbacks and atrium openings remain future work.
 
 ### 3. Vertical circulation and elevated connections — existing integration, next increment
 
@@ -126,7 +151,26 @@ single-area representation; this is a guardrail, not the completed 3D index.
 These are generator starting constraints, not proof of runtime fit. BSP
 compilation and in-engine two-player traversal remain required.
 
-## Latest verification
+## Storey regression results
+
+The initial five-seed q2tool BSP sweep passed with zero errors and no
+rerolls. Each map generated two upper rooms, passed 61 exported geometry
+probes and reached all 96 stack nodes (84 room nodes and 12 stair nodes)
+after access repairs. The sweep covered all four stair orientations.
+
+| Seed | Host | Stair direction | Upper rooms reachable before access repairs |
+| --- | --- | --- | --- |
+| Dandruff Foxhole rEmS | ROOM_20 | 6 | 2/2 |
+| Dandruff Foxhole | ROOM_25 | 4 | 0/2 |
+| Foundry | ROOM_58 | 4 | 2/2 |
+| Deanship | ROOM_40 | 8 | 2/2 |
+| VerticalStageOne | ROOM_25 | 2 | 0/2 |
+
+The two indirect routes used access pads to ROOM_10 and ROOM_54,
+respectively. Both stair endpoints connected in each case. These checks
+do not establish in-engine traversal.
+
+## Earlier mezzanine verification
 
 The four-seed compile sweep completed 4/4 with zero final check errors (one
 seed used one reroll). The targeted 320-unit upper-floor case compiled with

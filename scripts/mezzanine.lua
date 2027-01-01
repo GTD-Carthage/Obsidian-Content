@@ -592,7 +592,7 @@ end
 
 
 local function mez_emit_stairs(LEVEL, base, x1, y1, x2, y2, dir,
-                               step_mat, top_mat, rise)
+                               step_mat, top_mat, rise, landing_center)
   local steps = math.floor(rise / MEZZANINE.step_rise)
 
   local edge, center
@@ -607,6 +607,7 @@ local function mez_emit_stairs(LEVEL, base, x1, y1, x2, y2, dir,
     edge, center = y2, (x1 + x2) / 2
   end
 
+  center = landing_center or center
   local half_w = MEZZANINE.stair_width / 2
   local tread  = MEZZANINE.step_tread
 
@@ -662,7 +663,7 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
 
     local lower_z1 = S.floor_h or A.floor_h
 
-    if not S:z_span_free(lower_z1, zb) or not S:z_span_free(z1, info.top) then
+    if not S:z_span_free(lower_z1, info.top) then
       gui.printf("MEZZANINE: no room to stack on seed (%d,%d): %s\n",
         sx, sy, S:z_span_list_str())
       return false
@@ -782,7 +783,7 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
   end
 
   info.wall_mat = wall_mat
-  freight_site(LEVEL,SEEDS,MEZ,info)
+  if info.kind ~= "storey" then freight_site(LEVEL,SEEDS,MEZ,info) end
   if MEZ.freight then
     local F = MEZ.freight
     local S,D = F.shaft,F.deck
@@ -825,7 +826,11 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
     gui.printf("4TAK freight: %s car %d,%d deck %d,%d shaft_w=%d floors %s\n",
       R.name,rect.x1,rect.y1,D.x1,D.y1,F.shaft_w,table.concat(stop_list, "/"))
   end
-  mez_emit_rails(LEVEL, x1, y1, x2, y2, z1, rail_mat, info)
+  if info.kind == "storey" then
+    TAK4_STOREYS.build(LEVEL, SEEDS, MEZ, info, wall_mat)
+  else
+    mez_emit_rails(LEVEL, x1, y1, x2, y2, z1, rail_mat, info)
+  end
 
   -- railing around the opening (the controlled vista down)
   if ox1 then
@@ -844,7 +849,7 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
 
   for _,dir in ipairs(MEZ.stair_dirs) do
     for S in pairs(info.exits[dir]) do S.must_walk = true end
-    mez_emit_stairs(LEVEL, base, x1, y1, x2, y2, dir, step_mat, floor_mat, rise)
+    mez_emit_stairs(LEVEL, base, x1, y1, x2, y2, dir, step_mat, floor_mat, rise, info.center)
   end
   if info.second then
     gui.printf("4TAK upper route: %s in %s stairs %d and %d\n",MEZ.name,R.name,info.dir,info.second)
@@ -853,6 +858,8 @@ function Mezzanine_build(LEVEL, SEEDS, R, info)
   Ambient_pop()
 
   -- vertical occupancy --------------------------------------------------
+
+  if info.kind == "storey" then return true end
 
   for sx = info.rx1, info.rx2 do
   for sy = info.ry1, info.ry2 do
@@ -979,6 +986,7 @@ function Mezzanine_place_gameplay_all(LEVEL)
       local margin = MEZZANINE.rail_thick + radius + 8
 
       if not on_slab(x, y, margin) then return false end
+      if MEZ.connector and not TAK4_STOREYS.clear(MEZ,x,y,radius) then return false end
 
       local off = math.max(0, radius - 8)
       local probes =
@@ -1069,6 +1077,20 @@ function Mezzanine_place_gameplay_all(LEVEL)
     elseif MEZ.stair_dir == 6 then stair_x = MEZ.x2
     elseif MEZ.stair_dir == 2 then stair_y = MEZ.y1
     else stair_y = MEZ.y2 end
+    if MEZ.connector then
+      if MEZ.stair_dir == 2 or MEZ.stair_dir == 8 then
+        stair_x = MEZ.connector.center
+      else
+        stair_y = MEZ.connector.center
+      end
+    end
+
+    local function owner(spot)
+      if not MEZ.room_at then return MEZ.name end
+      local room = MEZ.room_at(spot.x,spot.y)
+      room.entities = (room.entities or 0)+1
+      return room.name
+    end
 
     -- one important pickup --------------------------------------------
 
@@ -1097,7 +1119,7 @@ function Mezzanine_place_gameplay_all(LEVEL)
         placed = placed + 1
 
         gui.printf("MEZZANINE: gameplay: %s at (%d,%d,%d) on %s\n",
-          tostring(info.id or item), best.x, best.y, z, MEZ.name)
+          tostring(info.id or item), best.x, best.y, z, owner(best))
       end
     end
 
@@ -1136,7 +1158,7 @@ function Mezzanine_place_gameplay_all(LEVEL)
         placed = placed + 1
 
         gui.printf("MEZZANINE: gameplay: monster %s at (%d,%d,%d) on %s\n",
-          tostring(info.id or mon), best.x, best.y, z, MEZ.name)
+          tostring(info.id or mon), best.x, best.y, z, owner(best))
       end
     end
   end
@@ -1168,10 +1190,31 @@ function Mezzanine_build_all(LEVEL, SEEDS)
 
   local built = 0
 
+  -- Allocate the best stack before spending the remaining budget on
+  -- open platforms. Keep the XY host in the legacy quest graph.
+  local best, host
+  for _,R in ipairs(room_list) do
+    if not R.is_start and not R.is_exit then
+      for _,A in ipairs(R.areas) do
+        local plan = TAK4_STOREYS.find(SEEDS,A,mez_seed_usable)
+        if plan and (not best or plan.score > best.score) then
+          best, host = plan, R
+        end
+      end
+    end
+  end
+  if best and TAK4_DIAG.with_source("storey:"..host.name, function()
+    return Mezzanine_build(LEVEL,SEEDS,host,best)
+  end) then
+    built = 1
+  else
+    host = nil
+  end
+
   for _, R in ipairs(room_list) do
     if built >= MEZZANINE.max_per_level then break end
 
-    if Mezzanine_try_room(LEVEL, SEEDS, R) then
+    if R ~= host and Mezzanine_try_room(LEVEL, SEEDS, R) then
       built = built + 1
     end
   end
